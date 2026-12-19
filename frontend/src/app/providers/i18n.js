@@ -33,8 +33,11 @@ import hiDoctor from '@/locales/hi/doctor.json'
 import mrSharing from '@/locales/mr/sharing.json'
 import mrDoctor from '@/locales/mr/doctor.json'
 import enSettings from '@/locales/en/settings.json'
+import enProfile from '@/locales/en/profile.json'
 import hiSettings from '@/locales/hi/settings.json'
+import hiProfile from '@/locales/hi/profile.json'
 import mrSettings from '@/locales/mr/settings.json'
+import mrProfile from '@/locales/mr/profile.json'
 import enPublic from '@/locales/en/public.json'
 import hiPublic from '@/locales/hi/public.json'
 import mrPublic from '@/locales/mr/public.json'
@@ -54,6 +57,7 @@ i18n.use(initReactI18next).init({
       sharing: enSharing,
       doctor: enDoctor,
       settings: enSettings,
+      profile: enProfile,
     },
     hi: {
       common: hiCommon,
@@ -68,6 +72,7 @@ i18n.use(initReactI18next).init({
       sharing: hiSharing,
       doctor: hiDoctor,
       settings: hiSettings,
+      profile: hiProfile,
     },
     mr: {
       common: mrCommon,
@@ -82,6 +87,7 @@ i18n.use(initReactI18next).init({
       sharing: mrSharing,
       doctor: mrDoctor,
       settings: mrSettings,
+      profile: mrProfile,
     },
   },
   lng: loadLanguage(),

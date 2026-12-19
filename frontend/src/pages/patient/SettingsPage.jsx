@@ -49,6 +49,13 @@ export default function SettingsPage() {
           <p className="mt-4 text-caption text-muted">{t('profile.note')}</p>
         </Section>
 
+        <Section id="set-health" title={t('health.title')}>
+          <p className="text-body text-muted">{t('health.body')}</p>
+          <Button asChild variant="secondary" className="mt-4">
+            <Link to="/app/profile">{t('health.edit')}</Link>
+          </Button>
+        </Section>
+
         <Section id="set-language" title={t('language.title')}>
           <p className="text-body text-muted">{t('language.intro')}</p>
           <div

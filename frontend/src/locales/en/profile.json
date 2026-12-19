@@ -1,0 +1,116 @@
+{
+  "optional": "optional",
+  "select": "Select",
+  "saved": "Profile saved",
+  "saveError": "We couldn't save your profile. Please try again.",
+  "fixErrors": "Some answers need attention. Please check the fields marked in red.",
+  "submit": "Save profile",
+  "privacy": "Only you can see this. It is shared with a doctor only when you create a share, and every access is logged.",
+  "heading": "Health profile",
+  "subtitle": "Keep these details current. They help your passport and your doctor.",
+  "onboarding": {
+    "heading": "Tell us about you",
+    "subtitle": "Welcome, {{name}}. A few details make your health passport useful from day one. It takes about three minutes."
+  },
+  "personal": {
+    "title": "Personal information",
+    "fullName": "Full name",
+    "dob": "Date of birth",
+    "gender": "Gender",
+    "genders": {
+      "female": "Female",
+      "male": "Male",
+      "other": "Other",
+      "preferNotToSay": "Prefer not to say"
+    },
+    "bloodGroup": "Blood group"
+  },
+  "physical": {
+    "title": "Physical information",
+    "height": "Height (cm)",
+    "heightHint": "For example 160",
+    "weight": "Weight (kg)",
+    "weightHint": "For example 58"
+  },
+  "location": {
+    "title": "Location",
+    "address": "Address",
+    "city": "City or village",
+    "state": "State",
+    "pin": "PIN code"
+  },
+  "medical": {
+    "title": "Medical information",
+    "intro": "Write one item per line. If a section does not apply to you, tick the box under it. An empty box is not an answer.",
+    "conditions": {
+      "label": "Existing medical conditions",
+      "hint": "For example diabetes, high blood pressure",
+      "placeholder": "Type 2 diabetes",
+      "none": "I have no existing medical conditions"
+    },
+    "allergies": {
+      "label": "Allergies",
+      "hint": "Add the reaction after a dash if you know it",
+      "placeholder": "Penicillin - rash",
+      "none": "I have no known allergies"
+    },
+    "medications": {
+      "label": "Current medications",
+      "hint": "Name and dose if you know it",
+      "placeholder": "Metformin 500 mg",
+      "none": "I am not taking any medicines"
+    },
+    "surgeries": {
+      "label": "Previous surgeries",
+      "hint": "Procedure and year",
+      "placeholder": "Appendix removal, 2015",
+      "none": "I have had no surgeries"
+    },
+    "hospitalisations": {
+      "label": "Previous hospitalisations",
+      "hint": "Reason and year",
+      "placeholder": "Dengue, 2022",
+      "none": "I have not been hospitalised"
+    }
+  },
+  "emergency": {
+    "title": "Emergency contact",
+    "intro": "Someone we can show to a doctor if you cannot speak for yourself.",
+    "name": "Contact name",
+    "relationship": "Relationship",
+    "relationships": {
+      "parent": "Parent",
+      "spouse": "Spouse or partner",
+      "child": "Child",
+      "sibling": "Sibling",
+      "friend": "Friend",
+      "other": "Other"
+    },
+    "phone": "Contact number",
+    "phoneHint": "10-digit mobile number"
+  },
+  "preferences": {
+    "title": "Preferences",
+    "language": "Preferred language",
+    "accessibility": "Accessibility needs",
+    "options": {
+      "largeText": "Larger text",
+      "highContrast": "High contrast",
+      "screenReader": "I use a screen reader",
+      "hearingSupport": "Hearing support",
+      "mobilitySupport": "Mobility support"
+    }
+  },
+  "validation": {
+    "required": "This is required.",
+    "listRequired": "Add at least one item, or tick the box below.",
+    "tooLong": "This is too long.",
+    "dobRequired": "Enter your date of birth.",
+    "dobFuture": "Date of birth cannot be in the future.",
+    "dobRange": "Please check the date of birth.",
+    "height": "Enter a height between 40 and 250 cm.",
+    "weight": "Enter a weight between 2 and 300 kg.",
+    "pin": "Enter a valid 6-digit PIN code.",
+    "phone": "Enter a valid 10-digit mobile number."
+  }
+}

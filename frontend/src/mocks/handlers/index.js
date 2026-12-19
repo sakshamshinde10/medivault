@@ -4,6 +4,7 @@ import './health.handlers'
 import './documents.handlers'
 import './passport.handlers'
 import './sharing.handlers'
+import './profile.handlers'
 
 /* Further handler modules are imported here as features are built. */
 

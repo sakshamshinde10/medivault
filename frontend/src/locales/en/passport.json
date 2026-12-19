@@ -7,7 +7,9 @@
   "generated": "Generated {{date}}",
   "openFlags_one": "{{count}} open flag",
   "openFlags_other": "{{count}} open flags",
-  "reactions": { "rash": "Rash" },
+  "reactions": {
+    "rash": "Rash"
+  },
   "allergies": {
     "title": "Allergies",
     "none": "No allergies on record.",
@@ -40,5 +42,12 @@
     "body": "Add and confirm a document and MediVault will build your passport from it.",
     "action": "Add a document"
   },
-  "disclaimer": "Prepared from documents you uploaded and reviewed. Items marked AI-extracted have not been confirmed by you yet. This is a summary, not an official medical record, and not medical advice."
+  "disclaimer": "Prepared from documents you uploaded and reviewed. Items marked AI-extracted have not been confirmed by you yet. This is a summary, not an official medical record, and not medical advice.",
+  "profile": {
+    "title": "Your details",
+    "selfReported": "Self-reported. Not yet backed by a document.",
+    "age": "{{count}} years",
+    "none": "None reported",
+    "ageLabel": "Age"
+  }
 }

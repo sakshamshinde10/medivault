@@ -25,5 +25,10 @@
     "title": "Session",
     "body": "Sign out on shared or public devices when you are done.",
     "signOut": "Sign out"
+  },
+  "health": {
+    "title": "Health profile",
+    "body": "Your age, location, medical history and emergency contact.",
+    "edit": "Edit health profile"
   }
 }

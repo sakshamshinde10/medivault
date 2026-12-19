@@ -78,7 +78,33 @@ const seedAccessLog = () => [
   { id: 'lg_5', shareId: 'shr_seed_revoked', type: 'revoked', actor: 'patient', at: ago(20) },
 ]
 
+const seedProfile = () => ({
+  fullName: 'Asha Patil',
+  dateOfBirth: '1984-06-14',
+  gender: 'female',
+  bloodGroup: 'B+',
+  heightCm: 158,
+  weightKg: 62,
+  address: '12 Example Lane, Shivajinagar',
+  city: 'Pune',
+  state: 'Maharashtra',
+  pinCode: '411005',
+  conditions: ['Type 2 diabetes mellitus'],
+  allergies: ['Penicillin - rash'],
+  medications: ['Metformin'],
+  surgeries: [],
+  hospitalisations: ['Discharge, March 2026'],
+  emergencyName: 'Meera Patil',
+  emergencyRelationship: 'sibling',
+  emergencyPhone: '9000012345',
+  preferredLanguage: 'en',
+  accessibility: [],
+  completedAt: '2026-01-10T09:00:00.000Z',
+  updatedAt: '2026-01-10T09:00:00.000Z',
+})
+
 export const db = {
+  profilesByPatient: { [DEMO_PATIENT_ID]: seedProfile() },
   sharesByPatient: { [DEMO_PATIENT_ID]: seedShares() },
   accessLogByPatient: { [DEMO_PATIENT_ID]: seedAccessLog() },
   // doctorId -> share ids the doctor has redeemed
@@ -87,7 +113,7 @@ export const db = {
   conflictsByPatient: { [DEMO_PATIENT_ID]: seedConflicts() },
   allergiesByPatient: {
     [DEMO_PATIENT_ID]: [
-      { id: 'al_penicillin', substance: 'Penicillin', reaction: 'rash', source: 'patient' },
+      { id: 'al_0_penicillin', substance: 'Penicillin', reaction: 'rash', source: 'patient' },
     ],
   },
   hemoglobinByPatient: { [DEMO_PATIENT_ID]: demoStory.hemoglobin },

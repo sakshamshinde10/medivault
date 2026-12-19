@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useGetPassportQuery } from '@/features/health/healthApi'
+import { ProfileSummary } from '@/features/profile/components/ProfileSummary'
 import { formatDate, formatDateTime, formatNumber } from '@/lib/date/format'
 import { cn } from '@/lib/utils/cn'
 
@@ -172,6 +173,7 @@ export default function PassportPage() {
       </header>
 
       <div className="mt-8">
+        {data?.profile && <ProfileSummary profile={data.profile} />}
         {isLoading && <Skeleton className="h-[32rem] w-full" aria-busy="true" />}
         {isError && (
           <div className="rounded-lg border border-line bg-surface">

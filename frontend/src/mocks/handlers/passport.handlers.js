@@ -1,3 +1,4 @@
+import { profileOf } from './profile.handlers'
 import { db } from '@/mocks/fixtures'
 import {
   LABS,
@@ -34,6 +35,7 @@ register('GET', '/patient/passport', ({ auth }) => {
 
   return {
     patient: { name: user.name, email: user.email },
+    profile: profileOf(user.id),
     generatedAt: new Date().toISOString(),
     allergies: db.allergiesByPatient[user.id] ?? [],
     medications: medicationsFrom(documents, conflicts),
