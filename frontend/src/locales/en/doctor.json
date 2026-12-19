@@ -1,0 +1,51 @@
+{
+  "home": {
+    "heading": "Welcome, {{name}}",
+    "subtitle": "Open records that patients have chosen to share with you.",
+    "listTitle": "Shared with you",
+    "emptyTitle": "Nothing shared with you yet",
+    "emptyBody": "When a patient gives you a code, QR code or link, enter the code above.",
+    "documents_one": "{{count}} document",
+    "documents_other": "{{count}} documents",
+    "until": "Access ends {{date}}",
+    "expired": "Access has expired",
+    "revoked": "The patient stopped sharing",
+    "note": "You see only what the patient shared, read-only, and every time you open it is recorded for the patient."
+  },
+  "redeem": {
+    "title": "Open a shared record",
+    "intro": "Enter the code the patient gave you.",
+    "label": "Share code",
+    "submit": "Open",
+    "errors": {
+      "INVALID_CODE": "We could not find a share with that code. Check it and try again.",
+      "REVOKED": "The patient has stopped sharing these records.",
+      "EXPIRED": "This share has expired. Ask the patient for a new one.",
+      "GENERIC": "Something went wrong. Please try again."
+    }
+  },
+  "share": {
+    "back": "All shared records",
+    "until": "Access ends {{date}}",
+    "readOnly": "Read-only",
+    "documents": "Shared documents",
+    "flagsTitle": "Flagged by MediVault",
+    "flagsIntro": "These came from the patient's timeline. They are not diagnoses.",
+    "conflict": "{{subject}}: the records give different values.",
+    "gaps": "No documents on file for: {{months}}."
+  },
+  "viewer": {
+    "confirmed": "Confirmed by the patient",
+    "unconfirmed": "AI-extracted, not yet confirmed by the patient",
+    "readAs": "originally read as {{value}}",
+    "original": "Original wording:",
+    "readOnly": "You can view this document but not change or download it."
+  },
+  "unavailable": {
+    "revokedTitle": "The patient stopped sharing",
+    "revokedBody": "Access to these records was revoked. Ask the patient if you still need them.",
+    "expiredTitle": "This share has expired",
+    "expiredBody": "Access was time-limited and has ended. Ask the patient for a new code.",
+    "back": "Back to shared records"
+  }
+}

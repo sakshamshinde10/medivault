@@ -1,0 +1,171 @@
+import { useState } from 'react'
+import { Link2 } from 'lucide-react'
+import { useDispatch, useSelector } from 'react-redux'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { FieldError, Input, Label } from '@/components/ui/input'
+import { useGetDocumentsQuery } from '@/features/documents/documentsApi'
+import { formatDate } from '@/lib/date/format'
+import { createShareSchema } from '@/lib/validation/sharing'
+import { useCreateShareMutation } from '../sharingApi'
+import {
+  customExpiryChanged,
+  documentToggled,
+  expiryPresetChanged,
+  includeTimelineChanged,
+  selectShareDraft,
+  shareDraftReset,
+} from '../shareDraftSlice'
+
+const PRESETS = [
+  { id: '1h', hours: 1 },
+  { id: '24h', hours: 24 },
+  { id: '7d', hours: 168 },
+  { id: 'custom', hours: null },
+]
+
+const checkbox =
+  'mt-0.5 size-5 shrink-0 rounded-sm border-line-strong accent-teal-600 focus-visible:ring-4 focus-visible:ring-teal-600/20'
+
+export function CreateShareForm({ onCreated }) {
+  const { t, i18n } = useTranslation('sharing')
+  const dispatch = useDispatch()
+  const draft = useSelector(selectShareDraft)
+  const { data: documents = [], isLoading } = useGetDocumentsQuery('all')
+  const [create, { isLoading: creating, isError }] = useCreateShareMutation()
+  const [errors, setErrors] = useState({})
+  const shareable = documents.filter((d) => d.status !== 'processing')
+
+  const hours =
+    draft.expiryPreset === 'custom'
+      ? Number(draft.customExpiryHours)
+      : PRESETS.find((p) => p.id === draft.expiryPreset).hours
+
+  const submit = async (event) => {
+    event.preventDefault()
+    const parsed = createShareSchema.safeParse({
+      documentIds: draft.selectedDocumentIds,
+      expiresInHours: hours,
+    })
+    if (!parsed.success) {
+      const next = {}
+      for (const issue of parsed.error.issues) next[issue.path[0]] = issue.message
+      setErrors(next)
+      return
+    }
+    setErrors({})
+    try {
+      const share = await create({
+        documentIds: draft.selectedDocumentIds,
+        includeTimeline: draft.includeTimeline,
+        expiresInHours: hours,
+      }).unwrap()
+      dispatch(shareDraftReset())
+      onCreated(share)
+    } catch {
+      /* isError renders the message */
+    }
+  }
+
+  return (
+    <form
+      noValidate
+      onSubmit={submit}
+      className="rounded-lg border border-line bg-surface p-5 md:p-6"
+    >
+      <h2 className="text-h3">{t('create.title')}</h2>
+      <p className="mt-1 text-body text-muted">{t('create.intro')}</p>
+
+      <fieldset className="mt-5">
+        <legend className="text-small font-semibold text-ink">{t('create.documents')}</legend>
+        {isLoading && <p className="mt-2 text-small text-muted">{t('create.loading')}</p>}
+        {!isLoading && shareable.length === 0 && (
+          <p className="mt-2 text-body text-muted">{t('create.noDocuments')}</p>
+        )}
+        <ul className="mt-2 divide-y divide-line rounded-md border border-line">
+          {shareable.map((d) => (
+            <li key={d.id}>
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 px-4 py-3 hover:bg-subtle">
+                <input
+                  type="checkbox"
+                  className={checkbox}
+                  checked={draft.selectedDocumentIds.includes(d.id)}
+                  onChange={() => dispatch(documentToggled(d.id))}
+                  aria-describedby={errors.documentIds ? 'share-docs-error' : undefined}
+                />
+                <span className="min-w-0">
+                  <span className="block text-body font-semibold text-ink">{d.title}</span>
+                  <span className="block text-small text-muted">
+                    {d.facility} · {formatDate(d.date, i18n.language)}
+                  </span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        <FieldError id="share-docs-error">{errors.documentIds && t(errors.documentIds)}</FieldError>
+      </fieldset>
+
+      <label className="mt-4 flex min-h-11 cursor-pointer items-start gap-3">
+        <input
+          type="checkbox"
+          className={checkbox}
+          checked={draft.includeTimeline}
+          onChange={(e) => dispatch(includeTimelineChanged(e.target.checked))}
+        />
+        <span>
+          <span className="block text-body font-semibold text-ink">{t('create.timeline')}</span>
+          <span className="block text-small text-muted">{t('create.timelineHint')}</span>
+        </span>
+      </label>
+
+      <fieldset className="mt-5">
+        <legend className="text-small font-semibold text-ink">{t('create.expiry')}</legend>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {PRESETS.map((p) => (
+            <label
+              key={p.id}
+              className="flex min-h-11 cursor-pointer items-center rounded-md border border-line-strong bg-surface px-4 text-small font-semibold text-ink has-[:checked]:border-teal-600 has-[:checked]:bg-teal-50 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-teal-600/20 md:min-h-10"
+            >
+              <input
+                type="radio"
+                name="expiry"
+                className="sr-only"
+                checked={draft.expiryPreset === p.id}
+                onChange={() => dispatch(expiryPresetChanged(p.id))}
+              />
+              {t(`create.presets.${p.id}`)}
+            </label>
+          ))}
+        </div>
+        {draft.expiryPreset === 'custom' && (
+          <div className="mt-3 max-w-48">
+            <Label htmlFor="share-hours">{t('create.customHours')}</Label>
+            <Input
+              id="share-hours"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={720}
+              value={draft.customExpiryHours}
+              invalid={Boolean(errors.expiresInHours)}
+              onChange={(e) => dispatch(customExpiryChanged(e.target.value))}
+            />
+            <FieldError>{errors.expiresInHours && t(errors.expiresInHours)}</FieldError>
+          </div>
+        )}
+      </fieldset>
+
+      {isError && (
+        <p role="alert" className="mt-4 text-body text-conflict-fg">
+          {t('create.error')}
+        </p>
+      )}
+      <Button type="submit" className="mt-6" loading={creating}>
+        <Link2 aria-hidden="true" />
+        {t('create.submit')}
+      </Button>
+      <p className="mt-3 text-caption text-muted">{t('create.note')}</p>
+    </form>
+  )
+}

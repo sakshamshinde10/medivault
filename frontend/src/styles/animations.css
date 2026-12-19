@@ -1,0 +1,121 @@
+/* CSS-driven motion for primitives (dialogs, skeletons, toasts). GSAP handles page and scroll motion. */
+
+@keyframes mv-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mv-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes mv-pop-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 8px)) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes mv-pop-out {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 8px)) scale(0.985);
+  }
+}
+
+@keyframes mv-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mv-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mv-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.mv-overlay[data-state='open'] {
+  animation: mv-fade-in 180ms var(--ease-out-soft);
+}
+.mv-overlay[data-state='closed'] {
+  animation: mv-fade-out 140ms ease-in;
+}
+.mv-dialog[data-state='open'] {
+  animation: mv-pop-in 220ms var(--ease-out-soft);
+}
+.mv-dialog[data-state='closed'] {
+  animation: mv-pop-out 140ms ease-in;
+}
+.mv-menu[data-state='open'] {
+  animation: mv-menu-in 160ms var(--ease-out-soft);
+}
+.mv-toast {
+  animation: mv-toast-in 220ms var(--ease-out-soft);
+}
+
+.mv-skeleton {
+  background: linear-gradient(90deg, var(--mv-subtle) 25%, #e8eef5 37%, var(--mv-subtle) 63%);
+  background-size: 400% 100%;
+  animation: mv-shimmer 1.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mv-skeleton {
+    animation: none;
+  }
+}
+
+/* Navigation drawer (small screens) */
+@keyframes mv-drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+.mv-drawer {
+  animation: mv-drawer-in 220ms var(--ease-out-soft, ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mv-drawer {
+    animation: none;
+  }
+}

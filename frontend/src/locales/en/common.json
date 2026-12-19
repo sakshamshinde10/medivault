@@ -1,0 +1,35 @@
+{
+  "app": {
+    "name": "MediVault",
+    "tagline": "Your health records. One intelligent passport."
+  },
+  "language": {
+    "label": "Language",
+    "change": "Change language"
+  },
+  "actions": {
+    "retry": "Try again",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "close": "Close",
+    "dismiss": "Dismiss notification"
+  },
+  "states": {
+    "loading": "Loading",
+    "emptyTitle": "Nothing here yet",
+    "errorTitle": "Something went wrong",
+    "errorBody": "We couldn't load this. Please try again."
+  },
+  "a11y": {
+    "skipToContent": "Skip to main content",
+    "notifications": "Notifications"
+  },
+  "disclaimer": {
+    "ai": "AI-generated from your available records. This is not medical advice."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "The page you are looking for doesn't exist or has moved.",
+    "action": "Back to home"
+  }
+}

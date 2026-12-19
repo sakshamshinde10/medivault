@@ -1,0 +1,69 @@
+{
+  "heading": "Share records",
+  "subtitle": "Give a doctor access to only what you choose, for only as long as you choose. You can stop sharing at any time.",
+  "tabs": { "label": "Sharing views", "shares": "Your shares", "log": "Access log" },
+  "create": {
+    "title": "Create a new share",
+    "intro": "Choose the documents, set how long the access lasts, and MediVault makes a code, a link and a QR code.",
+    "documents": "Documents to share",
+    "loading": "Loading your documents…",
+    "noDocuments": "You have no documents to share yet. Add one first.",
+    "timeline": "Include flags and gaps from my timeline",
+    "timelineHint": "Lets the doctor see conflicting values and months with no records.",
+    "expiry": "Access lasts for",
+    "presets": { "1h": "1 hour", "24h": "24 hours", "7d": "7 days", "custom": "Custom" },
+    "customHours": "Hours (1 to 720)",
+    "submit": "Create share",
+    "error": "Could not create the share. Please try again.",
+    "note": "The doctor sees the documents read-only and never your other records. Revoke access whenever you like."
+  },
+  "validation": {
+    "documents": "Choose at least one document.",
+    "hours": "Enter a whole number of hours from 1 to 720.",
+    "codeRequired": "Enter the share code.",
+    "codeFormat": "Codes look like MV-ABCD-2345."
+  },
+  "result": {
+    "title": "Your share is ready",
+    "expires": "Access ends {{date}}.",
+    "close": "Close",
+    "code": "Share code",
+    "link": "Link",
+    "copyCode": "Copy code",
+    "copyLink": "Copy link",
+    "copied": "Copied",
+    "qrLabel": "QR code for the share link",
+    "hint": "Show the QR code to the doctor, or send them the code or link. The doctor must sign in to MediVault to open it."
+  },
+  "list": {
+    "emptyTitle": "You haven't shared anything yet",
+    "emptyBody": "Create a share above and it will appear here.",
+    "expiresIn": "Ends {{when}}",
+    "expiredOn": "Expired {{date}}",
+    "revokedOn": "Revoked {{date}}",
+    "withFlags": "with flags and gaps",
+    "openedBy": "Opened by {{names}}",
+    "notOpened": "Not opened by anyone yet",
+    "revoke": "Revoke access"
+  },
+  "revoke": {
+    "title": "Stop sharing?",
+    "body": "The doctor with code {{code}} will lose access straight away. You can create a new share later if needed.",
+    "cancel": "Keep sharing",
+    "confirm": "Revoke access",
+    "done": "Access revoked.",
+    "failed": "Could not revoke access. Please try again."
+  },
+  "log": {
+    "emptyTitle": "Nothing in the log yet",
+    "emptyBody": "Every time a share is created, opened or revoked, it is recorded here.",
+    "you": "You",
+    "events": {
+      "created": "{{who}} created a share",
+      "redeemed": "{{who}} used the share code",
+      "opened": "{{who}} opened the shared records",
+      "viewedDocument": "{{who}} viewed {{title}}",
+      "revoked": "{{who}} revoked the share"
+    }
+  }
+}

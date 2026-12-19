@@ -1,0 +1,24 @@
+{
+  "verification": {
+    "extracted": "AI द्वारा निकाला गया",
+    "confirmed": "आपके द्वारा पुष्ट"
+  },
+  "status": {
+    "needsReview": "समीक्षा आवश्यक",
+    "conflict": "परस्पर विरोधी जानकारी",
+    "approved": "स्वीकृत",
+    "processing": "प्रोसेस हो रहा है",
+    "active": "सक्रिय",
+    "revoked": "रद्द",
+    "expired": "समाप्त"
+  },
+  "eventType": {
+    "bloodReport": "रक्त जाँच रिपोर्ट",
+    "prescription": "प्रिस्क्रिप्शन",
+    "dischargeSummary": "डिस्चार्ज सारांश",
+    "labResult": "लैब परिणाम"
+  },
+  "gap": "{{month}} के लिए कोई दस्तावेज़ उपलब्ध नहीं है।",
+  "reference": "संदर्भ",
+  "source": "स्रोत"
+}

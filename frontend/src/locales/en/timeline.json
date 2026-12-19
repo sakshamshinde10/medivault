@@ -1,0 +1,72 @@
+{
+  "heading": "Timeline",
+  "subtitle": "Your records in date order, with lab trends beside them. Anything that doesn't line up is flagged for you to decide.",
+  "saveFailed": "We couldn't save that. Please try again.",
+  "toast": {
+    "resolved": "Flag resolved. Your note was saved.",
+    "dismissed": "Flag dismissed. Your note was saved.",
+    "reopened": "Flag reopened."
+  },
+  "empty": {
+    "title": "Your timeline is empty",
+    "body": "Add a document and confirm what MediVault read. It will appear here in date order.",
+    "action": "Add a document"
+  },
+  "flags": {
+    "title": "Needs your decision",
+    "note": "MediVault can't tell which record is right. You or your doctor decide.",
+    "settledTitle": "Settled flags"
+  },
+  "events": { "title": "Your records" },
+  "card": {
+    "title": { "medicationDose": "Different doses of {{subject}}" },
+    "body": "Two of your records give different values. Neither has been treated as correct.",
+    "resolve": "Resolve",
+    "dismiss": "Dismiss",
+    "reopen": "Reopen",
+    "chosen": "Marked as current",
+    "resolvedChoice": "Resolved. Current value: {{value}}",
+    "resolvedNeither": "Resolved. To be checked with your doctor",
+    "dismissed": "Dismissed",
+    "yourNote": "Your note:"
+  },
+  "dialog": {
+    "resolveTitle": "Resolve this flag",
+    "resolveBody": "Say which {{subject}} dose is current, or that you'll check with your doctor. Both records stay on your timeline.",
+    "dismissTitle": "Dismiss this flag",
+    "dismissBody": "Dismiss the {{subject}} flag if it is not a real problem. Please say why, so you and your doctor can see it later.",
+    "choiceLegend": "Which value is current?",
+    "choiceSide": "{{value}}",
+    "choiceNeither": "Neither, I'll check with my doctor",
+    "choiceNeitherHint": "The flag is settled, but the question stays on your note.",
+    "noteOptional": "Note (optional)",
+    "noteRequired": "Why are you dismissing this? (required)",
+    "notePlaceholder": "For example: my doctor lowered the dose after discharge.",
+    "cancel": "Cancel",
+    "resolveSubmit": "Resolve flag",
+    "dismissSubmit": "Dismiss flag"
+  },
+  "labs": {
+    "title": "Lab trends",
+    "choose": "Choose a test",
+    "latest": "Latest reading",
+    "reference": "Reference range {{low}} – {{high}} {{unit}}",
+    "position": {
+      "below": "Below the reference range",
+      "within": "Within the reference range",
+      "above": "Above the reference range"
+    },
+    "chartLabel": "{{name}} readings over time, with the reference range shaded",
+    "tableCaption": "{{name}} readings",
+    "date": "Date",
+    "value": "Value",
+    "needTwo": "A trend needs at least two readings. Add another report to see one.",
+    "unverifiedNote": "Some readings have not been confirmed by you yet.",
+    "disclaimer": "These values come from your documents. They are not a diagnosis. Talk to your doctor about any change."
+  },
+  "validation": {
+    "choiceRequired": "Choose one option.",
+    "noteRequired": "Please add a short note.",
+    "noteTooLong": "Keep the note under 300 characters."
+  }
+}

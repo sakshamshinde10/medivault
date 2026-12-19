@@ -1,0 +1,98 @@
+/*
+ * Typographic scale. Sizes are fluid between mobile and desktop.
+ * Devanagari (Hindi, Marathi) needs taller lines and no negative tracking:
+ * <html lang="hi|mr"> sets --script-lh and --script-ls, which every utility honours.
+ */
+
+html[lang='hi'],
+html[lang='mr'] {
+  --script-lh: 1.28;
+  --script-ls: 0;
+}
+
+@utility text-display {
+  font-size: clamp(2.75rem, 1.6rem + 4.6vw, 4.5rem);
+  line-height: calc(1.04 * var(--script-lh, 1));
+  letter-spacing: calc(-0.035em * var(--script-ls, 1));
+  font-weight: 700;
+  color: var(--mv-ink);
+  text-wrap: balance;
+}
+
+@utility text-h1 {
+  font-size: clamp(2.125rem, 1.5rem + 2.4vw, 3rem);
+  line-height: calc(1.1 * var(--script-lh, 1));
+  letter-spacing: calc(-0.03em * var(--script-ls, 1));
+  font-weight: 700;
+  color: var(--mv-ink);
+  text-wrap: balance;
+}
+
+@utility text-h2 {
+  font-size: clamp(1.75rem, 1.35rem + 1.6vw, 2.5rem);
+  line-height: calc(1.15 * var(--script-lh, 1));
+  letter-spacing: calc(-0.025em * var(--script-ls, 1));
+  font-weight: 700;
+  color: var(--mv-ink);
+  text-wrap: balance;
+}
+
+@utility text-h3 {
+  font-size: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem);
+  line-height: calc(1.25 * var(--script-lh, 1));
+  letter-spacing: calc(-0.02em * var(--script-ls, 1));
+  font-weight: 650;
+  color: var(--mv-ink);
+}
+
+@utility text-h4 {
+  font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+  line-height: calc(1.35 * var(--script-lh, 1));
+  letter-spacing: calc(-0.012em * var(--script-ls, 1));
+  font-weight: 650;
+  color: var(--mv-ink);
+}
+
+@utility text-body-lg {
+  font-size: clamp(1.0625rem, 1rem + 0.25vw, 1.125rem);
+  line-height: calc(1.65 * var(--script-lh, 1));
+  color: var(--mv-body);
+}
+
+@utility text-body {
+  font-size: 0.9375rem;
+  line-height: calc(1.6 * var(--script-lh, 1));
+  color: var(--mv-body);
+}
+
+@utility text-small {
+  font-size: 0.8125rem;
+  line-height: calc(1.5 * var(--script-lh, 1));
+}
+
+@utility text-caption {
+  font-size: 0.75rem;
+  line-height: calc(1.4 * var(--script-lh, 1));
+  letter-spacing: calc(0.02em * var(--script-ls, 1));
+}
+
+/* Small uppercase section label. Not used for Devanagari (no case, wide tracking hurts shaping). */
+@utility text-eyebrow {
+  font-size: 0.75rem;
+  line-height: 1.3;
+  letter-spacing: calc(0.12em * var(--script-ls, 1));
+  font-weight: 650;
+  text-transform: uppercase;
+  color: var(--mv-teal-700);
+}
+
+/* Clinical values: dates, lab results and statistics keep a steady column rhythm. */
+@utility text-figure {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+/* Readable paragraph measure */
+@utility measure {
+  max-width: 62ch;
+}

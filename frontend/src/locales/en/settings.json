@@ -1,0 +1,29 @@
+{
+  "heading": "Settings",
+  "subtitle": "Your account, your language and how your records are shared.",
+  "profile": {
+    "title": "Profile",
+    "name": "Name",
+    "email": "Email",
+    "note": "Editing profile details arrives with the live backend."
+  },
+  "language": {
+    "title": "Language",
+    "intro": "Choose the language for menus, labels and explanations.",
+    "note": "Your original documents always stay in the language they were written in."
+  },
+  "privacy": {
+    "title": "Privacy and sharing",
+    "points": {
+      "own": "Your records are visible only to you until you share them.",
+      "share": "Every share is time-limited and can be revoked at any moment.",
+      "log": "Each time a doctor opens a share, it is recorded in your access log."
+    },
+    "manage": "Manage sharing"
+  },
+  "session": {
+    "title": "Session",
+    "body": "Sign out on shared or public devices when you are done.",
+    "signOut": "Sign out"
+  }
+}

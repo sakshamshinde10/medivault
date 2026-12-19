@@ -1,0 +1,24 @@
+{
+  "verification": {
+    "extracted": "AI-extracted",
+    "confirmed": "Confirmed by you"
+  },
+  "status": {
+    "needsReview": "Needs review",
+    "conflict": "Conflicting information",
+    "approved": "Approved",
+    "processing": "Processing",
+    "active": "Active",
+    "revoked": "Revoked",
+    "expired": "Expired"
+  },
+  "eventType": {
+    "bloodReport": "Blood report",
+    "prescription": "Prescription",
+    "dischargeSummary": "Discharge summary",
+    "labResult": "Lab result"
+  },
+  "gap": "No documents on file for {{month}}.",
+  "reference": "Ref",
+  "source": "Source"
+}

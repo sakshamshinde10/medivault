@@ -1,0 +1,216 @@
+{
+  "nav": {
+    "label": "Main navigation",
+    "features": "Features",
+    "how": "How it works",
+    "security": "Security",
+    "about": "About",
+    "signIn": "Sign in",
+    "getStarted": "Get started",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
+  },
+  "footer": {
+    "tagline": "A digital health passport that helps you organise, understand and securely share your medical records.",
+    "explore": "Explore",
+    "account": "Account",
+    "demoNote": "MediVault is a hackathon prototype. All records shown are synthetic and no real patient data is used.",
+    "rights": "© {{year}} MediVault"
+  },
+  "home": {
+    "hero": {
+      "eyebrow": "Digital health passport",
+      "body": "Upload prescriptions, lab reports and discharge summaries. MediVault reads them, builds your timeline, flags what is missing or conflicting, and lets you share only what a doctor needs, for as long as you choose.",
+      "primary": "Create your passport",
+      "secondary": "See how it works",
+      "trust1": "Your originals are always preserved",
+      "trust2": "Nothing is changed without your review",
+      "trust3": "Sharing expires and can be revoked"
+    },
+    "problem": {
+      "eyebrow": "The problem",
+      "title": "Medical records are scattered, and context gets lost.",
+      "scattered": {
+        "title": "Paper, photos and portals",
+        "body": "Prescriptions sit in drawers and phone galleries. Reports are spread across different hospital systems."
+      },
+      "conflicting": {
+        "title": "Details that disagree",
+        "body": "A dose on one document differs from another, and nobody notices until it matters."
+      },
+      "sharing": {
+        "title": "Sharing with no control",
+        "body": "Records are forwarded over chat with no expiry and no way to take them back."
+      }
+    },
+    "how": {
+      "eyebrow": "How it works",
+      "title": "From paper to a trusted timeline",
+      "intro": "Four steps, with you in control of each one."
+    },
+    "features": {
+      "eyebrow": "What you get",
+      "title": "Built for clarity, not just storage",
+      "intro": "Every feature is designed around one idea: you should be able to understand your own records."
+    },
+    "security": {
+      "eyebrow": "Security and privacy",
+      "title": "You decide who sees what, and for how long.",
+      "body": "Access is explicit, time-limited and revocable. Every view is recorded in a log you can read.",
+      "learn": "Read about our approach"
+    },
+    "cta": {
+      "title": "Take control of your health history.",
+      "body": "Start with a few documents. Your passport grows with every upload.",
+      "primary": "Create your passport",
+      "secondary": "Sign in"
+    }
+  },
+  "preview": {
+    "window": "Health timeline preview",
+    "heading": "Health timeline",
+    "patient": "Demo patient",
+    "conflictTitle": "Medication doses differ",
+    "conflictBody": "Metformin is listed as 500 mg on the prescription and 250 mg on the discharge summary.",
+    "conflictAction": "Review with your doctor",
+    "hemoglobin": "Hemoglobin",
+    "unit": "g/dL",
+    "refRange": "Reference 12 – 16",
+    "events": {
+      "dischargeSummary": "Discharge summary",
+      "bloodReport": "Blood report",
+      "prescription": "Prescription"
+    },
+    "detail": {
+      "metformin250": "Metformin 250 mg",
+      "metformin500": "Metformin 500 mg",
+      "hemoglobinValue": "Hemoglobin 10.2 g/dL",
+      "hemoglobinBaseline": "Hemoglobin 11.4 g/dL"
+    }
+  },
+  "steps": {
+    "upload": {
+      "title": "Upload",
+      "body": "Add a photo or PDF of any prescription, report or discharge summary.",
+      "detail": "Drag files in or take a photo on your phone. MediVault accepts PDF, JPEG and PNG up to 15 MB and keeps every original exactly as you uploaded it."
+    },
+    "review": {
+      "title": "Review",
+      "body": "Check what the AI read, side by side with your document.",
+      "detail": "Each extracted value is shown next to the original page. Confirm it, correct it, or reject it. Anything the AI could not read is marked as not available instead of guessed."
+    },
+    "understand": {
+      "title": "Understand",
+      "body": "See your timeline, flags and plain-language explanations.",
+      "detail": "Confirmed records join a single timeline. Missing periods and conflicting details are flagged for human review, and medical terms come with simple explanations."
+    },
+    "share": {
+      "title": "Share",
+      "body": "Give a doctor time-limited access, and revoke it whenever you like.",
+      "detail": "Choose which records to share and for how long. The doctor opens a read-only view through a QR code or link, and you can see exactly when it was opened."
+    }
+  },
+  "features": {
+    "extraction": {
+      "title": "Intelligent document reading",
+      "body": "Prescriptions, lab reports and discharge summaries are read and organised into structured fields: medicines, doses, test results, dates and diagnoses. Every value links back to the page it came from."
+    },
+    "timeline": {
+      "title": "A personal health timeline",
+      "body": "Documents become a chronological story of your health, grouped by month, with lab trends that show how a value changes over time."
+    },
+    "flags": {
+      "title": "Missing and conflicting records, flagged",
+      "body": "When a period has no documents or two records disagree, MediVault says so plainly and asks you to review. It never decides which record is right."
+    },
+    "plain": {
+      "title": "Plain language, originals preserved",
+      "body": "Complex terms come with simple explanations in English, Hindi or Marathi. The original wording is always one tap away, and uncertain readings are labelled."
+    },
+    "ask": {
+      "title": "Ask your records",
+      "body": "Ask a question and get an answer drawn only from your documents, with references you can open. If the answer is not in your records, it says so."
+    },
+    "sharing": {
+      "title": "Time-limited, revocable sharing",
+      "body": "Share selected records with a doctor for an hour, a day or a week. Revoke at any moment and review a log of every access."
+    }
+  },
+  "pages": {
+    "how": {
+      "title": "How MediVault works",
+      "intro": "A careful path from a pile of paper to a timeline you can trust, with a human decision at every important step."
+    },
+    "features": {
+      "title": "Features",
+      "intro": "Everything you need to organise, understand and securely share your medical records."
+    },
+    "security": {
+      "title": "Security and privacy",
+      "intro": "Medical records are among the most sensitive information a person has. MediVault is designed so that access is always deliberate, limited and visible."
+    },
+    "about": {
+      "title": "About MediVault",
+      "intro": "MediVault is a digital health passport built to make medical records usable for the people they belong to, especially in rural and underserved communities."
+    }
+  },
+  "securityPage": {
+    "principles": {
+      "consent": {
+        "title": "Explicit consent",
+        "body": "Nothing is shared unless you choose the records and the person. There is no default sharing."
+      },
+      "expiry": {
+        "title": "Time-limited access",
+        "body": "Every share link has an expiry, from one hour to seven days. After that, it stops working automatically."
+      },
+      "revoke": {
+        "title": "Revoke at any moment",
+        "body": "Ending access takes one confirmation and applies immediately, even if the link has been opened before."
+      },
+      "log": {
+        "title": "A readable access log",
+        "body": "You can see when a share was created, opened or revoked, so you always know who looked at what."
+      },
+      "encryption": {
+        "title": "Protected in transit and at rest",
+        "body": "Records are encrypted when they move and when they are stored, and are served only to authenticated sessions or valid share links."
+      },
+      "human": {
+        "title": "Humans make the decisions",
+        "body": "The AI suggests; you confirm. Medical decisions stay with you and your doctor, never with the software."
+      }
+    },
+    "limits": {
+      "title": "What MediVault does not do",
+      "one": "It does not diagnose, prescribe or give medical advice.",
+      "two": "It does not decide which of two conflicting records is correct.",
+      "three": "It does not share your records with anyone you have not chosen."
+    }
+  },
+  "about": {
+    "mission": {
+      "title": "Why it exists",
+      "body": "Many people carry years of medical history in carrier bags and phone photos. When they reach a new clinic, that history is hard to read, hard to trust and hard to share. MediVault turns it into one organised, understandable and shareable record."
+    },
+    "approach": {
+      "title": "Our approach",
+      "careful": {
+        "title": "Careful with uncertainty",
+        "body": "Unreadable or unclear values are marked, never guessed. Confidence is always visible."
+      },
+      "accessible": {
+        "title": "Accessible by design",
+        "body": "English, Hindi and Marathi, large touch targets, and plain language for medical terms."
+      },
+      "private": {
+        "title": "Private by default",
+        "body": "Records stay yours. Sharing is a deliberate act that you can undo."
+      }
+    },
+    "demo": {
+      "title": "About this prototype",
+      "body": "MediVault was built for a hackathon. It uses synthetic sample documents only and is not a medical device. Do not upload real patient records."
+    }
+  }
+}

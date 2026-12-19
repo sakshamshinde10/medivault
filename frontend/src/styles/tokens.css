@@ -1,0 +1,117 @@
+/*
+ * MediVault design tokens.
+ * Single source of truth for colour, radius, elevation, spacing and motion.
+ * Components consume these through Tailwind utilities (see @theme inline below).
+ */
+
+:root {
+  /* Surfaces */
+  --mv-canvas: #f8fafc;
+  --mv-surface: #ffffff;
+  --mv-subtle: #f1f5f9;
+  --mv-line: #e2e8f0;
+  --mv-line-strong: #cbd5e1;
+
+  /* Brand: navy anchors typography, teal marks action and selection */
+  --mv-navy-950: #07182b;
+  --mv-navy-900: #0c2540;
+  --mv-navy-800: #12335a;
+  --mv-navy-700: #1b4470;
+  --mv-teal-700: #0f766e;
+  --mv-teal-600: #0d9488;
+  --mv-teal-500: #14b8a6;
+  --mv-teal-200: #99f6e4;
+  --mv-teal-100: #ccfbf1;
+  --mv-teal-50: #f0fdfa;
+
+  /* Text */
+  --mv-ink: #0c2540;
+  --mv-body: #334155;
+  --mv-muted: #5b6b80;
+  --mv-faint: #94a3b8;
+
+  /* Status: muted, always paired with an icon or label (never colour alone) */
+  --mv-success-fg: #166534;
+  --mv-success-bg: #f0fdf4;
+  --mv-success-line: #bbf7d0;
+  --mv-warning-fg: #92400e;
+  --mv-warning-bg: #fffbeb;
+  --mv-warning-line: #fde68a;
+  --mv-conflict-fg: #b91c1c;
+  --mv-conflict-bg: #fef2f2;
+  --mv-conflict-line: #fecaca;
+  --mv-info-fg: #1e40af;
+  --mv-info-bg: #eff6ff;
+  --mv-info-line: #bfdbfe;
+
+  /* Elevation: very restrained */
+  --mv-shadow-xs: 0 1px 1px rgb(12 37 64 / 0.04);
+  --mv-shadow-card: 0 1px 2px rgb(12 37 64 / 0.04), 0 1px 3px rgb(12 37 64 / 0.05);
+  --mv-shadow-raised: 0 4px 12px rgb(12 37 64 / 0.06), 0 1px 3px rgb(12 37 64 / 0.05);
+  --mv-shadow-pop: 0 12px 32px rgb(12 37 64 / 0.1), 0 2px 6px rgb(12 37 64 / 0.06);
+
+  /* Layout rhythm (8px system) */
+  --mv-gutter: 1.25rem;
+  --mv-content-max: 76rem;
+  --mv-section-y: clamp(4rem, 8vw, 7.5rem);
+  --mv-sidebar-w: 16rem;
+  --mv-topbar-h: 4rem;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --mv-gutter: 2rem;
+  }
+}
+
+@theme inline {
+  --font-sans:
+    'Manrope Variable', 'Noto Sans Devanagari', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-canvas: var(--mv-canvas);
+  --color-surface: var(--mv-surface);
+  --color-subtle: var(--mv-subtle);
+  --color-line: var(--mv-line);
+  --color-line-strong: var(--mv-line-strong);
+
+  --color-navy-950: var(--mv-navy-950);
+  --color-navy-900: var(--mv-navy-900);
+  --color-navy-800: var(--mv-navy-800);
+  --color-navy-700: var(--mv-navy-700);
+  --color-teal-700: var(--mv-teal-700);
+  --color-teal-600: var(--mv-teal-600);
+  --color-teal-500: var(--mv-teal-500);
+  --color-teal-200: var(--mv-teal-200);
+  --color-teal-100: var(--mv-teal-100);
+  --color-teal-50: var(--mv-teal-50);
+
+  --color-ink: var(--mv-ink);
+  --color-body: var(--mv-body);
+  --color-muted: var(--mv-muted);
+  --color-faint: var(--mv-faint);
+
+  --color-success-fg: var(--mv-success-fg);
+  --color-success-bg: var(--mv-success-bg);
+  --color-success-line: var(--mv-success-line);
+  --color-warning-fg: var(--mv-warning-fg);
+  --color-warning-bg: var(--mv-warning-bg);
+  --color-warning-line: var(--mv-warning-line);
+  --color-conflict-fg: var(--mv-conflict-fg);
+  --color-conflict-bg: var(--mv-conflict-bg);
+  --color-conflict-line: var(--mv-conflict-line);
+  --color-info-fg: var(--mv-info-fg);
+  --color-info-bg: var(--mv-info-bg);
+  --color-info-line: var(--mv-info-line);
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+
+  --shadow-xs: var(--mv-shadow-xs);
+  --shadow-card: var(--mv-shadow-card);
+  --shadow-raised: var(--mv-shadow-raised);
+  --shadow-pop: var(--mv-shadow-pop);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}

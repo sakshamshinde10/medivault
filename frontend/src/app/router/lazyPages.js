@@ -1,0 +1,22 @@
+import { lazy } from 'react'
+
+// Every page is code-split. Later steps add their pages here.
+export const HomePage = lazy(() => import('@/pages/public/HomePage'))
+export const HowItWorksPage = lazy(() => import('@/pages/public/HowItWorksPage'))
+export const FeaturesPage = lazy(() => import('@/pages/public/FeaturesPage'))
+export const SecurityPage = lazy(() => import('@/pages/public/SecurityPage'))
+export const AboutPage = lazy(() => import('@/pages/public/AboutPage'))
+export const NotFoundPage = lazy(() => import('@/pages/public/NotFoundPage'))
+export const DesignSystemPage = lazy(() => import('@/pages/dev/DesignSystemPage'))
+export const LoginPage = lazy(() => import('@/pages/public/LoginPage'))
+export const RegisterPage = lazy(() => import('@/pages/public/RegisterPage'))
+export const DashboardPage = lazy(() => import('@/pages/patient/DashboardPage'))
+export const DocumentsPage = lazy(() => import('@/pages/patient/DocumentsPage'))
+export const DocumentReviewPage = lazy(() => import('@/pages/patient/DocumentReviewPage'))
+export const TimelinePage = lazy(() => import('@/pages/patient/TimelinePage'))
+export const PassportPage = lazy(() => import('@/pages/patient/PassportPage'))
+export const AssistantPage = lazy(() => import('@/pages/patient/AssistantPage'))
+export const SharePage = lazy(() => import('@/pages/patient/SharePage'))
+export const DoctorSharePage = lazy(() => import('@/pages/doctor/DoctorSharePage'))
+export const SettingsPage = lazy(() => import('@/pages/patient/SettingsPage'))
+export const DoctorHomePage = lazy(() => import('@/pages/doctor/DoctorHomePage'))

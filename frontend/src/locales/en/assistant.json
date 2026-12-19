@@ -1,0 +1,104 @@
+{
+  "heading": "AI assistant",
+  "subtitle": "Ask about your own records, understand a report in plain words, or prepare for a doctor's visit.",
+  "disclaimer": "The assistant answers only from your uploaded records and always names its sources. It can be wrong and it is not medical advice. Check anything important with your doctor.",
+  "error": "Something went wrong. Please try again.",
+  "tabs": {
+    "label": "Assistant tools",
+    "ask": "Ask your records",
+    "explain": "Explain a report",
+    "summary": "Visit summary"
+  },
+  "ask": {
+    "emptyTitle": "Ask a question about your records",
+    "emptyBody": "For example, what a result was, which medicine you take, or what a document says. Answers come with the documents they were found in.",
+    "log": "Conversation",
+    "thinking": "Looking through your records…",
+    "tryTitle": "Try asking:",
+    "label": "Your question",
+    "placeholder": "Ask about your records",
+    "send": "Ask"
+  },
+  "suggestions": {
+    "hemoglobin": "What was my latest hemoglobin?",
+    "metformin": "Which Metformin dose am I on?",
+    "allergy": "Do I have any allergies?",
+    "bloodGroup": "What is my blood group?"
+  },
+  "validation": {
+    "required": "Type a question first.",
+    "tooLong": "Keep your question under 300 characters."
+  },
+  "reactions": { "rash": "Rash" },
+  "answers": {
+    "notFound": "I couldn't find this information in your available medical records.",
+    "lab": {
+      "intro": "Your {{name}} readings in your records:",
+      "latest": {
+        "below": "The latest reading is below the reference range of {{low}} – {{high}} {{unit}}.",
+        "within": "The latest reading is within the reference range of {{low}} – {{high}} {{unit}}.",
+        "above": "The latest reading is above the reference range of {{low}} – {{high}} {{unit}}."
+      },
+      "advice": "Please talk to your doctor about what this means for you."
+    },
+    "medication": {
+      "intro": "Your records mention {{name}}:",
+      "current": "You marked this as current",
+      "conflict": "These doses disagree, so I can't tell which one is current. Please check with your doctor."
+    },
+    "allergy": { "intro": "Your passport lists these allergies:" },
+    "condition": { "intro": "Your documents mention:" }
+  },
+  "uncertain": {
+    "conflict": "Your records disagree",
+    "unconfirmed": "Includes values you haven't confirmed yet"
+  },
+  "citations": {
+    "label": "Sources",
+    "passport": "Your health passport"
+  },
+  "explain": {
+    "intro": "Pick a document and MediVault will explain each value in plain words. The original wording stays next to every value.",
+    "choose": "Document",
+    "placeholder": "Choose a document",
+    "action": "Explain this report",
+    "resultTitle": "Explanation of {{title}}",
+    "position": {
+      "below": "Below the reference range",
+      "within": "Within the reference range",
+      "above": "Above the reference range"
+    },
+    "unconfirmed": "Not confirmed by you yet",
+    "original": "Original wording:",
+    "disclaimer": "This explains what your document says. It does not diagnose anything. Please talk to your doctor about your results."
+  },
+  "summaryPanel": {
+    "intro": "Draft a short summary of your records to bring to an appointment. You can edit it before you use it.",
+    "generate": "Draft my visit summary",
+    "regenerate": "Draft it again",
+    "noRecords": "Add a document first, so there is something to summarise.",
+    "disclaimer": "This is an AI-generated draft from your records. Check it before sharing. It is not medical advice and has not been reviewed by a doctor.",
+    "label": "Visit summary (editable)",
+    "copy": "Copy to clipboard",
+    "copied": "Copied",
+    "editHint": "Redrafting replaces your edits."
+  },
+  "summary": {
+    "title": "Visit summary for {{name}}",
+    "prepared": "Prepared {{date}} from records uploaded to MediVault",
+    "allergies": "Allergies",
+    "medications": "Medicines",
+    "conditions": "Conditions mentioned in records",
+    "labs": "Latest lab results",
+    "none": "None on record",
+    "conflict": "records disagree, to be confirmed",
+    "position": {
+      "below": "below reference {{low}} – {{high}}",
+      "within": "within reference {{low}} – {{high}}",
+      "above": "above reference {{low}} – {{high}}"
+    },
+    "questions": "Questions to ask the doctor",
+    "questionDose": "Which {{name}} dose should I take now?",
+    "questionLab": "Can we review my {{name}} result?"
+  }
+}
