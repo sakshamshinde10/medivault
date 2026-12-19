@@ -15,6 +15,7 @@ const config = {
   confirmed: { tone: 'success', icon: CheckCircle2, label: 'verification.confirmed' },
   needsReview: { tone: 'warning', icon: AlertTriangle, label: 'status.needsReview' },
   conflict: { tone: 'conflict', icon: AlertTriangle, label: 'status.conflict' },
+  failed: { tone: 'conflict', icon: AlertTriangle, label: 'status.failed' },
   processing: { tone: 'info', icon: Loader2, label: 'status.processing' },
   active: { tone: 'success', icon: Clock, label: 'status.active' },
   revoked: { tone: 'conflict', icon: ShieldOff, label: 'status.revoked' },

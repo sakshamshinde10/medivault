@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { FileText, UploadCloud } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useMock } from '@/app/store/baseQuery'
 import { UPLOAD_LIMITS } from '@/lib/constants'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils/cn'
@@ -64,15 +65,17 @@ export function UploadDropzone({ onFiles }) {
         </Button>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <p className="mr-1 text-small text-muted">{t('upload.samplesTitle')}</p>
-        {samples.map(({ key, ...file }) => (
-          <Button key={key} variant="ghost" size="sm" onClick={() => onFiles([file])}>
-            <FileText aria-hidden="true" />
-            {t(`upload.samples.${key}`)}
-          </Button>
-        ))}
-      </div>
+      {useMock && (
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <p className="mr-1 text-small text-muted">{t('upload.samplesTitle')}</p>
+          {samples.map(({ key, ...file }) => (
+            <Button key={key} variant="ghost" size="sm" onClick={() => onFiles([file])}>
+              <FileText aria-hidden="true" />
+              {t(`upload.samples.${key}`)}
+            </Button>
+          ))}
+        </div>
+      )}
     </section>
   )
 }

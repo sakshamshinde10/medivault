@@ -1,0 +1,88 @@
+import { z } from 'zod'
+
+const emptyToUndefined = (v) => (v === '' ? undefined : v)
+const optional = (schema) => z.preprocess(emptyToUndefined, schema.optional())
+
+const schema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    CORS_ORIGINS: z.string().default('http://localhost:5173'),
+    MONGODB_URI: optional(z.string().min(1)),
+    GEMINI_API_KEY: optional(z.string()),
+    GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
+    UPLOAD_DIR: z.string().default('uploads'),
+    SUPABASE_URL: z.string().url().optional(),
+    SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+    SUPABASE_BUCKET: z.string().default('documents'),
+    MAX_UPLOAD_MB: z.coerce.number().min(1).max(25).default(15),
+    JWT_ACCESS_SECRET: optional(z.string().min(32, 'must be at least 32 characters')),
+    ACCESS_TOKEN_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
+    REFRESH_TOKEN_DAYS: z.coerce.number().int().min(1).max(90).default(14),
+    BCRYPT_COST: z.coerce.number().int().min(4).max(14).optional(),
+  })
+  // The signing secret is mandatory everywhere except automated tests.
+  .refine((v) => v.NODE_ENV === 'test' || v.JWT_ACCESS_SECRET, {
+    path: ['JWT_ACCESS_SECRET'],
+    message: 'is required (32+ random characters)',
+  })
+  // Production must be fully configured: no local-disk uploads (hosts wipe them), no http origins.
+  .superRefine((v, ctx) => {
+    if (v.NODE_ENV !== 'production') return
+    const need = (ok, path, message) =>
+      ok || ctx.addIssue({ code: 'custom', path: [path], message })
+    need(v.MONGODB_URI, 'MONGODB_URI', 'is required in production')
+    need(v.SUPABASE_URL, 'SUPABASE_URL', 'is required in production (file storage and search)')
+    need(v.SUPABASE_SERVICE_ROLE_KEY, 'SUPABASE_SERVICE_ROLE_KEY', 'is required in production')
+    const origins = v.CORS_ORIGINS.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    need(
+      origins.length > 0 && origins.every((o) => o.startsWith('https://') && !o.includes('*')),
+      'CORS_ORIGINS',
+      'must list https:// origins only, with no wildcard',
+    )
+  })
+
+/** Parses and freezes configuration. Throws one readable error listing every problem. */
+export function loadConfig(source = process.env) {
+  const parsed = schema.safeParse(source)
+  if (!parsed.success) {
+    const lines = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`)
+    throw new Error(`Invalid environment configuration:\n${lines.join('\n')}`)
+  }
+  const env = parsed.data
+  return Object.freeze({
+    env: env.NODE_ENV,
+    isProd: env.NODE_ENV === 'production',
+    isTest: env.NODE_ENV === 'test',
+    port: env.PORT,
+    logLevel: env.LOG_LEVEL,
+    corsOrigins: env.CORS_ORIGINS.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+    mongoUri: env.MONGODB_URI,
+    geminiApiKey: env.GEMINI_API_KEY,
+    geminiModel: env.GEMINI_MODEL,
+    uploadDir: env.UPLOAD_DIR,
+    supabase: {
+      url: env.SUPABASE_URL,
+      serviceKey: env.SUPABASE_SERVICE_ROLE_KEY,
+      bucket: env.SUPABASE_BUCKET,
+    },
+    maxUploadBytes: env.MAX_UPLOAD_MB * 1024 * 1024,
+    auth: Object.freeze({
+      accessSecret: env.JWT_ACCESS_SECRET ?? 'test-only-secret-test-only-secret-0000',
+      accessTtlSeconds: env.ACCESS_TOKEN_MINUTES * 60,
+      refreshTtlSeconds: env.REFRESH_TOKEN_DAYS * 86400,
+      bcryptCost: env.BCRYPT_COST ?? (env.NODE_ENV === 'test' ? 4 : 12),
+      // The frontend and API are on different sites in production, so the refresh cookie must be
+      // SameSite=None; Secure there. Locally (same site, http) Lax is correct.
+      cookieSecure: env.NODE_ENV === 'production',
+      cookieSameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
+    }),
+  })
+}

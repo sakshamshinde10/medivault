@@ -83,6 +83,7 @@ const seedProfile = () => ({
   dateOfBirth: '1984-06-14',
   gender: 'female',
   bloodGroup: 'B+',
+  contactPhone: '9000054321',
   heightCm: 158,
   weightKg: 62,
   address: '12 Example Lane, Shivajinagar',

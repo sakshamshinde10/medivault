@@ -3,7 +3,10 @@ import { STORAGE_KEYS } from '@/lib/constants'
 
 const empty = { user: null, role: null, token: null }
 
-/** Restore the mock session after a refresh. Replaced by httpOnly cookies with the real backend. */
+/**
+ * Restores the session after a page refresh. Only the short-lived access token is kept here; the
+ * long-lived refresh token lives in an httpOnly cookie that scripts cannot read.
+ */
 export const loadPersistedAuth = () => {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEYS.auth)
@@ -31,11 +34,17 @@ const authSlice = createSlice({
       state.role = payload.user.role
       state.token = payload.token
     },
+    // Silent refresh: new access token (and a fresh copy of the user), same session.
+    tokenRefreshed(state, { payload }) {
+      state.user = payload.user
+      state.role = payload.user.role
+      state.token = payload.token
+    },
     signedOut: () => empty,
   },
 })
 
-export const { signedIn, signedOut } = authSlice.actions
+export const { signedIn, tokenRefreshed, signedOut } = authSlice.actions
 export default authSlice.reducer
 
 export const selectAuth = (state) => state.auth

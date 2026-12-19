@@ -73,7 +73,7 @@ export function ProfileForm({ initialValues, onSaved }) {
             {...register('dateOfBirth')}
           />
         </Field>
-        <Field id="pf-gender" label={t('personal.gender')} optional error={err('gender')}>
+        <Field id="pf-gender" label={t('personal.gender')} error={err('gender')}>
           <Select {...props('gender')} {...register('gender')}>
             <option value="">{t('select')}</option>
             {GENDERS.map((g) => (
@@ -82,6 +82,20 @@ export function ProfileForm({ initialValues, onSaved }) {
               </option>
             ))}
           </Select>
+        </Field>
+        <Field
+          id="pf-contactPhone"
+          label={t('personal.contactPhone')}
+          hint={t('personal.contactPhoneHint')}
+          error={err('contactPhone')}
+        >
+          <Input
+            {...props('contactPhone', true)}
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            {...register('contactPhone')}
+          />
         </Field>
         <Field
           id="pf-bloodGroup"
@@ -105,6 +119,7 @@ export function ProfileForm({ initialValues, onSaved }) {
           id="pf-heightCm"
           label={t('physical.height')}
           hint={t('physical.heightHint')}
+          optional
           error={err('heightCm')}
         >
           <Input

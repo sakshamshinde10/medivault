@@ -1,0 +1,176 @@
+import { createHash, randomBytes } from 'node:crypto'
+import { EXTENSION, sniffMime } from '../../lib/fileSniff.js'
+import { AppError, conflict, notFound } from '../../lib/errors.js'
+import { ProcessingError } from '../../lib/processingError.js'
+import { DATE_KEYS } from '../../ai/extraction/catalog.js'
+import { parseLooseDate, plausibleDate } from '../../ai/extraction/dates.js'
+import { normaliseExtraction } from '../../ai/extraction/normalise.js'
+import { MedicalDocument, deriveStatus } from './document.model.js'
+
+const MAX_DOCUMENTS = 300
+const CLEAR_CONFIDENCE = 0.85
+
+export function createDocumentService({
+  storage,
+  extractor,
+  queue,
+  logger,
+  onChange = async () => {},
+}) {
+  /** Reads the stored file, asks the model, saves the result. Never throws: it records failure. */
+  async function process(documentId) {
+    const doc = await MedicalDocument.findById(documentId)
+    if (!doc || doc.status !== 'processing') return
+    try {
+      const buffer = await storage.read(doc.fileKey)
+      const raw = await extractor.extract({ buffer, mimeType: doc.mimeType })
+      const result = normaliseExtraction(raw, { uploadedAt: doc.createdAt })
+      Object.assign(doc, {
+        type: result.type,
+        title: result.title,
+        facility: result.facility,
+        date: result.date,
+        language: result.language,
+        sourceText: result.sourceText,
+        fields: result.fields,
+        warnings: result.warnings,
+        model: extractor.model ?? extractor.name,
+        processedAt: new Date(),
+        failureCode: null,
+        status: 'needsReview',
+      })
+      doc.status = deriveStatus(doc)
+    } catch (err) {
+      const code = err instanceof ProcessingError ? err.code : 'AI_ERROR'
+      if (!(err instanceof ProcessingError))
+        logger?.error({ err: err.message }, 'processing crashed')
+      logger?.warn({ documentId, code }, 'document processing failed')
+      Object.assign(doc, { status: 'failed', failureCode: code })
+    }
+    await doc.save()
+    await onChange(doc.patientId)
+  }
+
+  const enqueue = (documentId) => queue.add(() => process(documentId))
+
+  async function upload(patientId, file) {
+    const mimeType = sniffMime(file.buffer)
+    if (!mimeType) {
+      throw new AppError(415, 'Only PDF, JPG or PNG files are accepted.', 'UNSUPPORTED_TYPE')
+    }
+    if ((await MedicalDocument.countDocuments({ patientId })) >= MAX_DOCUMENTS) {
+      throw new AppError(409, 'You have reached the document limit.', 'DOCUMENT_LIMIT')
+    }
+    const sha256 = createHash('sha256').update(file.buffer).digest('hex')
+    const existing = await MedicalDocument.findOne({ patientId, sha256 }).select('_id')
+    if (existing) {
+      throw new AppError(409, 'This file is already in your records.', 'DUPLICATE', {
+        documentId: existing._id,
+      })
+    }
+
+    const fileKey = `${patientId}/${randomBytes(12).toString('hex')}.${EXTENSION[mimeType]}`
+    await storage.put(fileKey, file.buffer, mimeType)
+    const doc = await MedicalDocument.create({
+      patientId,
+      fileKey,
+      fileName: String(file.originalname ?? 'document').slice(-120),
+      mimeType,
+      size: file.buffer.length,
+      sha256,
+    })
+    enqueue(doc._id)
+    return doc
+  }
+
+  async function getOwned(patientId, documentId) {
+    // The patient id is part of the query: another patient's document is simply "not found".
+    const doc = await MedicalDocument.findOne({ _id: documentId, patientId })
+    if (!doc) throw notFound('Document not found.')
+    return doc
+  }
+
+  async function updateField(patientId, documentId, fieldId, body) {
+    const doc = await getOwned(patientId, documentId)
+    if (doc.status === 'processing' || doc.status === 'failed') {
+      throw conflict('This document has not been read yet.', 'NOT_READY')
+    }
+    const field = doc.fields.find((f) => f.id === fieldId)
+    if (!field) throw notFound('Field not found.')
+
+    if (body.action === 'confirm') {
+      if (field.value == null) throw conflict('There is no value to confirm.', 'NO_VALUE')
+      field.state = 'confirmed'
+    } else if (body.action === 'reject') field.state = 'rejected'
+    else if (body.action === 'reset') {
+      field.value = field.original
+      field.state = 'extracted'
+    } else {
+      field.value = body.value
+      field.state = 'edited'
+      if (DATE_KEYS.includes(field.key)) {
+        const parsed = parseLooseDate(body.value)
+        if (plausibleDate(parsed)) doc.date = parsed
+      }
+    }
+    doc.status = deriveStatus(doc)
+    await doc.save()
+    await onChange(patientId)
+    return doc
+  }
+
+  async function confirmClear(patientId, documentId) {
+    const doc = await getOwned(patientId, documentId)
+    if (doc.status === 'processing' || doc.status === 'failed') {
+      throw conflict('This document has not been read yet.', 'NOT_READY')
+    }
+    for (const f of doc.fields) {
+      if (f.state === 'extracted' && f.value != null && f.confidence >= CLEAR_CONFIDENCE) {
+        f.state = 'confirmed'
+      }
+    }
+    doc.status = deriveStatus(doc)
+    await doc.save()
+    await onChange(patientId)
+    return doc
+  }
+
+  async function retry(patientId, documentId) {
+    const doc = await getOwned(patientId, documentId)
+    if (doc.status !== 'failed')
+      throw conflict('This document does not need another try.', 'NOT_FAILED')
+    doc.status = 'processing'
+    doc.failureCode = null
+    await doc.save()
+    enqueue(doc._id)
+    return doc
+  }
+
+  async function remove(patientId, documentId) {
+    const doc = await getOwned(patientId, documentId)
+    await MedicalDocument.deleteOne({ _id: doc._id, patientId })
+    await storage.remove(doc.fileKey)
+    await onChange(patientId)
+  }
+
+  /** After a restart nothing is running, so anything still "processing" was interrupted. */
+  const recoverInterrupted = () =>
+    MedicalDocument.updateMany(
+      { status: 'processing' },
+      { status: 'failed', failureCode: 'INTERRUPTED' },
+    )
+
+  const stream = (doc) => storage.stream(doc.fileKey)
+
+  return {
+    upload,
+    stream,
+    getOwned,
+    updateField,
+    confirmClear,
+    retry,
+    remove,
+    recoverInterrupted,
+    process,
+  }
+}

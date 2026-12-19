@@ -10,7 +10,6 @@ import {
   AboutPage,
   AssistantPage,
   DashboardPage,
-  DesignSystemPage,
   DocumentReviewPage,
   DocumentsPage,
   DoctorHomePage,
@@ -95,8 +94,6 @@ export const router = createBrowserRouter([
           },
         ],
       },
-      // Internal reference page, development builds only.
-      ...(import.meta.env.DEV ? [{ path: 'design', element: <DesignSystemPage /> }] : []),
       { path: '*', element: <NotFoundPage /> },
     ],
   },

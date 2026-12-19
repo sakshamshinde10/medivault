@@ -36,7 +36,8 @@ const clean = (list) =>
 const REQUIRED = [
   'fullName',
   'dateOfBirth',
-  'heightCm',
+  'gender',
+  'contactPhone',
   'weightKg',
   'address',
   'city',
@@ -62,9 +63,10 @@ register('PUT', '/patient/profile', ({ auth, body }) => {
   const profile = {
     fullName: String(body.fullName).trim(),
     dateOfBirth: body.dateOfBirth,
-    gender: body.gender || null,
+    gender: body.gender,
+    contactPhone: String(body.contactPhone).trim(),
     bloodGroup: body.bloodGroup || null,
-    heightCm: Number(body.heightCm),
+    heightCm: body.heightCm == null ? null : Number(body.heightCm),
     weightKg: Number(body.weightKg),
     address: String(body.address).trim(),
     city: String(body.city).trim(),

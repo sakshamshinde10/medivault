@@ -22,6 +22,20 @@ export const documentsApi = baseApi.injectEndpoints({
       invalidatesTags: [LIST],
     }),
 
+    // Try reading a document again after it failed.
+    retryDocument: build.mutation({
+      query: (documentId) => ({ url: `/documents/${documentId}/retry`, method: 'POST' }),
+      async onQueryStarted(documentId, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled
+          dispatch(documentsApi.util.updateQueryData('getDocument', documentId, () => data))
+          dispatch(documentsApi.util.invalidateTags([LIST]))
+        } catch {
+          // The caller shows the error.
+        }
+      },
+    }),
+
     // Confirm, edit, reject or reset one extracted field. Optimistic, so review feels instant.
     updateField: build.mutation({
       query: ({ documentId, fieldId, ...body }) => ({
@@ -70,6 +84,7 @@ export const {
   useGetDocumentsQuery,
   useGetDocumentQuery,
   useUploadDocumentMutation,
+  useRetryDocumentMutation,
   useUpdateFieldMutation,
   useConfirmClearFieldsMutation,
 } = documentsApi

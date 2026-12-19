@@ -10,7 +10,8 @@
     "processing": "Processing",
     "active": "Active",
     "revoked": "Revoked",
-    "expired": "Expired"
+    "expired": "Expired",
+    "failed": "Could not read"
   },
   "eventType": {
     "bloodReport": "Blood report",

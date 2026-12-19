@@ -17,7 +17,8 @@ export function toFormValues(profile, { name, language }) {
     dateOfBirth: profile?.dateOfBirth ?? '',
     gender: profile?.gender ?? '',
     bloodGroup: profile?.bloodGroup ?? '',
-    heightCm: profile?.heightCm,
+    contactPhone: profile?.contactPhone ?? '',
+    heightCm: profile?.heightCm ?? undefined,
     weightKg: profile?.weightKg,
     address: profile?.address ?? '',
     city: profile?.city ?? '',
@@ -36,6 +37,7 @@ export function toFormValues(profile, { name, language }) {
 export function toApiBody(values) {
   return {
     ...values,
+    heightCm: Number.isFinite(values.heightCm) ? values.heightCm : null,
     ...Object.fromEntries(
       LIST_FIELDS.map((k) => [k, values[k].none ? [] : toList(values[k].text)]),
     ),

@@ -457,49 +457,29 @@ All routes except register/login require a JWT; patient routes verify ownership;
 ```
 medivault/
 ├─ README.md
-├─ docs/                      # diagrams, demo script, API contract
-├─ demo-data/                 # synthetic PDFs/images + expected JSON
-├─ frontend/
+├─ frontend/                  # React + Vite (deployed to Vercel)
 │  └─ src/
-│     ├─ app/                 # router, providers, auth context, i18n
-│     ├─ components/ui/       # shadcn/ui
-│     ├─ components/          # DocumentCard, ReviewPanel, TimelineItem, FlagBanner,
-│     │                       # CitationChip, LanguageSwitcher, QRDialog, UncertaintyBadge
-│     ├─ pages/
-│     │  ├─ public/           # Home, HowItWorks, Features, Security, About, Login, Register
-│     │  ├─ patient/          # Dashboard, Passport, Documents, DocumentDetail, Timeline,
-│     │  │                    # Assistant, Share, Settings
-│     │  └─ doctor/           # DoctorLogin, Redeem, SharedRecords, SharedDocument
-│     ├─ lib/                 # api client, formatters
-│     └─ locales/             # en.json hi.json mr.json
-├─ backend/
-│  ├─ src/
-│  │  ├─ server.js  app.js
-│  │  ├─ config/              # env.js, aiPolicy.js, db.js
-│  │  ├─ models/              # User, PatientProfile, MedicalDocument, DocumentPage,
-│  │  │                       # MedicalRecord, Flag, ChatSession, SharePermission, AccessLog
-│  │  ├─ routes/              # auth, profile, documents, records, health, ai, sharing, doctor
-│  │  ├─ controllers/
-│  │  ├─ middleware/          # authenticate, requireRole, requireOwnership,
-│  │  │                       # requireValidPermission, rateLimit, upload, errorHandler, validate
-│  │  ├─ schemas/             # Zod: extraction, record, chat, sharing
-│  │  ├─ services/
-│  │  │  ├─ ai/               # aiRouter.service.js, providers/{gemini,ollama}.js, prompts/
-│  │  │  ├─ extraction.service.js
-│  │  │  ├─ normalize.service.js        # drug/test names, dose parsing
-│  │  │  ├─ rag/              # chunker, indexer, retriever, citation validator
-│  │  │  ├─ health/           # timeline, detectors (gap, conflict), labs trends
-│  │  │  ├─ agent/            # graph.js, tools/*.js
-│  │  │  ├─ sharing.service.js
-│  │  │  ├─ storage.service.js
-│  │  │  ├─ qdrant.service.js
-│  │  │  └─ integrity.service.js        # optional
-│  │  ├─ jobs/                # processDocument.job.js (in-process queue)
-│  │  └─ utils/
-│  ├─ test/                   # detectors, normalize, citation validation, share expiry/revoke
-│  └─ .env.example
-├─ contracts/                 # optional: MedicalIntegrity.sol, hardhat config, tests
-└─ ollama-proxy/              # Caddy/nginx config with bearer auth (optional)
+│     ├─ app/                 # store, router, providers
+│     ├─ pages/               # route-level screens (public, patient, doctor)
+│     ├─ features/            # auth, profile, documents, health, sharing, chat ... (api + components)
+│     ├─ components/          # ui primitives, layout, shared
+│     ├─ lib/                 # constants, validation, utilities
+│     ├─ locales/             # en, hi, mr
+│     ├─ mocks/               # mock API used when VITE_USE_MOCK_API=true
+│     └─ styles/
+└─ backend/                   # Node + Express API (deployed to Render)
+   ├─ src/
+   │  ├─ server.js            # process entry: connect, listen, shut down
+   │  ├─ app.js               # builds the Express app
+   │  ├─ config/              # validated environment
+   │  ├─ db/                  # MongoDB connection
+   │  ├─ middleware/          # auth, validation, rate limits, errors
+   │  ├─ lib/                 # ids, tokens, storage (disk / Supabase), job queue
+   │  ├─ ai/                  # extraction, explanations, Gemini provider
+   │  └─ modules/             # one folder per feature: model, schema, service, routes
+   │     ├─ auth/  profile/  documents/  health/  sharing/  system/
+   ├─ scripts/                # dev-memory.mjs (API on a throwaway database)
+   └─ tests/                  # Vitest + Supertest
 ```
 
 ---

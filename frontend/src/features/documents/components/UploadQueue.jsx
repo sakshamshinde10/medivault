@@ -29,12 +29,23 @@ function ProcessingWatcher({ item }) {
   const dispatch = useDispatch()
   const { data } = useGetDocumentQuery(item.documentId, { pollingInterval: 1200 })
   const settled = data && data.status !== 'processing'
+  const failureCode = data?.status === 'failed' ? data.failureCode : null
 
   useEffect(() => {
     if (!settled) return
-    dispatch(uploadStatusChanged({ id: item.id, status: 'needs_review' }))
+    if (failureCode) {
+      dispatch(
+        uploadStatusChanged({
+          id: item.id,
+          status: 'failed',
+          error: `documents:failed.reasons.${failureCode}`,
+        }),
+      )
+    } else {
+      dispatch(uploadStatusChanged({ id: item.id, status: 'needs_review' }))
+    }
     dispatch(documentsApi.util.invalidateTags([{ type: 'Document', id: 'LIST' }]))
-  }, [settled, dispatch, item.id])
+  }, [settled, failureCode, dispatch, item.id])
 
   return null
 }

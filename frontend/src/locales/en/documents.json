@@ -27,7 +27,8 @@
     "errors": {
       "type": "Only PDF, JPG or PNG files can be added.",
       "size": "This file is larger than 15 MB.",
-      "server": "We couldn't upload this file. Please try again."
+      "server": "We couldn't upload this file. Please try again.",
+      "duplicate": "This file is already in your records."
     }
   },
   "queue": {
@@ -37,7 +38,8 @@
     "ready": "Ready to review",
     "review": "Review",
     "remove": "Remove {{name}} from the list",
-    "clear": "Clear finished"
+    "clear": "Clear finished",
+    "failed": "Could not be read"
   },
   "fields": {
     "reportDate": "Report date",
@@ -50,7 +52,8 @@
     "prescriber": "Prescribed by",
     "diagnosis": "Diagnosis",
     "dischargeDate": "Discharge date",
-    "followUp": "Follow-up"
+    "followUp": "Follow-up",
+    "prescriptionDate": "Prescription date"
   },
   "fieldHelp": {
     "reportDate": "The date the sample was tested.",
@@ -63,7 +66,8 @@
     "prescriber": "The doctor who wrote this prescription.",
     "diagnosis": "What the doctor found, as written in the summary.",
     "dischargeDate": "The day you left the hospital.",
-    "followUp": "The next check-up the hospital advised."
+    "followUp": "The next check-up the hospital advised.",
+    "prescriptionDate": "The date the doctor wrote this prescription."
   },
   "review": {
     "back": "All documents",
@@ -114,5 +118,18 @@
   "validation": {
     "required": "Enter a value.",
     "tooLong": "Keep it under 120 characters."
+  },
+  "failed": {
+    "title": "We could not read this document",
+    "retry": "Try again",
+    "retrying": "Trying again…",
+    "reasons": {
+      "NOT_MEDICAL": "This does not look like a medical document. Please upload a prescription, lab report or discharge summary.",
+      "UNREADABLE": "The text was too hard to read. A clearer photo or the original PDF usually helps.",
+      "AI_UNAVAILABLE": "The reading service is not available right now. Please try again later.",
+      "AI_ERROR": "Something went wrong while reading this document. Please try again.",
+      "INVALID_OUTPUT": "Something went wrong while reading this document. Please try again.",
+      "INTERRUPTED": "Reading was interrupted. Please try again."
+    }
   }
 }

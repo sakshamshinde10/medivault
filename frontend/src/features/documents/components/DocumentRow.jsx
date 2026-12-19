@@ -20,8 +20,10 @@ export function DocumentRow({ document, to }) {
         <span className="min-w-0">
           <span className="block truncate text-body font-semibold text-ink">{document.title}</span>
           <span className="block truncate text-small text-muted">
-            {t(`eventType.${document.type}`)} · {document.facility} ·{' '}
-            <time dateTime={document.date}>{formatDate(document.date, i18n.language)}</time>
+            {[document.type && t(`eventType.${document.type}`), document.facility]
+              .filter(Boolean)
+              .join(' · ')}{' '}
+            · <time dateTime={document.date}>{formatDate(document.date, i18n.language)}</time>
           </span>
         </span>
         <span className="col-start-2 sm:col-start-auto">

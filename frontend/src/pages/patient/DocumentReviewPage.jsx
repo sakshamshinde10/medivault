@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, CheckCheck, FileQuestion, Loader2 } from 'lucide-react'
+import { AlertCircle, ArrowLeft, CheckCheck, FileQuestion, Loader2 } from 'lucide-react'
 import { useDispatch } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -14,6 +14,7 @@ import { SourcePanel } from '@/features/documents/components/SourcePanel'
 import {
   useConfirmClearFieldsMutation,
   useGetDocumentQuery,
+  useRetryDocumentMutation,
   useUpdateFieldMutation,
 } from '@/features/documents/documentsApi'
 import { formatDate } from '@/lib/date/format'
@@ -30,6 +31,22 @@ function Processing({ documentId }) {
         description={t('processing.body')}
         className="[&_svg]:animate-spin"
       />
+    </div>
+  )
+}
+
+function Failed({ documentId, code }) {
+  const { t } = useTranslation('documents')
+  const [retry, { isLoading }] = useRetryDocumentMutation()
+  const reason = t(`failed.reasons.${code}`, { defaultValue: t('failed.reasons.AI_ERROR') })
+  return (
+    <div className="rounded-lg border border-line bg-surface" role="alert">
+      <EmptyState icon={AlertCircle} title={t('failed.title')} description={reason} />
+      <div className="flex justify-center pb-8">
+        <Button variant="secondary" loading={isLoading} onClick={() => retry(documentId)}>
+          {isLoading ? t('failed.retrying') : t('failed.retry')}
+        </Button>
+      </div>
     </div>
   )
 }
@@ -105,8 +122,10 @@ export default function DocumentReviewPage() {
             <div>
               <h1 className="text-h1">{doc.title}</h1>
               <p className="mt-1 text-body text-muted">
-                {th(`eventType.${doc.type}`)} · {doc.facility} ·{' '}
-                <time dateTime={doc.date}>{formatDate(doc.date, i18n.language)}</time>
+                {[doc.type && th(`eventType.${doc.type}`), doc.facility]
+                  .filter(Boolean)
+                  .join(' · ')}{' '}
+                · <time dateTime={doc.date}>{formatDate(doc.date, i18n.language)}</time>
               </p>
             </div>
             <StatusBadge status={doc.status} />
@@ -115,6 +134,10 @@ export default function DocumentReviewPage() {
           {doc.status === 'processing' ? (
             <div className="mt-8">
               <Processing documentId={documentId} />
+            </div>
+          ) : doc.status === 'failed' ? (
+            <div className="mt-8">
+              <Failed documentId={documentId} code={doc.failureCode} />
             </div>
           ) : (
             <>

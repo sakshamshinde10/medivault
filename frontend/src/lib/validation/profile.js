@@ -39,14 +39,24 @@ export const profileSchema = z.object({
       'validation.dobFuture',
     )
     .refine((v) => Number.isNaN(Date.parse(v)) || ageYears(v) <= 120, 'validation.dobRange'),
-  gender: z.union([z.enum(GENDERS), z.literal('')]),
+  gender: z.enum(GENDERS, 'validation.required'),
   bloodGroup: z.union([z.enum(BLOOD_GROUPS), z.literal('')]),
 
-  heightCm: z
-    .number('validation.height')
-    .min(40, 'validation.height')
-    .max(250, 'validation.height'),
+  // Optional: an empty box arrives as NaN (valueAsNumber), which means "not given".
+  heightCm: z.preprocess(
+    (v) => (v === '' || v == null || Number.isNaN(v) ? undefined : v),
+    z
+      .number('validation.height')
+      .min(40, 'validation.height')
+      .max(250, 'validation.height')
+      .optional(),
+  ),
   weightKg: z.number('validation.weight').min(2, 'validation.weight').max(300, 'validation.weight'),
+
+  contactPhone: z
+    .string()
+    .trim()
+    .regex(/^(\+91[\s-]?)?[6-9][0-9]{9}$/, 'validation.phone'),
 
   address: required.max(200, 'validation.tooLong'),
   city: required.max(80, 'validation.tooLong'),

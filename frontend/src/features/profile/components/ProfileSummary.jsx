@@ -46,8 +46,11 @@ export function ProfileSummary({ profile }) {
         )}
         {profile.bloodGroup && <Item label={p('personal.bloodGroup')}>{profile.bloodGroup}</Item>}
         <Item label={`${p('physical.height')} / ${p('physical.weight')}`}>
-          {profile.heightCm} / {profile.weightKg}
+          {profile.heightCm ?? '–'} / {profile.weightKg}
         </Item>
+        {profile.contactPhone && (
+          <Item label={p('personal.contactPhone')}>{profile.contactPhone}</Item>
+        )}
         <Item label={p('location.city')}>
           {profile.city}, {profile.state} {profile.pinCode}
         </Item>

@@ -23,7 +23,9 @@
       "other": "इतर",
       "preferNotToSay": "सांगू इच्छित नाही"
     },
-    "bloodGroup": "रक्तगट"
+    "bloodGroup": "रक्तगट",
+    "contactPhone": "तुमचा मोबाइल नंबर",
+    "contactPhoneHint": "10 अंकी मोबाइल नंबर"
   },
   "physical": {
     "title": "शारीरिक माहिती",

@@ -23,7 +23,9 @@
       "other": "Other",
       "preferNotToSay": "Prefer not to say"
     },
-    "bloodGroup": "Blood group"
+    "bloodGroup": "Blood group",
+    "contactPhone": "Your mobile number",
+    "contactPhoneHint": "10-digit mobile number"
   },
   "physical": {
     "title": "Physical information",

@@ -61,7 +61,12 @@ function Allergy({ data }) {
         {data.allergies.map((a) => (
           <li key={a.id} className="font-semibold text-ink">
             {a.substance}
-            <span className="font-normal text-muted"> · {t(`reactions.${a.reaction}`)}</span>
+            {a.reaction && (
+              <span className="font-normal text-muted">
+                {' '}
+                · {t(`reactions.${a.reaction}`, { defaultValue: a.reaction })}
+              </span>
+            )}
           </li>
         ))}
       </ul>
@@ -89,7 +94,18 @@ function Condition({ data }) {
   )
 }
 
-const bodies = { lab: Lab, medication: Medication, allergy: Allergy, condition: Condition }
+// A written answer found in the patient's documents; the server has checked it against its sources.
+function Text({ data }) {
+  return <p>{data.answer}</p>
+}
+
+const bodies = {
+  lab: Lab,
+  medication: Medication,
+  allergy: Allergy,
+  condition: Condition,
+  text: Text,
+}
 
 /** Renders a structured answer in the active language, with its uncertainty and its sources. */
 export function AnswerView({ result }) {

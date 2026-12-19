@@ -10,7 +10,8 @@
     "processing": "प्रक्रिया सुरू आहे",
     "active": "सक्रिय",
     "revoked": "रद्द",
-    "expired": "मुदत संपली"
+    "expired": "मुदत संपली",
+    "failed": "वाचता आले नाही"
   },
   "eventType": {
     "bloodReport": "रक्त तपासणी अहवाल",

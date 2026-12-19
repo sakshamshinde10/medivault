@@ -23,7 +23,9 @@
       "other": "अन्य",
       "preferNotToSay": "बताना नहीं चाहते"
     },
-    "bloodGroup": "रक्त समूह"
+    "bloodGroup": "रक्त समूह",
+    "contactPhone": "आपका मोबाइल नंबर",
+    "contactPhoneHint": "10 अंकों का मोबाइल नंबर"
   },
   "physical": {
     "title": "शारीरिक जानकारी",
