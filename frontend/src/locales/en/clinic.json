@@ -105,7 +105,7 @@
     },
     "SESSION": {
       "title": "Open the record again",
-      "body": "Your viewing session has ended. Scan the patient's QR code or enter the share code to continue."
+      "body": "Show your QR code to the patient or enter their share code."
     }
   },
   "dashboard": {
@@ -153,7 +153,7 @@
     "noVisits": "No visits recorded",
     "open": "Open record",
     "startConsultation": "Start consultation",
-    "rescan": "Scan the patient's QR code again to view their records."
+    "rescan": "Show your QR code to the patient or enter their share code."
   },
   "share": {
     "back": "All patients",
@@ -483,27 +483,27 @@
   },
   "scan": {
     "cardTitle": "Open a shared record",
-    "cardIntro": "Scan the QR code on the patient's screen, or type the share code they gave you.",
-    "button": "Scan QR code",
+    "cardIntro": "Show your QR code to the patient or enter their share code.",
+    "button": "Generate QR Code",
     "or": "or",
     "codeLabel": "Share code",
     "submit": "Open",
     "assurance": "Opening a record starts a temporary, monitored viewing session. The patient can see when you open it.",
-    "title": "Scan the patient's QR code",
+    "title": "Scan Doctor QR Code",
     "instructions": "Hold the code inside the frame. Scanning happens on this device.",
     "preview": "Camera preview",
     "starting": "Starting camera…",
     "hint": "Looking for a MedPass QR code…",
-    "verifying": "Checking the patient's permission…",
+    "verifying": "Verifying…",
     "tryAgain": "Try again",
-    "typeInstead": "Enter code instead",
+    "typeInstead": "Use manual sharing",
     "denied": {
       "title": "Camera access was blocked",
-      "body": "Allow camera access in your browser's site settings, or enter the share code instead."
+      "body": "Allow camera access in site settings or create a manual code."
     },
     "unavailable": {
       "title": "No camera available",
-      "body": "This device has no usable camera, or another app is using it. Enter the share code instead."
+      "body": "Use HTTPS and check that your camera is available, or create a manual code."
     },
     "unsupported": {
       "title": "QR scanning isn't supported here",
@@ -516,7 +516,10 @@
       "EXPIRED": "This share has expired. Ask the patient for a new one.",
       "NO_DOCUMENTS": "None of the shared documents are available any more.",
       "TOO_MANY": "Too many attempts. Wait a minute and try again.",
-      "GENERIC": "Something went wrong. Please try again."
+      "GENERIC": "Something went wrong. Please try again.",
+      "QR_INVALID": "Scan a MedPass doctor QR code.",
+      "QR_USED": "This code was used or closed. Ask for a new one.",
+      "QR_EXPIRED": "QR code expired. Ask the doctor to refresh it."
     }
   },
   "session": {
@@ -533,9 +536,13 @@
     "backTo": "Back to {{name}}'s records",
     "dismiss": "Dismiss",
     "ended": {
+      "CLOSE_FAILED": {
+        "title": "Records hidden on this device.",
+        "body": "The server could not confirm closure. Ask the patient to revoke access."
+      },
       "CLOSED": {
         "title": "Session ended.",
-        "body": "The patient's records are closed. Scan the code again to reopen them."
+        "body": "Request access again to continue."
       },
       "REVOKED": {
         "title": "Access was revoked.",
@@ -546,8 +553,8 @@
         "body": "Ask the patient for a new code."
       },
       "SESSION_EXPIRED": {
-        "title": "Session time limit reached.",
-        "body": "Scan the code again to start a new session."
+        "title": "Your secure viewing session has expired.",
+        "body": "Request access again to continue."
       },
       "SESSION_IDLE": {
         "title": "Session ended after inactivity.",
@@ -555,11 +562,11 @@
       },
       "SESSION_ENDED": {
         "title": "Session ended.",
-        "body": "Scan the code again to reopen the records."
+        "body": "Request access again to continue."
       },
       "SESSION_REQUIRED": {
         "title": "Session ended.",
-        "body": "Scan the code again to reopen the records."
+        "body": "Request access again to continue."
       }
     }
   },
@@ -608,5 +615,17 @@
       "insufficient": "Insufficient information",
       "verify": "Requires doctor verification"
     }
+  },
+  "qr": {
+    "instruction": "Ask your patient to scan this QR code to securely share their medical records.",
+    "waiting": "Waiting for patient approval · Valid for 3 minutes",
+    "declined": "Patient declined sharing.",
+    "starting": "Generating…",
+    "refresh": "Refresh QR code",
+    "expired": "QR code expired. Refresh to try again.",
+    "closed": "This code was used or closed. Ask for a new one.",
+    "failed": "Check your connection and try again.",
+    "limited": "Too many attempts. Wait a minute and try again.",
+    "offline": "Connection lost. Retrying…"
   }
 }

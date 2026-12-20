@@ -28,6 +28,7 @@ export function ProtectedFile({ documentId, mimeType, title }) {
     })
       .then((res) => (res.ok ? res.blob() : Promise.reject(new Error('unavailable'))))
       .then((blob) => {
+        if (controller.signal.aborted) return
         objectUrl = URL.createObjectURL(blob)
         setState({ url: objectUrl, failed: false })
       })

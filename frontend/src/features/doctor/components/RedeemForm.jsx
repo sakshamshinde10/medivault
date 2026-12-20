@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Info, KeyRound, QrCode, ShieldCheck } from 'lucide-react'
 import { useForm } from 'react-hook-form'
@@ -7,13 +7,13 @@ import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { FieldError, Input, Label } from '@/components/ui/input'
-import { QrScannerDialog } from '@/features/viewing/components/QrScannerDialog'
+import { DoctorQrDialog } from '@/features/viewing/components/DoctorQrDialog'
 import { openErrorKey, useOpenRecord } from '@/features/viewing/useOpenRecord'
 import { endNoticeCleared } from '@/features/viewing/viewingSlice'
 import { redeemSchema } from '@/lib/validation/sharing'
 
 /**
- * Where a doctor opens a patient's shared records: scan the QR code or type the share code.
+ * Where a doctor opens a patient's shared records: generate a QR code or type the share code.
  * Either way the server checks the permission and starts a temporary viewing session.
  */
 export function RedeemForm() {
@@ -22,8 +22,8 @@ export function RedeemForm() {
   const dispatch = useDispatch()
   const [params] = useSearchParams()
   const endedReason = useSelector((s) => s.viewing.endedReason)
-  const { open, isLoading } = useOpenRecord()
-  const [scanning, setScanning] = useState(false)
+  const { open, accept, isLoading } = useOpenRecord()
+  const [generating, setGenerating] = useState(false)
   const [errorKey, setErrorKey] = useState(null)
   const {
     register,
@@ -47,13 +47,6 @@ export function RedeemForm() {
     } catch (error) {
       setErrorKey(openErrorKey(error))
     }
-  }
-
-  // The scanner reports failures itself, inside its dialog.
-  const onScanned = useCallback((code) => open(code, 'qr'), [open])
-  const typeInstead = (next) => {
-    setScanning(next)
-    if (!next) setTimeout(() => setFocus('code'), 0)
   }
 
   const fieldError = errors.code && ts(errors.code.message)
@@ -99,7 +92,7 @@ export function RedeemForm() {
         type="button"
         size="lg"
         className="mt-4 w-full sm:w-auto"
-        onClick={() => setScanning(true)}
+        onClick={() => setGenerating(true)}
       >
         <QrCode aria-hidden="true" />
         {t('scan.button')}
@@ -139,7 +132,15 @@ export function RedeemForm() {
         {t('scan.assurance')}
       </p>
 
-      <QrScannerDialog open={scanning} onOpenChange={typeInstead} onCode={onScanned} />
+      {generating && (
+        <DoctorQrDialog
+          accept={accept}
+          onClose={() => {
+            setGenerating(false)
+            setFocus('code')
+          }}
+        />
+      )}
     </section>
   )
 }

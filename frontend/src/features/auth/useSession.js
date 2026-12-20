@@ -10,9 +10,9 @@ export function useSession() {
   const dispatch = useDispatch()
   const navigate = useNavigate()
 
-  const start = ({ user, token }, redirectTo) => {
+  const start = ({ user, token, stayLoggedIn }, redirectTo) => {
     dispatch(baseApi.util.resetApiState())
-    dispatch(signedIn({ user, token }))
+    dispatch(signedIn({ user, token, stayLoggedIn }))
     navigate(redirectTo ?? homeForRole(user.role), { replace: true })
   }
 

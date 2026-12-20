@@ -8,8 +8,14 @@ export const sharingApi = baseApi.injectEndpoints({
       query: () => '/shares',
       providesTags: [LIST],
     }),
+    verifyQr: build.mutation({
+      query: (token) => ({ url: '/qr/verify', method: 'POST', body: { token }, timeout: 10000 }),
+    }),
+    declineQr: build.mutation({
+      query: (token) => ({ url: '/qr/decline', method: 'POST', body: { token }, timeout: 10000 }),
+    }),
     createShare: build.mutation({
-      query: (body) => ({ url: '/shares', method: 'POST', body }),
+      query: (body) => ({ url: body.token ? '/qr/approve' : '/shares', method: 'POST', body }),
       invalidatesTags: [LIST, 'AccessLog'],
     }),
     revokeShare: build.mutation({
@@ -26,6 +32,8 @@ export const sharingApi = baseApi.injectEndpoints({
 
 export const {
   useGetSharesQuery,
+  useVerifyQrMutation,
+  useDeclineQrMutation,
   useCreateShareMutation,
   useRevokeShareMutation,
   useGetAccessLogQuery,

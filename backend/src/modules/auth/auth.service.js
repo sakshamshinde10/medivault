@@ -1,3 +1,4 @@
+import mongoose from 'mongoose'
 import { randomUUID } from 'node:crypto'
 import { conflict, unauthorized } from '../../lib/errors.js'
 import { hashPassword, verifyPassword } from '../../lib/password.js'
@@ -8,17 +9,35 @@ import { User, ensurePatientCode, generatePatientCode, publicUser } from './user
 export function createAuthService(config) {
   const { bcryptCost, refreshTtlSeconds } = config.auth
 
+  const phoneTaken = () =>
+    conflict('This phone number is already linked to an account.', 'PHONE_TAKEN')
+
   /** Opens (or continues) a refresh-token chain and returns both tokens. */
-  async function issueSession(user, { family = randomUUID(), userAgent } = {}) {
+  async function issueSession(
+    user,
+    {
+      family = randomUUID(),
+      userAgent,
+      stayLoggedIn = false,
+      expiresAt = new Date(Date.now() + refreshTtlSeconds * 1000),
+    } = {},
+  ) {
     const refreshToken = newRefreshToken()
     await RefreshSession.create({
       userId: user.id,
       family,
       tokenHash: hashToken(refreshToken),
-      expiresAt: new Date(Date.now() + refreshTtlSeconds * 1000),
+      expiresAt,
+      stayLoggedIn,
       userAgent: userAgent?.slice(0, 200),
     })
-    return { user: publicUser(user), token: signAccessToken(config, user), refreshToken }
+    return {
+      user: publicUser(user),
+      token: signAccessToken(config, user),
+      refreshToken,
+      stayLoggedIn,
+      expiresAt,
+    }
   }
 
   const revokeFamily = (family) =>
@@ -32,6 +51,7 @@ export function createAuthService(config) {
         const doc = {
           name: input.name,
           email: input.email,
+          phoneNumber: input.phoneNumber,
           role: input.role,
           passwordHash,
           ...(input.role === 'patient' ? { patientCode: generatePatientCode() } : {}),
@@ -42,6 +62,7 @@ export function createAuthService(config) {
         } catch (err) {
           if (err?.code === 11000) {
             if (err?.keyPattern?.patientCode) continue
+            if (err?.keyPattern?.phoneNumber) throw phoneTaken()
             throw conflict('An account with this email already exists.', 'EMAIL_TAKEN')
           }
           throw err
@@ -51,14 +72,37 @@ export function createAuthService(config) {
       return issueSession(user, ctx)
     },
 
-    async login({ email, password }, ctx) {
-      let user = await User.findOne({ email }).select('+passwordHash')
+    async login({ phoneNumber, password, stayLoggedIn }, ctx) {
+      let user = await User.findOne({ phoneNumber }).select('+passwordHash')
       const ok = await verifyPassword(password, user?.passwordHash, bcryptCost)
       if (!user || !ok) {
-        throw unauthorized('Email or password is incorrect.', 'INVALID_CREDENTIALS')
+        throw unauthorized('Phone number or password is incorrect.', 'INVALID_CREDENTIALS')
       }
       user = await ensurePatientCode(user)
-      return issueSession(user, ctx)
+      return issueSession(user, { ...ctx, stayLoggedIn })
+    },
+
+    async enrollPhone({ email, phoneNumber, password, stayLoggedIn }, ctx) {
+      const missingPhone = mongoose.trusted({ $exists: false })
+      const user = await User.findOne({ email, phoneNumber: missingPhone }).select('+passwordHash')
+      const ok = await verifyPassword(password, user?.passwordHash, bcryptCost)
+      const invalid = () =>
+        unauthorized('Could not set up phone sign-in for this account.', 'ENROLL_FAILED')
+      if (!user || !ok) throw invalid()
+
+      let updated
+      try {
+        updated = await User.findOneAndUpdate(
+          { _id: user._id, phoneNumber: missingPhone },
+          { $set: { phoneNumber } },
+          { returnDocument: 'after' },
+        )
+      } catch (error) {
+        if (error?.code === 11000 && error?.keyPattern?.phoneNumber) throw phoneTaken()
+        throw error
+      }
+      if (!updated) throw invalid()
+      return issueSession(await ensurePatientCode(updated), { ...ctx, stayLoggedIn })
     },
 
     /** Rotates the refresh token. A token used twice means it leaked: kill the whole chain. */
@@ -80,7 +124,12 @@ export function createAuthService(config) {
       let user = await User.findById(session.userId)
       if (!user) throw unauthorized('Please sign in again.', 'INVALID_REFRESH')
       user = await ensurePatientCode(user)
-      return issueSession(user, { family: session.family, userAgent: ctx?.userAgent })
+      return issueSession(user, {
+        ...ctx,
+        family: session.family,
+        stayLoggedIn: session.stayLoggedIn,
+        expiresAt: session.expiresAt,
+      })
     },
 
     async logout(rawToken) {

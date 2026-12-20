@@ -31,7 +31,9 @@ function ShareCard({ share, onRevoke }) {
   return (
     <li className="rounded-lg border border-line bg-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-figure text-body font-semibold text-ink">{share.code}</p>
+        <p className="text-figure text-body font-semibold text-ink">
+          {share.code ?? t('qr.label')}
+        </p>
         <StatusBadge status={share.status} />
       </div>
       <p className="mt-1 text-small text-muted">{when}</p>
@@ -89,7 +91,9 @@ export function ShareList() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t('revoke.title')}</DialogTitle>
-            <DialogDescription>{t('revoke.body', { code: target?.code })}</DialogDescription>
+            <DialogDescription>
+              {t('revoke.body', { code: target?.code ?? t('qr.label') })}
+            </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="secondary" onClick={() => setTarget(null)}>

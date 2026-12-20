@@ -9,6 +9,7 @@ const refreshSessionSchema = new mongoose.Schema(
     // the whole chain.
     family: { type: String, required: true, index: true },
     tokenHash: { type: String, required: true, unique: true },
+    stayLoggedIn: { type: Boolean, default: false },
     expiresAt: { type: Date, required: true },
     revokedAt: { type: Date },
     userAgent: { type: String, maxlength: 200 },

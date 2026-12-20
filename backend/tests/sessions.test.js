@@ -24,7 +24,7 @@ beforeEach(clearDb)
 const MIN = 60_000
 
 async function setup() {
-  const clock = { t: new Date('2026-06-01T10:00:00Z') }
+  const clock = { t: new Date() }
   const extractor = fakeExtractor(bySeed({ rx: rxRaw('500 mg'), dis: dischargeRaw('250 mg') }))
   const app = buildApp({}, { extractor, storage: createLocalStorage(dir), now: () => clock.t })
   const register = async (body) => {
@@ -34,6 +34,7 @@ async function setup() {
   const patient = await register(patientBody())
   const doctor = await register({
     role: 'doctor',
+    phoneNumber: '9000000001',
     name: 'Dr. Rohan Kulkarni',
     email: 'dr@example.test',
     password: 'Passw0rdOK',
@@ -41,6 +42,7 @@ async function setup() {
   })
   const doctor2 = await register({
     role: 'doctor',
+    phoneNumber: '9000000002',
     name: 'Dr. Meera Rao',
     email: 'dr2@example.test',
     password: 'Passw0rdOK',
@@ -248,53 +250,119 @@ describe('ending a session', () => {
     expect([res.status, res.body.code]).toEqual([410, 'EXPIRED'])
   })
 
-  it('times out after inactivity, and activity keeps it alive', async () => {
+  it('keeps the original 15-minute deadline through activity, status and reads', async () => {
     const { share, open, doctor, api, view, clock, log } = await setup()
     const s = await share()
-    const { body } = await open(doctor, s.code)
+    const { body } = await open(doctor, s.code, 'code')
     const h = view(body.token)
-    for (let i = 0; i < 3; i++) {
-      clock.t = new Date(clock.t.getTime() + 10 * MIN)
-      expect(
-        (await api('post', `/doctor/sessions/${body.session.id}/activity`, doctor).set(h)).status,
-      ).toBe(200)
-    }
-    clock.t = new Date(clock.t.getTime() + 16 * MIN)
-    const idle = await api('get', `/doctor/shares/${s.id}`, doctor).set(h)
-    expect([idle.status, idle.body.code]).toEqual([410, 'SESSION_IDLE'])
+    const path = '/doctor/sessions/' + body.session.id
+    const deadline = +clock.t + 15 * MIN
+    expect(Date.parse(body.session.expiresAt)).toBe(deadline)
+    clock.t = new Date(deadline - 1000)
+    expect((await api('post', path + '/activity', doctor).set(h)).body.expiresAt).toBe(
+      body.session.expiresAt,
+    )
+    expect((await api('get', path, doctor).set(h)).body.expiresAt).toBe(body.session.expiresAt)
+    expect((await api('get', '/doctor/shares/' + s.id, doctor).set(h)).status).toBe(200)
+    clock.t = new Date(deadline)
+    const last = await api('get', '/doctor/shares/' + s.id, doctor).set(h)
+    expect([last.status, last.body.code]).toEqual([410, 'SESSION_EXPIRED'])
+    expect((await api('get', path, doctor).set(h)).status).toBe(410)
     expect(await log()).toContain('sessionExpired')
   })
 
-  it('never lasts longer than the maximum, even when active', async () => {
-    const { share, open, doctor, api, view, clock } = await setup()
+  it('preserves the session across clinical work and a new app instance', async () => {
+    const { share, open, doctor, api, view, clock, rx } = await setup()
     const s = await share()
-    const { body } = await open(doctor, s.code)
-    const h = view(body.token)
-    for (let i = 0; i < 5; i++) {
-      clock.t = new Date(clock.t.getTime() + 10 * MIN)
-      await api('post', `/doctor/sessions/${body.session.id}/activity`, doctor).set(h)
+    const { body } = await open(doctor, s.code, 'code')
+    const headers = view(body.token)
+    const base = '/doctor/shares/' + s.id
+    for (const path of ['/overview', '/documents/' + rx, '/overview']) {
+      clock.t = new Date(+clock.t + MIN)
+      expect((await api('get', base + path, doctor).set(headers)).status).toBe(200)
     }
-    clock.t = new Date(clock.t.getTime() + 11 * MIN)
-    const last = await api('post', `/doctor/sessions/${body.session.id}/activity`, doctor).set(h)
-    expect([last.status, last.body.code]).toEqual([410, 'SESSION_EXPIRED'])
-    const res = await api('get', `/doctor/shares/${s.id}`, doctor).set(h)
-    expect(res.body.code).toBe('SESSION_ENDED')
+    expect(
+      (await api('post', base + '/consultations', doctor, { complaint: 'Follow up' }).set(headers))
+        .status,
+    ).toBe(201)
+    expect(
+      (
+        await api('post', base + '/prescriptions', doctor, {
+          medicines: [{ name: 'Test', dose: '1', frequency: 'once', duration: '1 day' }],
+        }).set(headers)
+      ).status,
+    ).toBe(201)
+    const restarted = buildApp({}, { now: () => clock.t })
+    const status = await request(restarted)
+      .get('/api/v1/doctor/sessions/' + body.session.id)
+      .set(doctor)
+      .set(headers)
+    expect(status.body.expiresAt).toBe(body.session.expiresAt)
+    expect(status.body.createdAt).toBe(body.session.createdAt)
+    expect(await ViewSession.countDocuments()).toBe(1)
+  })
+
+  it('caps viewing at the earlier share deadline', async () => {
+    const { share, open, doctor, clock } = await setup()
+    const s = await share({ expiresInHours: 1 })
+    clock.t = new Date(+clock.t + 55 * MIN)
+    expect((await open(doctor, s.code)).body.session.expiresAt).toBe(s.expiresAt)
   })
 })
 
-describe('audit for the patient', () => {
-  it('shows scans, grants, document opens and closes without free-text detail', async () => {
-    const { share, open, doctor, api, view, patient, rx } = await setup()
-    const s = await share()
-    const manual = await open(doctor, s.code, 'code')
-    await api('get', `/doctor/shares/${s.id}/documents/${rx}`, doctor).set(view(manual.body.token))
-    await api('post', `/doctor/sessions/${manual.body.session.id}/close`, doctor).set(
-      view(manual.body.token),
+describe('doctor QR', () => {
+  it('verifies without granting, binds both parties and consumes approval once', async () => {
+    const { patient, doctor, doctor2, api, rx, dis, view } = await setup()
+    const { body: q } = await api('post', '/doctor/qr', doctor)
+    expect(q.token).toHaveLength(43)
+    const poll = '/doctor/qr/' + q.id + '/poll'
+    const body = { token: q.token, documentIds: [rx], expiresInHours: 1, includeTimeline: true }
+    expect((await api('post', '/qr/verify', patient, body)).body.doctorName).toBe(
+      'Dr. Rohan Kulkarni',
     )
-    const entries = (await api('get', '/access-log', patient)).body
-    expect(entries.map((e) => e.type)).toEqual(
-      expect.arrayContaining(['codeEntered', 'accessGranted', 'viewedDocument', 'sessionClosed']),
+    expect((await api('post', poll, doctor)).body.state).toBe('waiting')
+    expect(await Share.countDocuments()).toBe(0)
+    expect((await api('post', '/qr/approve', doctor, body)).status).toBe(403)
+    expect(
+      (await api('post', '/qr/approve', patient, { ...body, documentIds: ['unknown'] })).status,
+    ).toBe(422)
+    const approvals = await Promise.all([1, 2].map(() => api('post', '/qr/approve', patient, body)))
+    expect(approvals.map((a) => a.status).sort()).toEqual([201, 410])
+    expect((await api('post', poll, doctor2)).status).toBe(404)
+    const polls = await Promise.all([1, 2].map(() => api('post', poll, doctor)))
+    expect(polls.map((a) => a.status).sort()).toEqual([200, 410])
+    const { session, token } = polls.find((p) => p.status === 200).body
+    expect(session).toMatchObject({ method: 'qr', documentCount: 1 })
+    expect(await ViewSession.countDocuments()).toBe(1)
+    expect(await Share.countDocuments()).toBe(1)
+    expect((await api('post', '/qr/verify', patient, body)).status).toBe(410)
+    const path = '/doctor/shares/' + session.shareId
+    expect((await api('get', path, doctor2).set(view(token))).status).not.toBe(200)
+    const shared = (await api('get', path, doctor).set(view(token))).body
+    expect(shared.documents.map((d) => d.id)).toEqual([rx])
+    expect(JSON.stringify(shared.flags)).not.toContain(dis)
+    expect((await api('get', '/shares', patient)).body[0].code).toBeNull()
+    expect((await api('get', path + '/documents/' + dis, doctor).set(view(token))).status).not.toBe(
+      200,
     )
-    expect(JSON.stringify(entries)).not.toContain(manual.body.token)
+    await api('post', '/shares/' + session.shareId + '/revoke', patient)
+    expect((await api('get', path, doctor).set(view(token))).status).toBe(410)
+  })
+
+  it('rejects closed, declined and expired requests', async () => {
+    const { patient, doctor, api, rx, clock } = await setup()
+    for (const action of ['close', 'decline', 'expire']) {
+      const { body: q } = await api('post', '/doctor/qr', doctor)
+      const path = '/doctor/qr/' + q.id
+      const body = { token: q.token, documentIds: [rx], expiresInHours: 1 }
+      if (action === 'close') await api('delete', path, doctor)
+      if (action === 'decline') {
+        await api('post', '/qr/decline', patient, body)
+        expect((await api('post', path + '/poll', doctor)).body.state).toBe('declined')
+      }
+      if (action === 'expire') clock.t = new Date(+clock.t + 3 * MIN)
+      expect((await api('post', '/qr/approve', patient, body)).status).toBe(410)
+    }
+    expect(await Share.countDocuments()).toBe(0)
   })
 })

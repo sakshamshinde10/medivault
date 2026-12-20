@@ -42,7 +42,10 @@
     "diagnosis": "Diagnosis",
     "dischargeDate": "Discharge date",
     "followUp": "Follow-up",
-    "prescriptionDate": "Prescription date"
+    "prescriptionDate": "Prescription date",
+    "modality": "Scan type",
+    "bodyPart": "Body region / view",
+    "notes": "Notes"
   },
   "fieldHelp": {
     "reportDate": "The date the sample was tested.",
@@ -56,7 +59,10 @@
     "diagnosis": "What the doctor found, as written in the summary.",
     "dischargeDate": "The day you left the hospital.",
     "followUp": "The next check-up the hospital advised.",
-    "prescriptionDate": "The date the doctor wrote this prescription."
+    "prescriptionDate": "The date the doctor wrote this prescription.",
+    "modality": "The kind of scan, such as X-ray, MRI, CT scan, Ultrasound or ECG.",
+    "bodyPart": "The part of the body shown in the scan and the viewing angle.",
+    "notes": "Printed text or review reminder. A qualified doctor or radiologist must interpret imaging scans."
   },
   "review": {
     "back": "All documents",

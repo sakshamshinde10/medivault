@@ -28,7 +28,7 @@ MediVault is a full-stack MERN digital healthcare platform that helps patients c
 ### Doctor Panel (`/doctor/*`)
 - **Minimal 5-Section Navigation:** Dashboard, Patients, Consultations, Prescriptions, Profile (Laboratory Tests are integrated directly inside the consultation/prescription workflow).
 - **Permanent Patient ID Lookup (`MV-PAT-XXXXXXXX`):** Verify a patient's identity and start a **new consultation or prescription without requiring an active sharing code**. Knowing a Patient ID never grants access to private uploaded documents.
-- **Secure Record-Viewing Sessions:** Scan a patient's QR or enter a manual share code to open an isolated viewing session displaying only explicitly shared documents with watermarking, disabled casual downloads/prints where restricted, session expiry, and instant backend invalidation on close.
+- **Secure Record-Viewing Sessions** let a doctor display a QR code for patient approval or enter the patient's manual share code. Access is limited to selected records for up to 15 minutes.
 - **Consultations & Smart Prescription Creator:** Structured consultation notes (draft → finalised + immutable amendments), dynamic multi-medicine & integrated laboratory test entries (supports meds-only, labs-only, or both), printable/PDF prescription sheet, and **Smart Prescription AI** (`medicine-review` + `lab-test-suggestions` backed by built-in sample catalogue + optional US `RxNorm`/`openFDA` + Gemini).
 - **Patient-Side Synchronisation:** Finalised consultations, signed prescriptions, and requested lab tests automatically appear in the patient's Dashboard notifications, Prescriptions tab, and Health Timeline.
 
@@ -136,14 +136,14 @@ erDiagram
 
 | Collection | Key Fields & Purpose |
 |---|---|
-| `users` | `_id` (`usr_*`), `name`, `email` (unique), `passwordHash`, `role` (`patient \| doctor`), `patientCode` (`MV-PAT-XXXXXXXX`, unique sparse), `registrationNumber` (doctors), `preferences { preferredLanguage, accessibility[] }` |
+| `users` | `_id` (`usr_*`), `name`, `phoneNumber` (unique across both roles), `email` (optional and unique when supplied), `passwordHash`, `role` (`patient \| doctor`), `patientCode` (`MV-PAT-XXXXXXXX`, unique sparse), `registrationNumber` (doctors), `preferences { preferredLanguage, accessibility[] }` |
 | `refreshsessions` | Hashed refresh tokens in httpOnly cookies for secure token rotation |
 | `patientprofiles` | `patientId` (unique), `fullName`, `dateOfBirth`, `gender`, `contactPhone`, `bloodGroup`, `heightCm`, `weightKg`, `address`, `city`, `state`, `pinCode`, `conditions[]`, `allergies[]`, `medications[]`, `surgeries[]`, `hospitalisations[]`, `emergencyName/Relationship/Phone`, `preferredLanguage`, `accessibility[]`, `completedAt` |
 | `medicaldocuments` | `patientId`, `title`, `type`, `date`, `facility`, `storageKey`, `fileName`, `mimeType`, `sizeBytes`, `sha256` (dedup key, suffixed on soft-delete so re-upload works), `originalSha256`, `status` (`processing \| needsReview \| confirmed \| conflict \| failed`), `fields[]`, `sourceText[]`, `warnings[]`, `deletedAt`, `deletedBy` |
 | `documentaudits` | Append-only audit events (`uploaded`, `deleted`) linked to `patientId` and `documentId` |
 | `conflicts` | Deterministic dose disagreements (`kind`, `subject`, `sides[]`, `signature`, `status`, `choice`, `note`) |
 | `sharepermissions` | `patientId`, `codeHash` (SHA-256), `allowedDocumentIds[]`, `includeProfile`, `includeTimeline`, `expiresAt`, `revokedAt`, `redeemedBy` |
-| `viewingsessions` | `patientId`, `doctorId`, `shareId`, `tokenHash`, `startedAt`, `lastActivityAt`, `idleExpiresAt`, `maxExpiresAt`, `endedAt`, `status` |
+| `viewsessions` | `patientId`, `doctorId`, `shareId`, `tokenHash`, `createdAt`, `expiresAt`, `endedAt`, `status` |
 | `consultations` | `patientId`, `doctorId`, optional `shareId`, `visitDate`, `followUpDate`, `complaint`, `symptoms`, `symptomDuration`, `medicalHistory`, `knownAllergies`, `currentMedications`, `observations`, `examinationNotes`, `diagnosis`, `assessment`, `plan`, `status` (`draft \| finalised`), `amendments[]` |
 | `prescriptions` | `number`, `patientId`, `doctorId`, optional `shareId`, optional `consultationId`, `diagnosis`, `medicines[]`, `laboratoryTests[]`, `advice`, `followUpDate`, `status` (`draft \| finalised \| signed \| cancelled \| superseded`), `signedAt`, `signedBy`, `version` |
 | `laborders` / `followups` / `clinicaldocs` / `doctoraudits` / `doctorprofiles` | Supporting clinical records and append-only doctor audit history |
@@ -245,8 +245,8 @@ flowchart TD
 - **Failure Handling:** Never returns hardcoded fallback answers. If Gemini fails or times out, returns `503 AI_UNAVAILABLE` with a clear retry message.
 
 ### 6.3 Patient Sharing, QR Access & Secure Viewing Session
-1. Patient selects specific documents + expiry + options (`includeProfile`, `includeTimeline`) → backend stores only the **SHA-256 hash** of the share code.
-2. Doctor scans the QR or enters the code → backend validates hash, expiry, and revocation, creates a short-lived `ViewingSession` (idle + max TTL), and streams allowed files through authenticated routes.
+1. The doctor generates a single-use QR code valid for three minutes. The patient scans it over HTTPS, reviews the doctor's name, selects documents and sharing options, then approves or declines. The doctor polls every two seconds while waiting. The patient can also create a manual code for the doctor to enter.
+2. Both paths create a MongoDB viewing session with a fixed deadline at the earlier of 15 minutes or the share expiry. The API checks the doctor, credential, session and share on each protected request.
 3. On **Close Session** (or expiry/revocation), backend immediately invalidates the session token and frontend clears all cached API state (`resetApiState()`). Re-access requires scanning or entering a valid code again.
 
 ### 6.4 Share-Free Consultation & Prescription Sync
@@ -331,7 +331,7 @@ medivault/
 | Area | Key Endpoints | Auth / Role |
 |---|---|---|
 | **System** | `GET /system/ping`, `GET /ready` | Public |
-| **Auth** | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me` | Public / JWT |
+| **Auth** | `POST /auth/register`, `POST /auth/login`, `POST /auth/enroll-phone`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me` | Public / JWT |
 | **Profile & Preferences** | `GET/PUT /patient/profile`, `GET/PATCH /patient/preferences` | Patient |
 | **Documents** | `POST /documents`, `GET /documents`, `GET /documents/:id`, `GET /documents/:id/file`, `PATCH /documents/:id/fields/:fieldId`, `POST /documents/:id/confirm`, `POST /documents/:id/retry`, `DELETE /documents/:id` | Patient |
 | **Health** | `GET /health/dashboard`, `GET /health/timeline`, `GET /health/labs`, `GET /health/passport`, `PATCH /health/conflicts/:id`, `POST /health/explain` | Patient |
@@ -339,7 +339,8 @@ medivault/
 | **Sharing (Patient)** | `POST /shares`, `GET /shares`, `DELETE /shares/:id`, `GET /shares/logs` | Patient |
 | **Patient Sync** | `GET /patient/prescriptions`, `GET /patient/prescriptions/:id/pdf`, `GET /patient/consultations`, `GET /patient/laboratory-tests`, `GET /patient/notifications` | Patient |
 | **Patient ID Lookup** | `GET /patients/:patientId`, `GET /patients/search` | Doctor (identity only) |
-| **Viewing Sessions** | `POST /doctor/access/redeem`, `GET /doctor/access/session/:id`, `DELETE /doctor/access/session/:id`, `GET /doctor/shares/:shareId/overview` | Doctor + valid share |
+| **QR approval** | `POST /doctor/qr`, `POST /doctor/qr/:id/poll`, `DELETE /doctor/qr/:id`, `POST /qr/verify`, `POST /qr/approve`, `POST /qr/decline` | Doctor generates and polls, patient verifies and decides |
+| **Viewing Sessions** | `POST /doctor/sessions`, `GET /doctor/sessions/:id`, `POST /doctor/sessions/:id/close`, `GET /doctor/shares/:shareId/overview` | Doctor + valid share |
 | **Consultations** | `POST /doctor/consultations`, `GET /doctor/consultations`, `GET /doctor/consultations/:id`, `PATCH /doctor/consultations/:id`, `POST /doctor/consultations/:id/finalise`, `POST /doctor/consultations/:id/amend` | Doctor |
 | **Prescriptions** | `POST /doctor/prescriptions`, `GET /doctor/prescriptions`, `GET /doctor/prescriptions/:id`, `PATCH /doctor/prescriptions/:id`, `POST /doctor/prescriptions/:id/finalise`, `POST /doctor/prescriptions/:id/sign`, `POST /doctor/prescriptions/:id/cancel` | Doctor |
 | **Smart Prescription AI** | `POST /doctor/ai/medicine-review`, `POST /doctor/ai/lab-test-suggestions` | Doctor |
@@ -359,8 +360,6 @@ MONGODB_URI=
 JWT_ACCESS_SECRET=
 ACCESS_TOKEN_MINUTES=15
 REFRESH_TOKEN_DAYS=14
-SESSION_IDLE_MINUTES=15
-SESSION_MAX_MINUTES=60
 
 # Gemini AI (GEMINI_API_KEY is fallback for any unset task-specific key)
 GEMINI_API_KEY=
@@ -426,7 +425,7 @@ cd frontend && npm run lint && npm run build
 
 - **Authentication & RBAC:** bcrypt password hashing, short-lived JWT access tokens + rotating httpOnly refresh cookies, strict `patient` / `doctor` role guards.
 - **Data & Vector Isolation:** Every MongoDB query filters on authenticated `patientId`; Supabase `document_chunks` enables Row Level Security (service-role key only) and filters strictly by `match_patient`.
-- **Share & Session Security:** Share codes are hashed (SHA-256), time-limited, and revocable. Doctor viewing sessions enforce idle + absolute TTLs and are invalidated on close.
+- **Share and session security** includes time-limited, revocable shares, hashed QR tokens, and a fixed 15-minute session limit. Closing a session invalidates its credential.
 - **Private Storage:** Medical files live in a private Supabase bucket (`public: false`), validated by MIME type, size, and magic bytes, and never exposed via public URLs.
 - **Browser Deterrence:** Watermarking, restricted download/print controls, and audit logging in the secure doctor viewing screen (while honestly noting browsers cannot physically prevent OS screenshots or external cameras).
 - **Hardening:** Helmet, strict CORS allowlist, Zod validation, `sanitizeFilter: true` with `mongoose.trusted(...)`, rate limiting, and zero secrets in frontend bundles.

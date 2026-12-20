@@ -1,13 +1,5 @@
 import { useState } from 'react'
-import {
-  AlertTriangle,
-  Lock,
-  CalendarPlus,
-  Eye,
-  FlaskConical,
-  Pill,
-  Stethoscope,
-} from 'lucide-react'
+import { Lock, CalendarPlus, Eye, FlaskConical, Pill, Stethoscope } from 'lucide-react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ErrorState } from '@/components/feedback/ErrorState'
@@ -29,7 +21,7 @@ import { Watermark } from '@/features/viewing/components/Watermark'
 import { useViewing } from '@/features/viewing/useViewingSession'
 import { selectUser } from '@/features/auth/authSlice'
 import { useSelector } from 'react-redux'
-import { formatDate, formatDateTime, formatMonthYear } from '@/lib/date/format'
+import { formatDate } from '@/lib/date/format'
 import { cn } from '@/lib/utils/cn'
 
 /**
@@ -109,8 +101,6 @@ function Viewer({ shareId }) {
           age={overview.data?.patient?.age}
           gender={overview.data?.patient?.gender}
           bloodGroup={overview.data?.patient?.bloodGroup}
-          dateLabel="Access expires"
-          date={data.expiresAt}
           allergies={overview.data?.allergies}
           currentMedications={overview.data?.medications}
           actions={
@@ -125,8 +115,6 @@ function Viewer({ shareId }) {
         />
         <p className="mt-2 text-small text-muted">
           {data.purpose ? t('share.purpose', { purpose: data.purpose }) : t('share.noPurpose')}
-          {' · '}
-          {t('share.until', { date: formatDateTime(data.expiresAt, lang) })}
         </p>
       </div>
 
@@ -154,33 +142,6 @@ function Viewer({ shareId }) {
           {t('share.followUp')}
         </Button>
       </div>
-
-      {data.flags && (data.flags.conflicts.length > 0 || data.flags.gaps.length > 0) && (
-        <section
-          aria-labelledby="flags-heading"
-          className="mt-6 rounded-xl border border-warning-line bg-warning-bg p-5"
-        >
-          <h2 id="flags-heading" className="flex items-center gap-2 text-h4 text-warning-fg">
-            <AlertTriangle className="size-4" aria-hidden="true" />
-            {td('share.flagsTitle')}
-          </h2>
-          <ul className="mt-3 space-y-2 text-body">
-            {data.flags.conflicts.map((c) => (
-              <li key={c.id}>
-                <strong>{td('share.conflict', { subject: c.subject })}</strong>{' '}
-                {c.sides.map((s) => `${s.value} (${formatDate(s.date, lang)})`).join(' / ')}
-              </li>
-            ))}
-            {data.flags.gaps.length > 0 && (
-              <li>
-                {td('share.gaps', {
-                  months: data.flags.gaps.map((m) => formatMonthYear(`${m}-15`, lang)).join(', '),
-                })}
-              </li>
-            )}
-          </ul>
-        </section>
-      )}
 
       <Tabs
         tabs={tabs}

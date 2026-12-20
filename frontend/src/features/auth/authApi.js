@@ -5,6 +5,9 @@ export const authApi = baseApi.injectEndpoints({
     login: build.mutation({
       query: (body) => ({ url: '/auth/login', method: 'POST', body }),
     }),
+    enrollPhone: build.mutation({
+      query: (body) => ({ url: '/auth/enroll-phone', method: 'POST', body }),
+    }),
     register: build.mutation({
       query: (body) => ({ url: '/auth/register', method: 'POST', body }),
     }),
@@ -15,4 +18,4 @@ export const authApi = baseApi.injectEndpoints({
   }),
 })
 
-export const { useLoginMutation, useRegisterMutation, useMeQuery } = authApi
+export const { useLoginMutation, useEnrollPhoneMutation, useRegisterMutation, useMeQuery } = authApi

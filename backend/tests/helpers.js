@@ -31,10 +31,13 @@ export const clearDb = async () => {
   for (const c of Object.values(mongoose.connection.collections)) await c.deleteMany({})
 }
 
+let fixturePhone = 9000000100
+
 export const patientBody = (over = {}) => ({
   role: 'patient',
   name: 'Asha Patil',
   email: 'asha@example.test',
+  phoneNumber: String(fixturePhone++),
   password: 'Passw0rdOK',
   consent: true,
   ...over,

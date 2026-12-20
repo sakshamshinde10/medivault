@@ -48,9 +48,15 @@ export function normaliseExtraction(raw, { uploadedAt = new Date() } = {}) {
   }
   const type = raw.documentType
   const lines = raw.sourceLines.map((l) => l.trimEnd()).filter((l, i, a) => l || a[i - 1])
-  if (lines.filter((l) => l.trim()).length < 2) throw new ProcessingError('UNREADABLE')
+  // Raw X-rays/MRI/CT/ultrasound images often contain zero printed text lines.
+  if (type !== 'imaging' && lines.filter((l) => l.trim()).length < 2) {
+    throw new ProcessingError('UNREADABLE')
+  }
 
   const warnings = [...raw.warnings.map((w) => clean(w, 200)).filter(Boolean)]
+  if (type === 'imaging' && !warnings.includes('RADIOLOGY_REVIEW_REQUIRED')) {
+    warnings.push('RADIOLOGY_REVIEW_REQUIRED')
+  }
   const allowed = ALLOWED_KEYS[type]
 
   const parsed = raw.fields
@@ -119,13 +125,20 @@ export function normaliseExtraction(raw, { uploadedAt = new Date() } = {}) {
   const found = candidates.map(parseLooseDate).find((d) => plausibleDate(d, uploadedAt))
   if (!found) warnings.push('DATE_FROM_UPLOAD')
 
+  const safeLines =
+    lines.length > 0
+      ? lines
+      : type === 'imaging'
+        ? [clean(raw.title, 120) ?? DEFAULT_TITLE.imaging]
+        : lines
+
   return {
     type,
     title: clean(raw.title, 120) ?? DEFAULT_TITLE[type],
     facility: clean(raw.facility, 160),
     date: found ?? uploadedAt.toISOString().slice(0, 10),
     language: clean(raw.language, 20),
-    sourceText: lines,
+    sourceText: safeLines,
     fields,
     warnings: [...new Set(warnings)].slice(0, 20),
   }

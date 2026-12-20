@@ -6,7 +6,7 @@ import { validate } from '../../middleware/validate.js'
 import { MAX_SHARE_HOURS } from './share.service.js'
 
 const id = z.string().min(1).max(40)
-const createBody = z.object({
+export const createBody = z.object({
   documentIds: z.array(id).min(1, 'Choose at least one document.').max(100),
   expiresInHours: z.number().int().min(1).max(MAX_SHARE_HOURS),
   includeTimeline: z.boolean().default(false),

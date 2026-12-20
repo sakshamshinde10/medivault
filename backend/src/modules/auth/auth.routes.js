@@ -3,7 +3,7 @@ import { asyncHandler } from '../../lib/asyncHandler.js'
 import { requireAllowedOrigin, requireAuth } from '../../middleware/auth.js'
 import { strictLimiter } from '../../middleware/rateLimit.js'
 import { validate } from '../../middleware/validate.js'
-import { loginSchema, registerSchema } from './auth.schema.js'
+import { enrollPhoneSchema, loginSchema, registerSchema } from './auth.schema.js'
 import { createAuthService } from './auth.service.js'
 
 const COOKIE = 'mv_rt'
@@ -22,12 +22,12 @@ export function authRoutes(config) {
     path: COOKIE_PATH,
   }
   const ctxOf = (req) => ({ userAgent: req.headers['user-agent'] })
-  const respond = (res, status, { user, token, refreshToken }) => {
+  const respond = (res, status, { user, token, refreshToken, stayLoggedIn, expiresAt }) => {
     res.cookie(COOKIE, refreshToken, {
       ...cookieOptions,
-      maxAge: config.auth.refreshTtlSeconds * 1000,
+      ...(stayLoggedIn ? { maxAge: Math.max(0, +expiresAt - Date.now()) } : {}),
     })
-    res.status(status).json({ user, token })
+    res.status(status).json({ user, token, stayLoggedIn })
   }
 
   router.post(
@@ -44,6 +44,15 @@ export function authRoutes(config) {
     limiter,
     validate({ body: loginSchema }),
     asyncHandler(async (req, res) => respond(res, 200, await service.login(req.body, ctxOf(req)))),
+  )
+
+  router.post(
+    '/enroll-phone',
+    limiter,
+    validate({ body: enrollPhoneSchema }),
+    asyncHandler(async (req, res) =>
+      respond(res, 200, await service.enrollPhone(req.body, ctxOf(req))),
+    ),
   )
 
   router.post(

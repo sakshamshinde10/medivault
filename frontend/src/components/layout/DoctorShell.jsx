@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, Lock, LogOut, Menu } from 'lucide-react'
 import { useSelector } from 'react-redux'
-import { Link, Outlet } from 'react-router-dom'
+import { useSessionClock } from '@/features/viewing/useViewingSession'
+import { Link, Navigate, Outlet, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '@/components/shared/LanguageSwitcher'
 import { Logo, LogoMark } from '@/components/shared/Logo'
@@ -56,7 +57,7 @@ function AccountMenu() {
       <DropdownMenuContent>
         <DropdownMenuLabel>
           <span className="block text-sm font-semibold text-ink">{user?.name}</span>
-          <span className="block font-normal">{user?.email}</span>
+          <span className="block font-normal">{user?.email ?? user?.phoneNumber}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={end}>
@@ -74,11 +75,27 @@ function DoctorFrame() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const viewing = useSelector((state) => state.viewing.session)
 
+  const ended = useSelector((state) => state.viewing.endedReason)
+  const navigate = useNavigate()
+  const previousEnd = useRef(null)
+  const clock = useSessionClock()
+  useEffect(() => {
+    if (ended && previousEnd.current !== ended) navigate('/doctor', { replace: true })
+    previousEnd.current = ended
+  }, [ended, navigate])
+  if (viewing && !viewing.expiresAt) {
+    return (
+      <p role="status" className="p-6">
+        {clock.error ? t('scan.errors.GENERIC') : t('scan.verifying')}
+      </p>
+    )
+  }
+
   // While a patient's record is open the portal narrows to that record: no sidebar, no other
   // destinations, just the way back to it and the Close action.
   if (viewing) {
     return (
-      <div className="min-h-svh">
+      <div key={viewing.id} className="min-h-svh">
         <header className="sticky top-0 z-30 flex h-[var(--mv-topbar-h)] items-center justify-between gap-3 border-b border-line bg-canvas/90 px-4 backdrop-blur md:px-8 print:hidden">
           <div className="flex min-w-0 items-center gap-3">
             <Logo to={`/doctor/view/${viewing.id}`} />
@@ -92,7 +109,7 @@ function DoctorFrame() {
           </div>
           <div className="flex items-center gap-1">
             <LanguageSwitcher />
-            <SessionControls compact />
+            <SessionControls compact clock={clock} />
           </div>
         </header>
         <main className="px-4 py-8 md:px-8 md:py-10">

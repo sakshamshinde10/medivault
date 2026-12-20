@@ -7,6 +7,7 @@ import { Share, statusOf } from './share.model.js'
 import { ViewSession } from './session.model.js'
 import mongoose from 'mongoose'
 
+const SESSION_MS = 15 * 60_000
 const CODE_SHAPE = /^MV-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/
 const iso = (d) => d.toISOString()
 
@@ -15,9 +16,10 @@ const iso = (d) => d.toISOString()
  * stays the source of truth: every request re-checks it, so revoking or expiring the share ends
  * the session on the very next call.
  */
-export function createSessionService({ config, now = () => new Date(), shares, storage }) {
+export function createSessionService({ now = () => new Date(), shares, storage }) {
   const present = (session, share) => {
-    const idleAt = new Date(session.lastActiveAt.getTime() + config.viewing.idleSeconds * 1000)
+    // Cap sessions issued by older deployments as well.
+    const deadline = Math.min(+session.expiresAt, +share.expiresAt, +session.createdAt + SESSION_MS)
     return {
       id: session._id,
       shareId: session.shareId,
@@ -25,9 +27,7 @@ export function createSessionService({ config, now = () => new Date(), shares, s
       status: session.status,
       method: session.method,
       createdAt: iso(session.createdAt),
-      expiresAt: iso(session.expiresAt),
-      idleExpiresAt: iso(idleAt < session.expiresAt ? idleAt : session.expiresAt),
-      idleTimeoutSeconds: config.viewing.idleSeconds,
+      expiresAt: iso(new Date(deadline)),
       serverTime: iso(now()),
       documentCount: session.documentIds.length,
     }
@@ -53,6 +53,18 @@ export function createSessionService({ config, now = () => new Date(), shares, s
     const share = await shares.findByCode(code)
     if (!share) throw notFound('We could not find a share with that code.', 'INVALID_CODE')
 
+    return issue(doctor, share, method)
+  }
+
+  async function openQr(doctorId, patientId, shareId) {
+    const doctor = await shares.doctorOf(doctorId)
+    const share = await Share.findOne({ _id: shareId, patientId, qrDoctorId: doctorId })
+    if (!share) throw notFound('Sharing request not found.')
+    return issue(doctor, share, 'qr')
+  }
+
+  async function issue(doctor, share, method) {
+    const doctorId = doctor.id
     await shares.log(
       share.patientId,
       share._id,
@@ -102,9 +114,7 @@ export function createSessionService({ config, now = () => new Date(), shares, s
       method: method === 'qr' ? 'qr' : 'code',
       createdAt: t,
       lastActiveAt: t,
-      expiresAt: new Date(
-        Math.min(share.expiresAt.getTime(), t.getTime() + config.viewing.maxSeconds * 1000),
-      ),
+      expiresAt: new Date(Math.min(share.expiresAt.getTime(), t.getTime() + SESSION_MS)),
     })
     await shares.log(share.patientId, share._id, 'accessGranted', doctor.name)
     return { token, session: present(session, share) }
@@ -114,7 +124,7 @@ export function createSessionService({ config, now = () => new Date(), shares, s
    * Validates a session credential for this doctor. Called for every doctor request that carries
    * one; the caller decides whether the request needs it. Throws with a code the client acts on.
    */
-  async function resolve(doctorId, token, { touch = true } = {}) {
+  async function resolve(doctorId, token) {
     if (!token) throw unauthorized('Open the record with a share code.', 'SESSION_REQUIRED')
     const session = await ViewSession.findOne({ tokenHash: hashToken(String(token)) })
     if (!session || session.doctorId !== doctorId) {
@@ -124,6 +134,8 @@ export function createSessionService({ config, now = () => new Date(), shares, s
     if (session.status === 'revoked') {
       throw gone('The patient has stopped sharing these records.', 'REVOKED')
     }
+    if (session.status === 'expired')
+      throw gone('This viewing session has expired.', 'SESSION_EXPIRED')
     if (session.status !== 'active') {
       throw gone('This viewing session has ended.', 'SESSION_ENDED')
     }
@@ -136,17 +148,9 @@ export function createSessionService({ config, now = () => new Date(), shares, s
       await end(session, 'expired', 'sessionExpired', 'SHARE_EXPIRED')
       throw gone('This share has expired.', 'EXPIRED')
     }
-    if (session.expiresAt <= t) {
+    if (session.expiresAt <= t || t - session.createdAt >= SESSION_MS) {
       await end(session, 'expired', 'sessionExpired', 'TIME_LIMIT')
       throw gone('This viewing session has expired.', 'SESSION_EXPIRED')
-    }
-    if (t - session.lastActiveAt > config.viewing.idleSeconds * 1000) {
-      await end(session, 'expired', 'sessionExpired', 'IDLE')
-      throw gone('This session ended after a period of inactivity.', 'SESSION_IDLE')
-    }
-    if (touch) {
-      session.lastActiveAt = t
-      await session.save()
     }
     return { session, share }
   }
@@ -156,13 +160,13 @@ export function createSessionService({ config, now = () => new Date(), shares, s
   }
 
   async function status(doctorId, token, sessionId) {
-    const { session, share } = await resolve(doctorId, token, { touch: false })
+    const { session, share } = await resolve(doctorId, token)
     sameSession(session, sessionId)
     return present(session, share)
   }
 
   async function activity(doctorId, token, sessionId) {
-    const { session, share } = await resolve(doctorId, token, { touch: true })
+    const { session, share } = await resolve(doctorId, token)
     sameSession(session, sessionId)
     return present(session, share)
   }
@@ -186,11 +190,15 @@ export function createSessionService({ config, now = () => new Date(), shares, s
     if (!session.documentIds.includes(documentId) || !share.documentIds.includes(documentId)) {
       throw forbidden('This document is not part of the share.')
     }
-    const doc = await MedicalDocument.findOne({ _id: documentId, patientId: share.patientId, deletedAt: null })
+    const doc = await MedicalDocument.findOne({
+      _id: documentId,
+      patientId: share.patientId,
+      deletedAt: null,
+    })
     if (!doc) throw notFound('Document not found.')
     if (!storage) throw new AppError(404, 'The original file is not available.', 'NO_FILE')
     return { mimeType: doc.mimeType, stream: await storage.stream(doc.fileKey) }
   }
 
-  return { open, resolve, status, activity, close, file }
+  return { open, openQr, resolve, status, activity, close, file }
 }

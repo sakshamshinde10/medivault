@@ -42,8 +42,6 @@ const schema = z
     ENCRYPTION_KEY_ID: z.string().default('v1'),
     ENCRYPTION_PREVIOUS_KEYS: optional(z.string()),
     ACCESS_TOKEN_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
-    SESSION_IDLE_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
-    SESSION_MAX_MINUTES: z.coerce.number().int().min(1).max(480).default(60),
     REFRESH_TOKEN_DAYS: z.coerce.number().int().min(1).max(90).default(14),
     BCRYPT_COST: z.coerce.number().int().min(4).max(14).optional(),
   })
@@ -115,10 +113,6 @@ export function loadConfig(source = process.env) {
       bucket: env.SUPABASE_BUCKET,
     },
     maxUploadBytes: env.MAX_UPLOAD_MB * 1024 * 1024,
-    viewing: Object.freeze({
-      idleSeconds: env.SESSION_IDLE_MINUTES * 60,
-      maxSeconds: env.SESSION_MAX_MINUTES * 60,
-    }),
     auth: Object.freeze({
       accessSecret: env.JWT_ACCESS_SECRET ?? 'test-only-secret-test-only-secret-0000',
       accessTtlSeconds: env.ACCESS_TOKEN_MINUTES * 60,

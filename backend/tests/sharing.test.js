@@ -33,6 +33,7 @@ async function setup() {
   const other = await register(patientBody({ email: 'ravi@example.test', name: 'Ravi K' }))
   const doctor = await register({
     role: 'doctor',
+    phoneNumber: '9000000001',
     name: 'Dr. Rohan Kulkarni',
     email: 'dr@example.test',
     password: 'Passw0rdOK',
@@ -40,6 +41,7 @@ async function setup() {
   })
   const doctor2 = await register({
     role: 'doctor',
+    phoneNumber: '9000000002',
     name: 'Dr. Meera Rao',
     email: 'dr2@example.test',
     password: 'Passw0rdOK',

@@ -56,7 +56,7 @@ function AccountMenu() {
       <DropdownMenuContent>
         <DropdownMenuLabel>
           <span className="block text-sm font-semibold text-ink">{user?.name}</span>
-          <span className="block font-normal">{user?.email}</span>
+          <span className="block font-normal">{user?.email ?? user?.phoneNumber}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={end}>

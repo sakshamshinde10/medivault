@@ -52,9 +52,7 @@ function RoleSelector({ value, onChange }) {
               <span
                 className={cn(
                   'grid size-9 place-items-center rounded-lg transition-colors duration-200',
-                  selected
-                    ? 'bg-teal-600/15 text-teal-700'
-                    : 'bg-slate-100 text-slate-500',
+                  selected ? 'bg-teal-600/15 text-teal-700' : 'bg-slate-100 text-slate-500',
                 )}
               >
                 <Icon className="size-4.5" aria-hidden="true" />
@@ -96,6 +94,7 @@ export default function RegisterPage() {
       role: ROLES.PATIENT,
       name: '',
       email: '',
+      phoneNumber: '',
       password: '',
       confirmPassword: '',
       registrationNumber: '',
@@ -134,9 +133,7 @@ export default function RegisterPage() {
           <h1 className="text-[30px] leading-tight font-bold tracking-tight text-navy-900 sm:text-[32px]">
             {t('register.title')}
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-slate-500">
-            {t('register.subtitle')}
-          </p>
+          <p className="mt-2 text-sm leading-relaxed text-slate-500">{t('register.subtitle')}</p>
         </div>
 
         <form onSubmit={handleSubmit(submit)} noValidate className="space-y-4">
@@ -169,8 +166,23 @@ export default function RegisterPage() {
           </div>
 
           <div className="space-y-1.5">
+            <Label htmlFor="phoneNumber" className="text-sm font-medium text-navy-900">
+              {t('fields.phoneNumber')}
+            </Label>
+            <Input
+              id="phoneNumber"
+              type="tel"
+              autoComplete="tel"
+              placeholder={t('fields.phonePlaceholder')}
+              {...field('phoneNumber')}
+              {...register('phoneNumber')}
+            />
+            {error('phoneNumber')}
+          </div>
+
+          <div className="space-y-1.5">
             <Label htmlFor="email" className="text-sm font-medium text-navy-900">
-              {t('fields.email')}
+              {t('fields.optionalEmail')}
             </Label>
             <Input
               id="email"

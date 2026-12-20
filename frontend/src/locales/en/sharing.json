@@ -7,8 +7,8 @@
     "log": "Access log"
   },
   "create": {
-    "title": "Create a new share",
-    "intro": "Choose the documents, set how long the access lasts, and MedPass makes a code, a link and a QR code.",
+    "title": "Create a manual share code",
+    "intro": "Choose documents and a duration to create a code and link.",
     "documents": "Documents to share",
     "loading": "Loading your documents…",
     "noDocuments": "You have no documents to share yet. Add one first.",
@@ -47,7 +47,7 @@
     "copyLink": "Copy link",
     "copied": "Copied",
     "qrLabel": "QR code for the share link",
-    "hint": "Show the QR code to the doctor, or send them the code or link. The doctor must sign in to MedPass to open it.",
+    "hint": "Give the doctor the code or link. They must sign in to open it.",
     "qrLarger": "Make larger",
     "qrSmaller": "Make smaller",
     "qrDownload": "Save QR"
@@ -81,7 +81,7 @@
       "opened": "{{who}} opened the shared records",
       "viewedDocument": "{{who}} viewed {{title}}",
       "revoked": "{{who}} revoked the share",
-      "qrScanned": "{{who}} scanned the share QR code",
+      "qrScanned": "QR sharing with {{who}}",
       "codeEntered": "{{who}} entered the share code",
       "accessGranted": "{{who}} was given viewing access",
       "accessFailed": "{{who}} tried to open the share and was refused",
@@ -96,5 +96,16 @@
       "IDLE": "inactivity",
       "SHARE_EXPIRED": "the share expired"
     }
+  },
+  "qr": {
+    "scan": "Scan Doctor QR Code",
+    "label": "Doctor QR share",
+    "review": "Share with {{name}}?",
+    "intro": "Check the doctor’s name and choose records. Nothing is shared until you confirm.",
+    "confirm": "Confirm and share with {{name}}",
+    "decline": "Decline",
+    "declined": "No records shared.",
+    "success": "Selected records shared with {{name}}.",
+    "error": "Check your connection and try again."
   }
 }

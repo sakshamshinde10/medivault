@@ -42,6 +42,27 @@ export function createGeminiProvider({ apiKey, model, tasks = {}, logger }) {
   const modelFor = (task) =>
     tasks[task]?.model || (task === 'embedding' ? DEFAULT_EMBEDDING_MODEL : model)
 
+  // In-memory LRU cache for single query embeddings so repeated questions skip the API round-trip.
+  const queryEmbedCache = new Map()
+  const QUERY_EMBED_TTL_MS = 10 * 60_000
+  const QUERY_EMBED_MAX = 128
+  const getCachedQueryEmbed = (key) => {
+    const hit = queryEmbedCache.get(key)
+    if (!hit) return null
+    if (Date.now() - hit.at > QUERY_EMBED_TTL_MS) {
+      queryEmbedCache.delete(key)
+      return null
+    }
+    return hit.vec
+  }
+  const setCachedQueryEmbed = (key, vec) => {
+    if (queryEmbedCache.size >= QUERY_EMBED_MAX) {
+      const oldest = queryEmbedCache.keys().next().value
+      queryEmbedCache.delete(oldest)
+    }
+    queryEmbedCache.set(key, { vec, at: Date.now() })
+  }
+
   // Usage monitoring: counts, latency and token totals per task. Never logs content or keys.
   const stats = {}
   const record = (task, selectedModel, latencyMs, response, err = null) => {
@@ -105,7 +126,7 @@ export function createGeminiProvider({ apiKey, model, tasks = {}, logger }) {
           throw wrapped
         }
         if ([429, 500, 502, 503, 504].includes(status) && attempt < 2) {
-          await sleep(800 * 2 ** attempt)
+          await sleep(300 * 2 ** attempt)
           continue
         }
         record(task, selectedModel, Date.now() - started, null, err)
@@ -203,11 +224,11 @@ export function createGeminiProvider({ apiKey, model, tasks = {}, logger }) {
             config: {
               systemInstruction: EXPLAIN_SYSTEM_PROMPT,
               temperature: 0.3,
-              maxOutputTokens: 700,
+              maxOutputTokens: 500,
               responseMimeType: 'application/json',
             },
           }),
-        30_000,
+        20_000,
       )
       try {
         return parseJsonText(response.text).explanation
@@ -227,11 +248,11 @@ export function createGeminiProvider({ apiKey, model, tasks = {}, logger }) {
             config: {
               systemInstruction: system,
               temperature: 0.2,
-              maxOutputTokens: 750,
+              maxOutputTokens: 600,
               responseMimeType: 'application/json',
             },
           }),
-        20_000,
+        15_000,
       )
       try {
         return parseJsonText(response.text)
@@ -242,6 +263,24 @@ export function createGeminiProvider({ apiKey, model, tasks = {}, logger }) {
 
     /** Embeddings for search. taskType: RETRIEVAL_DOCUMENT or RETRIEVAL_QUERY. 768 numbers each. */
     async embed(texts, taskType = 'RETRIEVAL_DOCUMENT') {
+      if (taskType === 'RETRIEVAL_QUERY' && texts.length === 1) {
+        const cacheKey = `${modelFor('embedding')}:${String(texts[0]).trim().toLowerCase()}`
+        const cached = getCachedQueryEmbed(cacheKey)
+        if (cached) return [cached]
+        const r = await guarded(
+          'embedding',
+          (client, selectedModel) =>
+            client.models.embedContent({
+              model: selectedModel,
+              contents: texts,
+              config: { outputDimensionality: 768, taskType },
+            }),
+          15_000,
+        )
+        const vec = r.embeddings[0].values
+        setCachedQueryEmbed(cacheKey, vec)
+        return [vec]
+      }
       const out = []
       for (let i = 0; i < texts.length; i += 50) {
         const r = await guarded(
@@ -252,7 +291,7 @@ export function createGeminiProvider({ apiKey, model, tasks = {}, logger }) {
               contents: texts.slice(i, i + 50),
               config: { outputDimensionality: 768, taskType },
             }),
-          30_000,
+          20_000,
         )
         out.push(...r.embeddings.map((e) => e.values))
       }

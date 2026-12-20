@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto'
+import { randomBytes, randomInt } from 'node:crypto'
 import mongoose from 'mongoose'
 import { AppError, forbidden, gone, notFound } from '../../lib/errors.js'
 import { currentViewing } from '../../lib/requestContext.js'
@@ -34,7 +34,7 @@ export function createShareService({ now = () => new Date(), audit = async () =>
     const byId = new Map(docs.map((d) => [d._id, d]))
     return {
       id: share._id,
-      code: share.code,
+      code: share.qrDoctorId ? null : share.code,
       status: statusOf(share, now()),
       createdAt: share.createdAt.toISOString(),
       expiresAt: share.expiresAt.toISOString(),
@@ -61,6 +61,7 @@ export function createShareService({ now = () => new Date(), audit = async () =>
   async function create(
     patientId,
     { documentIds, expiresInHours, includeTimeline, includeProfile, purpose },
+    qrDoctorId,
   ) {
     const unique = [...new Set(documentIds)]
     // Only the patient's own, successfully read documents can be shared.
@@ -75,11 +76,12 @@ export function createShareService({ now = () => new Date(), audit = async () =>
     let code
     for (let attempt = 0; attempt < 5 && !share; attempt++) {
       try {
-        code = makeCode()
+        code = qrDoctorId ? 'QR-' + randomBytes(24).toString('hex') : makeCode()
         share = await Share.create({
           patientId,
           patientName: user.name,
-          code: code,
+          code,
+          qrDoctorId,
           codeHash: hashToken(code),
           documentIds: unique,
           includeTimeline,
@@ -116,9 +118,9 @@ export function createShareService({ now = () => new Date(), audit = async () =>
   async function accessLog(patientId) {
     const [entries, shares] = await Promise.all([
       AccessLog.find({ patientId }).sort({ at: -1 }).limit(500),
-      Share.find({ patientId }).select('code'),
+      Share.find({ patientId }).select('code qrDoctorId'),
     ])
-    const codes = new Map(shares.map((s) => [s._id, s.code]))
+    const codes = new Map(shares.map((s) => [s._id, s.qrDoctorId ? null : s.code]))
     return entries.map((e) => ({
       id: e._id,
       shareId: e.shareId,
@@ -156,7 +158,7 @@ export function createShareService({ now = () => new Date(), audit = async () =>
     if (ctx?.error) throw ctx.error
     if (!ctx?.session || ctx.session.shareId !== share._id) {
       throw forbidden(
-        'Open this record again with the patient�s QR code or share code.',
+        'Request patient approval again or enter a valid share code.',
         'SESSION_REQUIRED',
       )
     }
@@ -166,7 +168,9 @@ export function createShareService({ now = () => new Date(), audit = async () =>
   /** Share lookup by hash first (new shares), then the legacy plain code. */
   async function findByCode(rawCode) {
     const code = String(rawCode).trim().toUpperCase()
-    return (await Share.findOne({ codeHash: hashToken(code) })) ?? (await Share.findOne({ code }))
+    const share =
+      (await Share.findOne({ codeHash: hashToken(code) })) ?? (await Share.findOne({ code }))
+    return share?.qrDoctorId ? null : share
   }
 
   async function grant(doctor, share) {
@@ -229,7 +233,9 @@ export function createShareService({ now = () => new Date(), audit = async () =>
           .map((c) => ({
             id: c._id,
             subject: c.subject,
-            sides: c.sides.map(({ documentId, date, value }) => ({ documentId, date, value })),
+            sides: c.sides
+              .filter((side) => allowed.includes(side.documentId))
+              .map(({ documentId, date, value }) => ({ documentId, date, value })),
           })),
         gaps: findGaps(readable(all), now()),
       }
@@ -261,7 +267,11 @@ export function createShareService({ now = () => new Date(), audit = async () =>
     if (!share.documentIds.includes(documentId) || !session.documentIds.includes(documentId)) {
       throw forbidden('This document is not part of the share.')
     }
-    const doc = await MedicalDocument.findOne({ _id: documentId, patientId: share.patientId, deletedAt: null })
+    const doc = await MedicalDocument.findOne({
+      _id: documentId,
+      patientId: share.patientId,
+      deletedAt: null,
+    })
     if (!doc || ['processing', 'failed'].includes(doc.status)) throw notFound('Document not found.')
     await log(share.patientId, share._id, 'viewedDocument', doctor.name, {
       documentTitle: doc.title,

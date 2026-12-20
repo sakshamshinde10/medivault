@@ -66,11 +66,18 @@ export function ExplainPanel() {
   const { data: documents = [] } = useGetDocumentsQuery('all')
   const [explain, { data: result, isLoading, isError, reset }] = useExplainDocumentMutation()
   const [documentId, setDocumentId] = useState('')
-  const options = documents.filter((d) => d.status !== 'processing')
+  const options = documents.filter((d) => !['processing', 'failed'].includes(d.status))
 
   return (
     <div>
       <p className="max-w-2xl text-body text-muted">{t('explain.intro')}</p>
+
+      {documents.length > 0 && options.length === 0 && (
+        <p className="mt-3 rounded-md border border-warning-line bg-warning-bg px-3.5 py-2.5 text-small text-warning-fg">
+          No readable documents are ready to explain yet. Retry failed uploads from Documents or
+          wait for processing to finish.
+        </p>
+      )}
 
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <div className="min-w-56 flex-1">

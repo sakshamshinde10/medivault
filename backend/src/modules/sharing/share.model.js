@@ -12,6 +12,7 @@ const shareSchema = new mongoose.Schema(
     patientId: { type: String, required: true, index: true },
     patientName: { type: String, required: true },
     code: { type: String, required: true, unique: true },
+    qrDoctorId: String,
     codeHash: { type: String, index: true }, // lookups use the hash; the code itself is only for the patient to read back
     documentIds: { type: [String], required: true },
     includeTimeline: { type: Boolean, default: false },

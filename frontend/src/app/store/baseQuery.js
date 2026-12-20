@@ -14,7 +14,8 @@ const rawBaseQuery = fetchBaseQuery({
     // The viewing-session credential only ever goes to the doctor endpoints.
     const url = typeof arg === 'string' ? arg : arg?.url
     const viewing = getState().viewing?.token
-    if (viewing && url?.startsWith('/doctor')) headers.set('X-Viewing-Session', viewing)
+    if (viewing && !headers.has('X-Viewing-Session') && url?.startsWith('/doctor'))
+      headers.set('X-Viewing-Session', viewing)
     return headers
   },
 })
@@ -26,7 +27,7 @@ let refreshing = null
 async function refreshSession(api, extra) {
   const result = await rawBaseQuery({ url: '/auth/refresh', method: 'POST' }, api, extra)
   if (result.data?.token) {
-    api.dispatch(tokenRefreshed({ user: result.data.user, token: result.data.token }))
+    api.dispatch(tokenRefreshed(result.data))
     return true
   }
   return false
@@ -59,6 +60,7 @@ const SESSION_ENDED = new Set([
 
 /** Any sign that the server ended the viewing session wipes it here too, on the same response. */
 const guarded = (inner) => async (args, api, extra) => {
+  const original = api.getState().viewing?.token
   const result = await inner(args, api, extra)
   const request = typeof args === 'string' ? { url: args } : args
   const code = result.error?.data?.code
@@ -67,10 +69,13 @@ const guarded = (inner) => async (args, api, extra) => {
   const opening = request.url === '/doctor/sessions' && request.method === 'POST'
   if (
     holds &&
+    original === api.getState().viewing.token &&
+    request.url.startsWith('/doctor/') &&
+    !request.url.startsWith('/doctor/qr') &&
     !opening &&
     (SESSION_ENDED.has(code) || (code === 'SESSION_REQUIRED' && result.error.status === 401))
   ) {
-    api.dispatch(viewingEnded(code))
+    api.dispatch(viewingEnded(code === 'EXPIRED' ? 'SESSION_EXPIRED' : code))
   }
   return result
 }

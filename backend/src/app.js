@@ -26,6 +26,7 @@ import { createExternalLookup } from './modules/medicines/external.js'
 import { createDoctorService } from './modules/doctor/doctor.service.js'
 import { recordAudit } from './modules/doctor/doctor.model.js'
 import { createSessionService } from './modules/sharing/session.service.js'
+import { qrRoutes } from './modules/sharing/qr.routes.js'
 import { sessionRoutes, viewingContext } from './modules/sharing/session.routes.js'
 import { shareRoutes } from './modules/sharing/share.routes.js'
 import { createShareService } from './modules/sharing/share.service.js'
@@ -128,11 +129,11 @@ export function createApp(config, deps = {}) {
       recordAudit(doctorId, share, type, { ...extra, at: clock() }),
   })
   const sessionService = createSessionService({
-    config,
     now: clock,
     shares: shareService,
     storage,
   })
+  app.use('/api/v1', qrRoutes(config, shareService, sessionService, clock, strictLimiter(config)))
   const viewing = viewingContext(sessionService)
   app.use('/api/v1', sessionRoutes(config, sessionService, strictLimiter(config)))
   app.use('/api/v1', shareRoutes(config, shareService, strictLimiter(config), viewing))

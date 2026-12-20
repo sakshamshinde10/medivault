@@ -11,16 +11,29 @@ const email = z
   .min(1, 'validation.emailRequired')
   .pipe(z.email('validation.emailInvalid'))
 
+const phoneNumber = z
+  .string()
+  .trim()
+  .max(32, 'validation.phoneInvalid')
+  .refine((value) => {
+    const digits = value.replace(/[\s()-]/g, '')
+    return /^[6-9]\d{9}$/.test(digits) || /^\+[1-9]\d{7,14}$/.test(digits)
+  }, 'validation.phoneInvalid')
+
 export const loginSchema = z.object({
-  email,
+  phoneNumber,
+  stayLoggedIn: z.boolean().default(false),
   password: z.string().min(1, 'validation.passwordRequired'),
 })
+
+export const enrollPhoneSchema = loginSchema.extend({ email })
 
 export const registerSchema = z
   .object({
     role: z.enum([ROLES.PATIENT, ROLES.DOCTOR]),
     name: z.string().trim().min(2, 'validation.nameRequired'),
-    email,
+    phoneNumber,
+    email: z.union([email, z.string().trim().length(0)]),
     password: z
       .string()
       .min(8, 'validation.passwordShort')
