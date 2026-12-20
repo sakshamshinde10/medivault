@@ -8,12 +8,12 @@ export function AuthLayout({ children }) {
   const { t } = useTranslation('auth')
   return (
     <div className="grid min-h-svh lg:grid-cols-[1fr_minmax(24rem,0.8fr)]">
-      <div className="flex flex-col">
+      <div className="flex flex-col bg-slate-50/90">
         <header className="flex items-center justify-between px-5 py-4 md:px-10">
           <Logo />
           <LanguageSwitcher />
         </header>
-        <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-8 md:px-0">
+        <main className="mx-auto flex w-full max-w-[600px] flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6 lg:py-10">
           {children}
         </main>
       </div>

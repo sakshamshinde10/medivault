@@ -142,10 +142,24 @@
     linear-gradient(to bottom, rgb(255 255 255 / 0.045) 1px, transparent 1px);
   background-size: 44px 44px;
 }
+@keyframes mv-auth-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.mv-auth-card-in {
+  animation: mv-auth-card-in 320ms var(--ease-out-soft, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
 @media (prefers-reduced-motion: reduce) {
   .mv-drawer,
   .mv-float,
-  .mv-float-delayed {
+  .mv-float-delayed,
+  .mv-auth-card-in {
     animation: none;
   }
 }

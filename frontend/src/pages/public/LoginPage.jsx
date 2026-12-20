@@ -35,57 +35,79 @@ export default function LoginPage() {
     start(result.data, state?.from)
   }
 
+  const inputClass =
+    'h-11 rounded-[11px] border-slate-200 bg-white px-3.5 text-sm text-navy-900 transition-colors focus-visible:border-teal-600 focus-visible:ring-4 focus-visible:ring-teal-600/15 md:h-11'
+
   return (
     <AuthLayout>
-      <h1 className="text-h1">{t('login.title')}</h1>
-      <p className="mt-2 text-body text-muted">{t('login.subtitle')}</p>
-
-      <form onSubmit={handleSubmit(submit)} noValidate className="mt-8 space-y-4">
-        {serverError && (
-          <p
-            role="alert"
-            className="rounded-md border border-conflict-line bg-conflict-bg px-4 py-3 text-small font-medium text-conflict-fg"
-          >
-            {serverError}
+      <div className="mv-auth-card-in w-full max-w-[460px] rounded-3xl border border-slate-200 bg-white p-7 shadow-[0_12px_48px_rgba(15,23,42,0.08)] sm:p-10">
+        <div className="mb-7">
+          <h1 className="text-[30px] leading-tight font-bold tracking-tight text-navy-900 sm:text-[32px]">
+            {t('login.title')}
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-slate-500">
+            {t('login.subtitle')}
           </p>
-        )}
-        <div>
-          <Label htmlFor="email">{t('fields.email')}</Label>
-          <Input
-            id="email"
-            type="email"
-            autoComplete="email"
-            placeholder={t('fields.emailPlaceholder')}
-            invalid={Boolean(errors.email)}
-            aria-describedby={errors.email ? 'email-error' : undefined}
-            {...register('email')}
-          />
-          <FieldError id="email-error">{errors.email && t(errors.email.message)}</FieldError>
         </div>
-        <div>
-          <Label htmlFor="password">{t('fields.password')}</Label>
-          <PasswordInput
-            id="password"
-            autoComplete="current-password"
-            invalid={Boolean(errors.password)}
-            aria-describedby={errors.password ? 'password-error' : undefined}
-            {...register('password')}
-          />
-          <FieldError id="password-error">
-            {errors.password && t(errors.password.message)}
-          </FieldError>
-        </div>
-        <Button type="submit" size="lg" className="w-full" loading={isLoading}>
-          {t('login.submit')}
-        </Button>
-      </form>
 
-      <p className="mt-6 text-center text-small text-muted">
-        {t('login.noAccount')}{' '}
-        <Link to="/register" className="font-semibold text-teal-700 hover:underline">
-          {t('login.createOne')}
-        </Link>
-      </p>
+        <form onSubmit={handleSubmit(submit)} noValidate className="space-y-4">
+          {serverError && (
+            <p
+              role="alert"
+              className="rounded-xl border border-conflict-line bg-conflict-bg px-4 py-3 text-sm font-medium text-conflict-fg"
+            >
+              {serverError}
+            </p>
+          )}
+          <div className="space-y-1.5">
+            <Label htmlFor="email" className="text-sm font-medium text-navy-900">
+              {t('fields.email')}
+            </Label>
+            <Input
+              id="email"
+              type="email"
+              autoComplete="email"
+              placeholder={t('fields.emailPlaceholder')}
+              invalid={Boolean(errors.email)}
+              aria-describedby={errors.email ? 'email-error' : undefined}
+              className={inputClass}
+              {...register('email')}
+            />
+            <FieldError id="email-error">{errors.email && t(errors.email.message)}</FieldError>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="password" className="text-sm font-medium text-navy-900">
+              {t('fields.password')}
+            </Label>
+            <PasswordInput
+              id="password"
+              autoComplete="current-password"
+              invalid={Boolean(errors.password)}
+              aria-describedby={errors.password ? 'password-error' : undefined}
+              className={inputClass}
+              {...register('password')}
+            />
+            <FieldError id="password-error">
+              {errors.password && t(errors.password.message)}
+            </FieldError>
+          </div>
+          <Button
+            type="submit"
+            size="lg"
+            className="mt-2 h-12 w-full rounded-[11px] bg-teal-700 text-sm font-semibold text-white shadow-xs transition-all duration-150 hover:bg-teal-600 active:scale-[0.99]"
+            loading={isLoading}
+          >
+            {t('login.submit')}
+          </Button>
+        </form>
+
+        <p className="mt-6 text-center text-sm text-slate-500">
+          {t('login.noAccount')}{' '}
+          <Link to="/register" className="font-semibold text-teal-700 hover:underline">
+            {t('login.createOne')}
+          </Link>
+        </p>
+      </div>
     </AuthLayout>
   )
 }
