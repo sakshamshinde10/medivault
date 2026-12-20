@@ -25,7 +25,7 @@
   },
   "validation": {
     "required": "Type a question first.",
-    "tooLong": "Keep your question under 300 characters."
+    "tooLong": "Keep your question under 500 characters."
   },
   "reactions": {
     "rash": "Rash"
@@ -104,6 +104,7 @@
       "label": "General information, not from your records",
       "unavailable": "I can't answer general questions right now. Please try again in a moment."
     },
+    "mixedLabel": "From your records and general context",
     "notFound": {
       "notInRecords": "I couldn't find this in the medical records currently available in MediVault.",
       "noDocuments": "I couldn't find this because there are no documents in MediVault yet. Upload a record and I can look through it.",

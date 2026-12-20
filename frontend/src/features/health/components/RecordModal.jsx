@@ -2,7 +2,6 @@ import { useRef, useState } from 'react'
 import { ExternalLink, Maximize2, Minimize2, ClipboardCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useMock } from '@/app/store/baseQuery'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { IconChip } from '@/components/shared/surfaces'
@@ -44,12 +43,10 @@ function Original({ doc, activeLine, expanded, onToggle }) {
           <p className="truncate text-small text-muted">{doc.fileName ?? doc.title}</p>
         </div>
         <div className="flex gap-1">
-          {!useMock && (
-            <Button variant="ghost" size="sm" loading={loading} onClick={open}>
-              <ExternalLink aria-hidden="true" />
-              {td('review.openOriginal')}
-            </Button>
-          )}
+          <Button variant="ghost" size="sm" loading={loading} onClick={open}>
+            <ExternalLink aria-hidden="true" />
+            {td('review.openOriginal')}
+          </Button>
           <Button
             variant="ghost"
             size="sm"
@@ -304,12 +301,10 @@ function Detail({ event, conflicts, docTitles }) {
         <DialogClose asChild>
           <Button variant="ghost">{t('record.close')}</Button>
         </DialogClose>
-        {!useMock && (
-          <Button variant="secondary" loading={loading} onClick={open}>
-            <ExternalLink aria-hidden="true" />
-            {td('review.openOriginal')}
-          </Button>
-        )}
+        <Button variant="secondary" loading={loading} onClick={open}>
+          <ExternalLink aria-hidden="true" />
+          {td('review.openOriginal')}
+        </Button>
         <Button asChild variant={needsConfirm ? 'primary' : 'secondary'}>
           <Link to={`/app/documents/${event.documentId}`}>
             <ClipboardCheck aria-hidden="true" />

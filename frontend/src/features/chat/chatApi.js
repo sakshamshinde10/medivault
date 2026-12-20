@@ -3,10 +3,10 @@ import { baseApi } from '@/app/store/baseApi'
 export const chatApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     askAssistant: build.mutation({
-      query: ({ question, intent, history, language }) => ({
+      query: ({ question, history, language }) => ({
         url: '/chat/ask',
         method: 'POST',
-        body: { question, intent, history, language },
+        body: { question, history, language },
       }),
     }),
     explainDocument: build.mutation({

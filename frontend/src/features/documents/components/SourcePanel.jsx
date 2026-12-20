@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ExternalLink, Maximize2, Minimize2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useMock } from '@/app/store/baseQuery'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils/cn'
 import { useOpenOriginal } from '../useOpenOriginal'
@@ -24,12 +23,10 @@ export function SourcePanel({ documentId, lines, activeLine }) {
           {t('review.originalTitle')}
         </h2>
         <div className="flex gap-1">
-          {!useMock && (
-            <Button variant="ghost" size="sm" loading={loading} onClick={open}>
-              <ExternalLink aria-hidden="true" />
-              {t('review.openOriginal')}
-            </Button>
-          )}
+          <Button variant="ghost" size="sm" loading={loading} onClick={open}>
+            <ExternalLink aria-hidden="true" />
+            {t('review.openOriginal')}
+          </Button>
           <Button
             variant="ghost"
             size="sm"

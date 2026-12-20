@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { useTranslation } from 'react-i18next'
-import { apiUrl, useMock } from '@/app/store/baseQuery'
+import { apiUrl } from '@/app/store/baseQuery'
 
 /**
  * The patient's original upload, streamed through the authenticated endpoint: there is no public
@@ -17,7 +17,7 @@ export function ProtectedFile({ documentId, mimeType, title }) {
   const [state, setState] = useState({ url: null, failed: false })
 
   useEffect(() => {
-    if (useMock || !sessionId || !viewingToken) return undefined
+    if (!sessionId || !viewingToken) return undefined
     const controller = new AbortController()
     let objectUrl = null
     fetch(`${apiUrl}/doctor/sessions/${sessionId}/documents/${documentId}/file`, {
@@ -41,7 +41,7 @@ export function ProtectedFile({ documentId, mimeType, title }) {
     }
   }, [authToken, documentId, sessionId, viewingToken])
 
-  if (useMock || !mimeType) return null
+  if (!mimeType) return null
   if (state.failed) return <p className="text-small text-muted">{t('viewer.fileUnavailable')}</p>
   if (!state.url) return null
 

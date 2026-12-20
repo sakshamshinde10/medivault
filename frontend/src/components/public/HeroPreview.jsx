@@ -5,7 +5,18 @@ import { ConflictNotice } from '@/features/health/components/ConflictNotice'
 import { GapMarker } from '@/features/health/components/GapMarker'
 import { TimelineEventRow } from '@/features/health/components/TimelineEventRow'
 import { formatDate, formatMonthYear } from '@/lib/date/format'
-import { demoStory } from '@/mocks/fixtures/demoStory'
+
+// Static illustration shown on the public marketing homepage only.
+const previewIllustration = {
+  hemoglobin: {
+    readings: [{ date: '2026-01-12' }, { date: '2026-03-10' }],
+  },
+  medication: {
+    prescription: { date: '2026-01-20' },
+    discharge: { date: '2026-03-14' },
+  },
+  gaps: ['2026-02'],
+}
 
 function SourceChip({ label, value }) {
   return (
@@ -24,7 +35,7 @@ export function HeroPreview() {
   const { t, i18n } = useTranslation('public')
   const { t: th } = useTranslation('health')
   const lang = i18n.language
-  const { medication, hemoglobin, gaps } = demoStory
+  const { medication, hemoglobin, gaps } = previewIllustration
 
   return (
     <figure

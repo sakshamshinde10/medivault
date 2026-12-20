@@ -1,10 +1,8 @@
 import { fetchBaseQuery } from '@reduxjs/toolkit/query/react'
 import { signedOut, tokenRefreshed } from '@/features/auth/authSlice'
 import { viewingEnded } from '@/features/viewing/viewingSlice'
-import { mockBaseQuery } from './mockBaseQuery'
 
-export const useMock = import.meta.env.VITE_USE_MOCK_API !== 'false'
-export const apiUrl = import.meta.env.VITE_API_URL ?? '/api'
+export const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api/v1'
 
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: apiUrl,
@@ -34,7 +32,7 @@ async function refreshSession(api, extra) {
   return false
 }
 
-/** Calls the API; on an expired access token, refreshes silently once and retries. */
+/** Calls the real Express API; on an expired access token, refreshes silently once and retries. */
 const realBaseQuery = async (args, api, extra) => {
   let result = await rawBaseQuery(args, api, extra)
   const code = result.error?.status === 401 ? result.error.data?.code : null
@@ -51,10 +49,6 @@ const realBaseQuery = async (args, api, extra) => {
   return result
 }
 
-/**
- * The only place that decides where data comes from.
- * Set VITE_USE_MOCK_API=false to talk to the Express backend; no component or endpoint changes.
- */
 const SESSION_ENDED = new Set([
   'SESSION_ENDED',
   'SESSION_IDLE',
@@ -81,4 +75,4 @@ const guarded = (inner) => async (args, api, extra) => {
   return result
 }
 
-export const baseQuery = guarded(useMock ? mockBaseQuery : realBaseQuery)
+export const baseQuery = guarded(realBaseQuery)

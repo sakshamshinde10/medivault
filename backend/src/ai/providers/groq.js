@@ -10,10 +10,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
  * documents or make embeddings, so it never replaces Gemini for those. It is only used when
  * AI_CHAT_PROVIDER=groq, never as a silent fallback, because switching models changes output.
  */
-export function createGroqProvider({ apiKey, model, fetchImpl = fetch, timeoutMs = 30_000 }) {
-  const usage = { calls: 0, errors: 0, promptTokens: 0, outputTokens: 0 }
+export function createGroqProvider({
+  apiKey,
+  model,
+  fetchImpl = fetch,
+  timeoutMs = 30_000,
+  logger,
+}) {
+  const usage = { calls: 0, errors: 0, promptTokens: 0, outputTokens: 0, totalLatencyMs: 0 }
 
-  async function chat({ system, prompt, temperature, maxTokens }) {
+  async function chat({ system, prompt, temperature, maxTokens, task = 'chat' }) {
+    const started = Date.now()
     for (let attempt = 0; ; attempt++) {
       let res
       try {
@@ -33,23 +40,39 @@ export function createGroqProvider({ apiKey, model, fetchImpl = fetch, timeoutMs
           }),
         })
       } catch {
+        const latencyMs = Date.now() - started
         usage.errors++
+        usage.totalLatencyMs += latencyMs
+        logger?.warn({ aiTask: task, provider: 'groq', model, latencyMs, code: 'AI_ERROR' }, 'ai call failed')
         throw new ProcessingError('AI_ERROR', 'groq timeout')
       }
       if (RETRYABLE.includes(res.status) && attempt < 2) {
         await sleep(800 * 2 ** attempt)
         continue
       }
-      if ([401, 403].includes(res.status))
-        throw new ProcessingError('AI_UNAVAILABLE', 'key rejected')
-      if (!res.ok) {
+      if ([401, 403].includes(res.status)) {
+        const latencyMs = Date.now() - started
         usage.errors++
+        usage.totalLatencyMs += latencyMs
+        logger?.warn({ aiTask: task, provider: 'groq', model, latencyMs, status: res.status }, 'ai call failed')
+        throw new ProcessingError('AI_UNAVAILABLE', 'key rejected')
+      }
+      if (!res.ok) {
+        const latencyMs = Date.now() - started
+        usage.errors++
+        usage.totalLatencyMs += latencyMs
+        logger?.warn({ aiTask: task, provider: 'groq', model, latencyMs, status: res.status }, 'ai call failed')
         throw new ProcessingError('AI_ERROR', `groq ${res.status}`)
       }
       const json = await res.json()
+      const latencyMs = Date.now() - started
+      const promptTokens = json.usage?.prompt_tokens ?? 0
+      const outputTokens = json.usage?.completion_tokens ?? 0
       usage.calls++
-      usage.promptTokens += json.usage?.prompt_tokens ?? 0
-      usage.outputTokens += json.usage?.completion_tokens ?? 0
+      usage.promptTokens += promptTokens
+      usage.outputTokens += outputTokens
+      usage.totalLatencyMs += latencyMs
+      logger?.info({ aiTask: task, provider: 'groq', model, latencyMs, promptTokens, outputTokens }, 'ai call completed')
       try {
         return JSON.parse(json.choices?.[0]?.message?.content ?? '{}')
       } catch {
@@ -62,15 +85,19 @@ export function createGroqProvider({ apiKey, model, fetchImpl = fetch, timeoutMs
     name: 'groq',
     model,
     usage: () => ({ chat: { ...usage } }),
+    understand: ({ system, prompt }) =>
+      chat({ system, prompt, temperature: 0, maxTokens: 350, task: 'understand' }),
     async write({ prompt }) {
       const out = await chat({
         system: EXPLAIN_SYSTEM_PROMPT,
         prompt,
         temperature: 0.3,
         maxTokens: 700,
+        task: 'explain',
       })
       return out.explanation
     },
-    answer: ({ system, prompt }) => chat({ system, prompt, temperature: 0.2, maxTokens: 800 }),
+    answer: ({ system, prompt }) =>
+      chat({ system, prompt, temperature: 0.2, maxTokens: 1000, task: 'chat' }),
   }
 }

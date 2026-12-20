@@ -58,21 +58,46 @@ export const wordVector = (text) => {
 export const fakeExtractor = (
   behaviour = bloodRaw(),
   writer = async () => GOOD_EXPLANATION,
-  answerer = async () => ({ found: false }),
+  answerer = async () => ({
+    found: false,
+    answerType: 'not_found',
+    answer: 'I could not find this in the available records.',
+    citedSourceIds: [],
+    uncertaintyNote: null,
+    followUps: [],
+  }),
+  understander = async () => ({
+    kind: 'patient_records',
+    language: 'en',
+    domains: ['labs', 'medications', 'conditions', 'allergies', 'bloodGroup', 'hospitalVisits', 'documents'],
+    labKeys: [],
+    medicationTerms: [],
+    compareHistory: false,
+    needsVectorSearch: true,
+    searchQuery: '',
+    clarificationQuestion: null,
+    urgentWarning: false,
+  }),
 ) => {
   const calls = []
   const prompts = []
   const answers = []
+  const understands = []
   const embedded = []
   return {
     name: 'fake',
     calls,
     prompts,
     answers,
+    understands,
     embedded,
     async embed(texts) {
       embedded.push(...texts)
       return texts.map(wordVector)
+    },
+    async understand(input) {
+      understands.push(input.prompt)
+      return understander(input.prompt)
     },
     async answer(input) {
       answers.push(input.prompt)

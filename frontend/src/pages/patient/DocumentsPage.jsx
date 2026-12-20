@@ -7,7 +7,6 @@ import { ErrorState } from '@/components/feedback/ErrorState'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DocumentListItem, UploadingItem } from '@/features/documents/components/DocumentListItem'
-import { SampleDocuments } from '@/features/documents/components/SampleDocuments'
 import { PatientPrescriptions } from '@/features/prescriptions/PatientPrescriptions'
 import { UploadDropzone } from '@/features/documents/components/UploadDropzone'
 import { useGetDocumentsQuery } from '@/features/documents/documentsApi'
@@ -47,10 +46,7 @@ export default function DocumentsPage() {
         </Button>
       </header>
 
-      <div className="space-y-3">
-        <UploadDropzone onFiles={addFiles} inputRef={inputRef} />
-        <SampleDocuments onFiles={addFiles} />
-      </div>
+      <UploadDropzone onFiles={addFiles} inputRef={inputRef} />
 
       <section aria-labelledby="docs-title">
         <h2 id="docs-title" className="text-h4">

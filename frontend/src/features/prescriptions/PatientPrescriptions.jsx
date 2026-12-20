@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Download, Pill } from 'lucide-react'
 import { useSelector } from 'react-redux'
 import { useTranslation } from 'react-i18next'
-import { apiUrl, useMock } from '@/app/store/baseQuery'
+import { apiUrl } from '@/app/store/baseQuery'
 import { Button } from '@/components/ui/button'
 import { ClinicStatusBadge } from '@/components/shared/ClinicStatus'
 import { formatDate } from '@/lib/date/format'
@@ -75,22 +75,20 @@ export function PatientPrescriptions() {
               ))}
             </ul>
             {rx.advice && <p className="mt-2 text-body text-small">{rx.advice}</p>}
-            {!useMock && (
-              <Button
-                variant="secondary"
-                size="sm"
-                className="mt-3"
-                onClick={() =>
-                  savePdf(token, rx).then(
-                    () => setFailed(false),
-                    () => setFailed(true),
-                  )
-                }
-              >
-                <Download aria-hidden="true" />
-                {t('patientRx.download')}
-              </Button>
-            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              className="mt-3"
+              onClick={() =>
+                savePdf(token, rx).then(
+                  () => setFailed(false),
+                  () => setFailed(true),
+                )
+              }
+            >
+              <Download aria-hidden="true" />
+              {t('patientRx.download')}
+            </Button>
             {rx.cancelReason && (
               <p className="mt-2 text-small font-semibold text-conflict-fg">
                 {t('patientRx.cancelled', { reason: rx.cancelReason })}

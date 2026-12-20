@@ -1,7 +1,6 @@
 import { useCallback } from 'react'
 import { nanoid } from '@reduxjs/toolkit'
 import { useDispatch } from 'react-redux'
-import { useMock } from '@/app/store/baseQuery'
 import { UPLOAD_LIMITS } from '@/lib/constants'
 import {
   fileQueued,
@@ -10,8 +9,6 @@ import {
   uploadStatusChanged,
 } from './uploadQueueSlice'
 import { useUploadDocumentMutation } from './documentsApi'
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const validate = (file) => {
   if (!UPLOAD_LIMITS.acceptedMimeTypes.includes(file.type)) return 'documents:upload.errors.type'
@@ -38,22 +35,10 @@ export function useUploader() {
         return
       }
 
-      // The mock API has no real transfer, so progress is simulated before the request.
-      if (useMock) {
-        for (const progress of [20, 45, 70, 90]) {
-          dispatch(uploadProgressed({ id, progress }))
-          await sleep(140)
-        }
-      } else {
-        dispatch(uploadProgressed({ id, progress: 50 }))
-      }
+      dispatch(uploadProgressed({ id, progress: 50 }))
       try {
-        // The real API takes the file itself; the mock only needs its description.
-        let body = { name: file.name, size: file.size, mimeType: file.type }
-        if (!useMock) {
-          body = new FormData()
-          body.append('file', file)
-        }
+        const body = new FormData()
+        body.append('file', file)
         const { documentId } = await upload(body).unwrap()
         dispatch(uploadAccepted({ id, documentId }))
       } catch (err) {

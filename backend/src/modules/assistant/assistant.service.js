@@ -1,33 +1,195 @@
 import { unknownNumbers } from '../../ai/explain/explain.js'
 import { chunkDocument } from '../../ai/retrieval/chunker.js'
-import { notFound } from '../../lib/errors.js'
+import { AppError, notFound } from '../../lib/errors.js'
 import { MedicalDocument } from '../documents/document.model.js'
 import { Conflict } from '../health/conflict.model.js'
-import {
-  conditionsFrom,
-  labReference,
-  labSeries,
-  medicationsFrom,
-  parseRange,
-  positionOf,
-  readable,
-} from '../health/derive.js'
-import { parseAllergy } from '../health/health.service.js'
+import { labReference, parseRange, positionOf, readable } from '../health/derive.js'
 import { PatientProfile } from '../profile/profile.model.js'
-import { buildAnswer, resolveIntent, suggest } from './answers.js'
-import { ANSWER_SYSTEM_PROMPT, GENERAL_SYSTEM_PROMPT, buildAnswerPrompt } from './prompt.js'
+import { buildEvidence, buildRecordCatalog } from './evidence.js'
+import {
+  ANSWER_SYSTEM_PROMPT,
+  UNDERSTAND_SYSTEM_PROMPT,
+  buildAnswerPrompt,
+  buildUnderstandPrompt,
+} from './prompt.js'
 
 const TOP_K = 6
-const MIN_SIMILARITY = 0.4
+const MIN_SIMILARITY = 0.35
+const ALLOWED_KINDS = new Set([
+  'patient_records',
+  'general_education',
+  'mixed',
+  'clarification_needed',
+])
+const ALLOWED_DOMAINS = new Set([
+  'profile',
+  'bloodGroup',
+  'allergies',
+  'labs',
+  'medications',
+  'conditions',
+  'hospitalVisits',
+  'documents',
+  'conflicts',
+  'missingInfo',
+])
+const ALLOWED_LANGS = new Set(['en', 'hi', 'mr'])
 
-const NOT_FOUND = {
-  type: 'notFound',
-  data: { reason: 'notInRecords', topic: null },
-  citations: [],
-  uncertain: null,
-  topic: null,
+function normaliseHistory(history) {
+  if (!Array.isArray(history)) return []
+  return history
+    .slice(-8)
+    .map((item) => {
+      if (typeof item === 'object' && item && typeof item.text === 'string') {
+        const text = item.text.trim().slice(0, 600)
+        if (!text) return null
+        return { role: item.role === 'assistant' ? 'assistant' : 'user', text }
+      }
+      // Backward compatibility with legacy topic tags ({ type, key }).
+      if (typeof item === 'object' && item && typeof item.type === 'string') {
+        return {
+          role: 'assistant',
+          text: `Previous topic: ${item.type}${item.key ? ` (${item.key})` : ''}`,
+        }
+      }
+      return null
+    })
+    .filter(Boolean)
 }
-const UNAVAILABLE = { ...NOT_FOUND, data: { reason: 'unavailable', topic: null } }
+
+function normalisePlan(raw, fallbackLanguage, question) {
+  const kind = ALLOWED_KINDS.has(raw?.kind) ? raw.kind : 'patient_records'
+  const language = ALLOWED_LANGS.has(raw?.language) ? raw.language : fallbackLanguage
+  const domains = Array.isArray(raw?.domains)
+    ? [...new Set(raw.domains.filter((d) => ALLOWED_DOMAINS.has(d)))]
+    : []
+  const labKeys = Array.isArray(raw?.labKeys)
+    ? [...new Set(raw.labKeys.filter((k) => typeof k === 'string'))]
+    : []
+  const medicationTerms = Array.isArray(raw?.medicationTerms)
+    ? raw.medicationTerms.filter((m) => typeof m === 'string' && m.trim()).slice(0, 8)
+    : []
+  const needsVectorSearch =
+    kind !== 'general_education' &&
+    kind !== 'clarification_needed' &&
+    (raw?.needsVectorSearch !== false || domains.length === 0)
+  return {
+    kind,
+    language,
+    domains,
+    labKeys,
+    medicationTerms,
+    compareHistory: Boolean(raw?.compareHistory),
+    needsVectorSearch,
+    searchQuery:
+      typeof raw?.searchQuery === 'string' && raw.searchQuery.trim()
+        ? raw.searchQuery.trim().slice(0, 240)
+        : question,
+    clarificationQuestion:
+      typeof raw?.clarificationQuestion === 'string' && raw.clarificationQuestion.trim()
+        ? raw.clarificationQuestion.trim().slice(0, 300)
+        : null,
+    urgentWarning: Boolean(raw?.urgentWarning),
+  }
+}
+
+function validateAnswer({ raw, sources, plan, question, history }) {
+  const answer = typeof raw?.answer === 'string' ? raw.answer.trim() : ''
+  if (!answer || answer.length > 2500) {
+    return { ok: false, retry: true, reason: 'Answer must be a non-empty string under 2500 characters.' }
+  }
+
+  const validSourceIds = new Set(sources.map((s) => s.id))
+  const citedSourceIds = [
+    ...new Set(
+      (Array.isArray(raw?.citedSourceIds) ? raw.citedSourceIds : []).filter((id) =>
+        validSourceIds.has(id),
+      ),
+    ),
+  ]
+
+  const answerType =
+    ['records', 'general', 'mixed', 'clarification', 'not_found'].includes(raw?.answerType)
+      ? raw.answerType
+      : raw?.found === false
+        ? 'not_found'
+        : plan.kind === 'general_education'
+          ? 'general'
+          : plan.kind === 'mixed'
+            ? 'mixed'
+            : plan.kind === 'clarification_needed'
+              ? 'clarification'
+              : 'records'
+
+  // Patient-specific factual claims must cite retrieved evidence and not invent numbers.
+  if (answerType === 'records' && raw?.found !== false && sources.length > 0) {
+    if (citedSourceIds.length === 0) {
+      return {
+        ok: false,
+        retry: true,
+        reason: 'Cite at least one <source> id in citedSourceIds for patient-record answers.',
+      }
+    }
+    const allowedNumbersText = [
+      ...sources.map((s) => s.content),
+      question,
+      ...history.map((h) => h.text),
+      plan.urgentWarning ? '112' : '',
+    ].join('\n')
+    const invented = unknownNumbers(answer, allowedNumbersText)
+    if (invented.length > 0) {
+      return {
+        ok: false,
+        retry: true,
+        reason: `Remove or fix numbers not found in the retrieved sources: ${invented.join(', ')}.`,
+      }
+    }
+  }
+
+  const followUps = Array.isArray(raw?.followUps)
+    ? raw.followUps
+        .filter((q) => typeof q === 'string' && q.trim().length > 2)
+        .map((q) => q.trim().slice(0, 140))
+        .slice(0, 3)
+    : []
+
+  const uncertaintyNote =
+    typeof raw?.uncertaintyNote === 'string' && raw.uncertaintyNote.trim()
+      ? raw.uncertaintyNote.trim().slice(0, 300)
+      : null
+
+  return {
+    ok: true,
+    found: raw?.found !== false && answerType !== 'not_found',
+    answerType,
+    answer,
+    citedSourceIds: answerType === 'general' ? [] : citedSourceIds,
+    uncertaintyNote,
+    followUps,
+  }
+}
+
+function buildCitations(sources, citedSourceIds) {
+  const bySource = new Map()
+  for (const s of sources) {
+    if (!citedSourceIds.includes(s.id)) continue
+    const key = s.kind === 'passport' ? 'passport' : s.documentId
+    if (!key) continue
+    if (!bySource.has(key)) {
+      bySource.set(key, {
+        kind: s.kind,
+        ...(s.documentId ? { documentId: s.documentId } : {}),
+        title: s.title,
+        date: s.date,
+        ...(s.lineRange ? { lineRange: s.lineRange } : {}),
+        ...(s.page != null ? { page: s.page } : {}),
+      })
+    } else if (!bySource.get(key).lineRange && s.lineRange) {
+      bySource.get(key).lineRange = s.lineRange
+    }
+  }
+  return [...bySource.values()]
+}
 
 export function createAssistantService({ ai, vectors, logger }) {
   const pending = new Set()
@@ -35,7 +197,7 @@ export function createAssistantService({ ai, vectors, logger }) {
 
   const loadDocs = async (patientId) => readable(await MedicalDocument.find({ patientId }))
 
-  // ---- indexing -----------------------------------------------------------------------------
+  // ---- indexing (pgvector with hash-based embedding cache) ----------------------------------
 
   async function reindexNow(patientId) {
     const docs = await loadDocs(patientId)
@@ -75,161 +237,147 @@ export function createAssistantService({ ai, vectors, logger }) {
   }
   const settled = () => Promise.all([...pending])
 
-  // ---- structured answers -------------------------------------------------------------------
+  // ---- semantic vector retrieval ------------------------------------------------------------
 
-  /** Everything the answer engine needs, read for this patient only. */
-  async function context(patientId) {
+  async function retrievePassages(query, patientId) {
+    try {
+      const [embedding] = await ai.embed([query], 'RETRIEVAL_QUERY')
+      const hits = await vectors.search(patientId, embedding, TOP_K)
+      return hits.filter((h) => h.similarity >= MIN_SIMILARITY)
+    } catch (err) {
+      // Embedding/vector failure should degrade to structured records rather than failing outright.
+      logger?.warn({ err: err.message }, 'vector retrieval skipped')
+      return []
+    }
+  }
+
+  const unavailableError = () =>
+    new AppError(
+      503,
+      'The AI assistant is temporarily unavailable. Please try again in a moment.',
+      'AI_UNAVAILABLE',
+    )
+
+  // ---- unified Gemini-powered assistant pipeline --------------------------------------------
+
+  async function ask(patientId, question, { history: rawHistory = [], language: reqLang } = {}) {
     const [docs, profile, conflicts, processing] = await Promise.all([
       loadDocs(patientId),
       PatientProfile.findOne({ patientId }),
       Conflict.find({ patientId }),
       MedicalDocument.exists({ patientId, status: 'processing' }),
     ])
-    return {
-      docs: docs.map((d) => ({
-        id: d._id,
-        title: d.title,
-        type: d.type,
-        date: d.date,
-        facility: d.facility,
-        status: d.status,
-        fields: d.fields,
-      })),
-      labs: labSeries(docs, { gender: profile?.gender }),
-      medications: medicationsFrom(docs, conflicts),
-      conditions: conditionsFrom(docs).map((c) => ({ ...c, documentId: String(c.documentId) })),
-      allergies: (profile?.allergies ?? []).map(parseAllergy),
-      profile: { bloodGroup: profile?.bloodGroup ?? null },
-      hasProcessing: Boolean(processing),
-    }
-  }
+    const hasProcessing = Boolean(processing)
+    const preferredLanguage = ALLOWED_LANGS.has(reqLang)
+      ? reqLang
+      : ALLOWED_LANGS.has(profile?.preferredLanguage)
+        ? profile.preferredLanguage
+        : 'en'
+    const history = normaliseHistory(rawHistory)
+    const catalog = buildRecordCatalog({ docs, profile, conflicts, hasProcessing })
 
-  /** The reason an answer is missing, in words the patient can act on. */
-  const emptyReason = (ctx) =>
-    ctx.docs.length === 0 ? (ctx.hasProcessing ? 'processing' : 'noDocuments') : 'notInRecords'
-
-  async function general(question, language) {
+    // Step 1: Understand the patient's question semantically via Gemini.
+    let plan
     try {
-      const result = await ai.answer({
-        system: GENERAL_SYSTEM_PROMPT,
-        prompt: `Language: ${language}\nQuestion: ${question}`,
+      const rawPlan = await ai.understand({
+        system: UNDERSTAND_SYSTEM_PROMPT,
+        prompt: buildUnderstandPrompt({ question, history, catalog, preferredLanguage }),
       })
-      const answer = typeof result?.answer === 'string' ? result.answer.trim() : ''
-      if (!answer || answer.length > 1500) return UNAVAILABLE
-      return {
-        type: 'general',
-        data: { answer },
-        citations: [],
-        uncertain: null,
-        topic: { type: 'general' },
-      }
+      plan = normalisePlan(rawPlan, preferredLanguage, question)
     } catch (err) {
-      logger?.warn({ err: err.message }, 'general answer failed')
-      return UNAVAILABLE
+      logger?.warn({ err: err.message, code: err.code }, 'question understanding failed')
+      throw unavailableError()
     }
-  }
 
-  // ---- retrieval answers --------------------------------------------------------------------
+    // Step 2: Retrieve targeted structured records + conditional pgvector passages.
+    const passages =
+      plan.needsVectorSearch && docs.length > 0
+        ? await retrievePassages(plan.searchQuery, patientId)
+        : []
 
-  async function retrieve(question, patientId) {
-    const [embedding] = await ai.embed([question], 'RETRIEVAL_QUERY')
-    const hits = await vectors.search(patientId, embedding, TOP_K)
-    return hits
-      .filter((h) => h.similarity >= MIN_SIMILARITY)
-      .map((h, i) => ({ ...h, label: `c${i + 1}` }))
-  }
+    const sources =
+      plan.kind === 'general_education'
+        ? []
+        : buildEvidence({ plan, docs, profile, conflicts, hasProcessing, passages })
 
-  /** A model answer is accepted only if it cites what was retrieved and invents no numbers. */
-  function check(result, excerpts) {
-    if (!result?.found) return { ok: false }
-    const answer = typeof result.answer === 'string' ? result.answer.trim() : ''
-    const labels = new Set(excerpts.map((e) => e.label))
-    const sources = (Array.isArray(result.sources) ? result.sources : []).filter((s) =>
-      labels.has(s),
-    )
-    if (!answer || answer.length > 1200 || sources.length === 0) return { ok: false, retry: true }
-    const invented = unknownNumbers(answer, excerpts.map((e) => e.content).join('\n'))
-    if (invented.length) return { ok: false, retry: true }
-    return { ok: true, answer, sources }
-  }
+    // Step 3: Generate contextual answer via Gemini + validate grounding & citations.
+    const basePrompt = buildAnswerPrompt({
+      question,
+      plan,
+      sources,
+      catalog,
+      history,
+      language: plan.language,
+      hasProcessing,
+    })
 
-  async function fromRecords(question, patientId, language) {
-    const excerpts = await retrieve(question, patientId)
-    if (excerpts.length === 0) return NOT_FOUND
-    let verdict = { ok: false }
+    let verdict = null
+    let hint = ''
     for (let attempt = 0; attempt < 2; attempt++) {
-      const result = await ai.answer({
-        system: ANSWER_SYSTEM_PROMPT,
-        prompt: buildAnswerPrompt(question, excerpts, language),
-      })
-      verdict = check(result, excerpts)
-      if (verdict.ok || !verdict.retry) break
-    }
-    if (!verdict.ok) return NOT_FOUND
-
-    const used = new Set(
-      excerpts.filter((e) => verdict.sources.includes(e.label)).map((e) => e.documentId),
-    )
-    const docs = await MedicalDocument.find({ patientId })
-    const cited = docs.filter((d) => used.has(d._id))
-    return {
-      type: 'text',
-      topic: { type: 'text' },
-      data: { answer: verdict.answer },
-      citations: cited.map((d) => ({
-        kind: 'document',
-        documentId: d._id,
-        title: d.title,
-        date: d.date,
-      })),
-      uncertain: cited.some((d) => d.status === 'needsReview') ? 'unconfirmed' : null,
-    }
-  }
-
-  async function ask(
-    patientId,
-    question,
-    { intent: explicit, history = [], language = 'en' } = {},
-  ) {
-    const ctx = await context(patientId)
-    const intent = resolveIntent(question, { explicit, history })
-
-    const fromSearch = async () => {
+      let rawAnswer
       try {
-        const found = await fromRecords(question, patientId, language)
-        return found.type === 'notFound' ? null : found
+        rawAnswer = await ai.answer({
+          system: ANSWER_SYSTEM_PROMPT,
+          prompt: `${basePrompt}${hint}`,
+        })
       } catch (err) {
-        // Search or the model being down must not break the page: say so, never guess.
-        logger?.warn({ err: err.message }, 'record search failed')
-        return UNAVAILABLE
+        logger?.warn({ err: err.message, code: err.code }, 'answer generation failed')
+        throw unavailableError()
       }
+      const check = validateAnswer({ raw: rawAnswer, sources, plan, question, history })
+      if (check.ok) {
+        verdict = check
+        break
+      }
+      hint = `\n\nCORRECTION NEEDED: ${check.reason}`
     }
 
-    let result
-    if (intent.type === 'general') {
-      result = await general(question, language)
-    } else if (intent.type === 'retrieval') {
-      result = (await fromSearch()) ?? {
-        ...NOT_FOUND,
-        data: { reason: emptyReason(ctx), topic: null },
-      }
-    } else {
-      result = buildAnswer(intent, ctx)
-      // The records hold no structured answer: the document text itself may still have one.
-      if (
-        result.type === 'notFound' &&
-        !explicit &&
-        ctx.docs.length > 0 &&
-        intent.type !== 'bloodGroup'
-      ) {
-        const searched = await fromSearch()
-        if (searched && searched.type !== 'notFound') result = searched
-      }
+    if (!verdict) {
+      logger?.warn('answer validation failed after retry')
+      throw unavailableError()
     }
-    return { ...result, suggestions: suggest(result, ctx, history) }
+
+    const citations = buildCitations(sources, verdict.citedSourceIds)
+    const usedSources = sources.filter((s) => verdict.citedSourceIds.includes(s.id))
+    const uncertain = usedSources.some((s) => s.verification === 'conflict')
+      ? 'conflict'
+      : usedSources.some((s) => s.verification === 'ai_extracted' || s.verification === 'mixed')
+        ? 'unconfirmed'
+        : null
+
+    const responseType = plan.urgentWarning
+      ? 'urgent'
+      : verdict.answerType === 'general'
+        ? 'general'
+        : verdict.answerType === 'mixed'
+          ? 'mixed'
+          : verdict.answerType === 'clarification'
+            ? 'clarification'
+            : !verdict.found
+              ? 'notFound'
+              : 'text'
+
+    return {
+      type: responseType,
+      language: plan.language,
+      data: {
+        answer: verdict.answer,
+        ...(responseType === 'notFound'
+          ? {
+              reason:
+                docs.length === 0 ? (hasProcessing ? 'processing' : 'noDocuments') : 'notInRecords',
+            }
+          : {}),
+      },
+      citations,
+      uncertain,
+      uncertaintyNote: verdict.uncertaintyNote,
+      suggestions: verdict.followUps,
+      topic: { type: responseType },
+    }
   }
 
-  // ---- document explainer -------------------------------------------------------------------
+  // ---- document explainer (structured read for the Explain tab) -----------------------------
 
   async function explainDocument(patientId, documentId) {
     const doc = await MedicalDocument.findOne({ _id: documentId, patientId })

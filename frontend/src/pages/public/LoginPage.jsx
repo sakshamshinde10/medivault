@@ -10,7 +10,6 @@ import { PasswordInput } from '@/components/ui/password-input'
 import { useLoginMutation } from '@/features/auth/authApi'
 import { useSession } from '@/features/auth/useSession'
 import { loginSchema } from '@/lib/validation/auth'
-import { demoAccounts } from '@/mocks/fixtures/users'
 
 export default function LoginPage() {
   const { t } = useTranslation('auth')
@@ -87,31 +86,6 @@ export default function LoginPage() {
           {t('login.createOne')}
         </Link>
       </p>
-
-      <div className="mt-8 rounded-md border border-line bg-subtle p-4">
-        <p className="text-small font-bold text-ink">{t('login.demoTitle')}</p>
-        <p className="mt-0.5 text-small text-muted">{t('login.demoBody')}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={isLoading}
-            onClick={() => submit(demoAccounts.patient)}
-          >
-            {t('login.demoPatient')}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={isLoading}
-            onClick={() => submit(demoAccounts.doctor)}
-          >
-            {t('login.demoDoctor')}
-          </Button>
-        </div>
-      </div>
     </AuthLayout>
   )
 }

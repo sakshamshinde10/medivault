@@ -47,11 +47,15 @@ export function createApp(config, deps = {}) {
       : createLocalStorage(config.uploadDir))
   const extractor =
     deps.extractor ??
-    (config.geminiApiKey
+    (config.geminiApiKey ||
+    config.gemini?.extraction?.apiKey ||
+    config.gemini?.chat?.apiKey ||
+    config.gemini?.embedding?.apiKey
       ? createGeminiProvider({
           apiKey: config.geminiApiKey,
           model: config.geminiModel,
           tasks: config.gemini,
+          logger,
         })
       : createUnavailableProvider())
   // Text tasks may be routed to Groq, but only by explicit choice and only if it is configured.
@@ -59,7 +63,7 @@ export function createApp(config, deps = {}) {
     config.chatProvider === 'groq' && config.groq.apiKey && config.groq.model
       ? {
           ...extractor,
-          ...createGroqProvider(config.groq),
+          ...createGroqProvider({ ...config.groq, logger }),
           embed: extractor.embed,
           extract: extractor.extract,
         }

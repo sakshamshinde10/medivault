@@ -25,10 +25,17 @@ export function buildFacts({
   gender,
   language,
 }) {
+  const statusLabel =
+    field.state === 'confirmed'
+      ? 'Patient-confirmed'
+      : field.state === 'edited'
+        ? 'Patient-edited'
+        : 'AI-extracted (not yet confirmed by patient)'
   const lines = [
     `Item: ${KEY_LABEL[field.key] ?? field.key}`,
     `Value as written in the document: ${field.value ?? 'NOT READ CLEARLY'}${field.unit ? ` ${field.unit}` : ''}`,
     `Document type: ${doc.type}, dated ${doc.date}`,
+    `Verification status: ${statusLabel}`,
   ]
   if (field.confidence != null && field.confidence < 0.6) {
     lines.push('Reading confidence: LOW. The text was hard to read, so be careful.')

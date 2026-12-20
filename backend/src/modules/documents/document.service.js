@@ -47,7 +47,11 @@ export function createDocumentService({
       Object.assign(doc, { status: 'failed', failureCode: code })
     }
     await doc.save()
-    await onChange(doc.patientId)
+    try {
+      await onChange(doc.patientId)
+    } catch (err) {
+      logger?.warn({ documentId, err: err.message }, 'post-processing sync failed')
+    }
   }
 
   const enqueue = (documentId) => queue.add(() => process(documentId))
@@ -70,14 +74,29 @@ export function createDocumentService({
 
     const fileKey = `${patientId}/${randomBytes(12).toString('hex')}.${EXTENSION[mimeType]}`
     await storage.put(fileKey, file.buffer, mimeType)
-    const doc = await MedicalDocument.create({
-      patientId,
-      fileKey,
-      fileName: String(file.originalname ?? 'document').slice(-120),
-      mimeType,
-      size: file.buffer.length,
-      sha256,
-    })
+    let doc
+    try {
+      doc = await MedicalDocument.create({
+        patientId,
+        fileKey,
+        fileName: String(file.originalname ?? 'document').slice(-120),
+        mimeType,
+        size: file.buffer.length,
+        sha256,
+      })
+    } catch (err) {
+      // Avoid orphaned files in persistent storage when the database write fails.
+      await storage.remove(fileKey).catch((cleanErr) => {
+        logger?.warn({ fileKey, err: cleanErr.message }, 'orphan file cleanup failed')
+      })
+      if (err?.code === 11000) {
+        const dup = await MedicalDocument.findOne({ patientId, sha256 }).select('_id')
+        throw new AppError(409, 'This file is already in your records.', 'DUPLICATE', {
+          ...(dup ? { documentId: dup._id } : {}),
+        })
+      }
+      throw err
+    }
     enqueue(doc._id)
     return doc
   }
@@ -147,7 +166,14 @@ export function createDocumentService({
   async function remove(patientId, documentId) {
     const doc = await getOwned(patientId, documentId)
     await MedicalDocument.deleteOne({ _id: doc._id, patientId })
-    await storage.remove(doc.fileKey)
+    try {
+      await storage.remove(doc.fileKey)
+    } catch (err) {
+      logger?.warn(
+        { documentId: doc._id, fileKey: doc.fileKey, err: err.message },
+        'orphan file could not be deleted from storage',
+      )
+    }
     await onChange(patientId)
   }
 
