@@ -16,7 +16,18 @@ const find = (auth, documentId) => {
   return settleDocument(doc)
 }
 
-const summary = ({ id, title, type, facility, date, status, fields }) => ({
+const summary = ({
+  id,
+  title,
+  type,
+  facility,
+  date,
+  status,
+  fields,
+  fileName,
+  size,
+  mimeType,
+}) => ({
   id,
   title,
   type,
@@ -25,12 +36,16 @@ const summary = ({ id, title, type, facility, date, status, fields }) => ({
   status,
   fieldCount: fields.length,
   reviewedCount: fields.filter((f) => f.state !== 'extracted').length,
+  pendingCount: fields.filter((f) => f.state === 'extracted' && f.value !== null).length,
+  fileName: fileName ?? null,
+  size: size ?? null,
+  mimeType: mimeType ?? null,
 })
 
 const publicDoc = ({ readyAt: _readyAt, baseStatus: _baseStatus, ...doc }) => doc
 
 register('GET', '/documents', ({ auth, query }) => {
-  const docs = mine(auth).map(settleDocument)
+  const docs = mine(auth).map((d) => settleDocument(d))
   const filtered = query.type ? docs.filter((d) => d.type === query.type) : docs
   return [...filtered].sort((a, b) => b.date.localeCompare(a.date)).map(summary)
 })
@@ -46,7 +61,12 @@ register('POST', '/documents', ({ auth, body }) => {
   if (body.size > UPLOAD_LIMITS.maxBytes) {
     throw new ApiError(413, 'This file is too large.', 'FILE_TOO_LARGE')
   }
-  const doc = createUploadedDocument({ id: `doc_${Date.now().toString(36)}`, name: body.name })
+  const doc = createUploadedDocument({
+    id: `doc_${Date.now().toString(36)}`,
+    name: body.name,
+    size: body.size,
+    mimeType: body.mimeType,
+  })
   mine(auth).push(doc)
   return { documentId: doc.id }
 })
@@ -75,13 +95,11 @@ register('PATCH', '/documents/:documentId/fields/:fieldId', ({ auth, params, bod
   return publicDoc(doc)
 })
 
-// Confirms every value that was read clearly. Uncertain or missing values stay for the patient.
-register('POST', '/documents/:documentId/confirm-clear', ({ auth, params }) => {
+// Confirms every value that was found. A value that was not found stays "not available".
+register('POST', '/documents/:documentId/confirm', ({ auth, params }) => {
   const doc = find(auth, params.documentId)
   doc.fields = doc.fields.map((f) =>
-    f.state === 'extracted' && f.value !== null && f.confidence >= 0.85
-      ? { ...f, state: 'confirmed' }
-      : f,
+    f.state === 'extracted' && f.value !== null ? { ...f, state: 'confirmed' } : f,
   )
   recomputeStatus(doc)
   return publicDoc(doc)

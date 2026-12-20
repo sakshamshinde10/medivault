@@ -5,6 +5,7 @@ import express from 'express'
 import helmet from 'helmet'
 import pino from 'pino'
 import pinoHttp from 'pino-http'
+import { createGroqProvider } from './ai/providers/groq.js'
 import { createGeminiProvider, createUnavailableProvider } from './ai/providers/gemini.js'
 import { createMemoryVectorStore, createSupabaseVectorStore } from './ai/retrieval/vectorStore.js'
 import { createJobQueue } from './lib/jobQueue.js'
@@ -19,6 +20,12 @@ import { createDocumentService } from './modules/documents/document.service.js'
 import { documentRoutes } from './modules/documents/document.routes.js'
 import { createHealthService } from './modules/health/health.service.js'
 import { healthRoutes } from './modules/health/health.routes.js'
+import { doctorRoutes } from './modules/doctor/doctor.routes.js'
+import { createExternalLookup } from './modules/medicines/external.js'
+import { createDoctorService } from './modules/doctor/doctor.service.js'
+import { recordAudit } from './modules/doctor/doctor.model.js'
+import { createSessionService } from './modules/sharing/session.service.js'
+import { sessionRoutes, viewingContext } from './modules/sharing/session.routes.js'
 import { shareRoutes } from './modules/sharing/share.routes.js'
 import { createShareService } from './modules/sharing/share.service.js'
 import { profileRoutes } from './modules/profile/profile.routes.js'
@@ -41,15 +48,29 @@ export function createApp(config, deps = {}) {
   const extractor =
     deps.extractor ??
     (config.geminiApiKey
-      ? createGeminiProvider({ apiKey: config.geminiApiKey, model: config.geminiModel })
+      ? createGeminiProvider({
+          apiKey: config.geminiApiKey,
+          model: config.geminiModel,
+          tasks: config.gemini,
+        })
       : createUnavailableProvider())
-  const health = createHealthService({ writer: extractor })
+  // Text tasks may be routed to Groq, but only by explicit choice and only if it is configured.
+  const textProvider =
+    config.chatProvider === 'groq' && config.groq.apiKey && config.groq.model
+      ? {
+          ...extractor,
+          ...createGroqProvider(config.groq),
+          embed: extractor.embed,
+          extract: extractor.extract,
+        }
+      : extractor
+  const health = createHealthService({ writer: textProvider })
   const vectors =
     deps.vectors ??
     (supaUrl && serviceKey
       ? createSupabaseVectorStore({ url: supaUrl, serviceKey })
       : createMemoryVectorStore())
-  const assistant = createAssistantService({ ai: extractor, vectors, logger })
+  const assistant = createAssistantService({ ai: textProvider, vectors, logger })
   const documents = createDocumentService({
     storage,
     extractor,
@@ -107,9 +128,33 @@ export function createApp(config, deps = {}) {
   app.use('/api/v1/patient', profileRoutes(config))
 
   app.use('/api/v1', healthRoutes(config, health, aiLimiter(config)))
+  const clock = deps.now ?? (() => new Date())
+  const shareService = createShareService({
+    now: clock,
+    audit: (doctorId, share, type, extra) =>
+      recordAudit(doctorId, share, type, { ...extra, at: clock() }),
+  })
+  const sessionService = createSessionService({
+    config,
+    now: clock,
+    shares: shareService,
+    storage,
+  })
+  const viewing = viewingContext(sessionService)
+  app.use('/api/v1', sessionRoutes(config, sessionService, strictLimiter(config)))
+  app.use('/api/v1', shareRoutes(config, shareService, strictLimiter(config), viewing))
   app.use(
     '/api/v1',
-    shareRoutes(config, createShareService({ now: deps.now }), strictLimiter(config)),
+    doctorRoutes(
+      config,
+      createDoctorService({
+        shares: shareService,
+        external:
+          deps.external ?? createExternalLookup({ enabled: config.medicine.externalLookup }),
+        now: clock,
+      }),
+      viewing,
+    ),
   )
   app.use('/api/v1/chat', assistantRoutes(config, assistant, aiLimiter(config)))
   app.use('/api/v1/documents', documentRoutes(config, documents))

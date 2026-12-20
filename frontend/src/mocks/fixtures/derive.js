@@ -5,7 +5,7 @@ import { settleDocument } from '@/mocks/fixtures/documents'
 
 export const documentsOf = (patientId) =>
   (db.documentsByPatient[patientId] ?? [])
-    .map(settleDocument)
+    .map((d) => settleDocument(d))
     .filter((d) => d.status !== 'processing')
 
 export const conflictsOf = (patientId) => db.conflictsByPatient[patientId] ?? []

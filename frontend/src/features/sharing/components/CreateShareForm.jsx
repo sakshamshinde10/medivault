@@ -13,6 +13,8 @@ import {
   documentToggled,
   expiryPresetChanged,
   includeTimelineChanged,
+  includeProfileChanged,
+  purposeChanged,
   selectShareDraft,
   shareDraftReset,
 } from '../shareDraftSlice'
@@ -58,6 +60,8 @@ export function CreateShareForm({ onCreated }) {
       const share = await create({
         documentIds: draft.selectedDocumentIds,
         includeTimeline: draft.includeTimeline,
+        includeProfile: draft.includeProfile,
+        purpose: draft.purpose.trim(),
         expiresInHours: hours,
       }).unwrap()
       dispatch(shareDraftReset())
@@ -106,7 +110,34 @@ export function CreateShareForm({ onCreated }) {
         <FieldError id="share-docs-error">{errors.documentIds && t(errors.documentIds)}</FieldError>
       </fieldset>
 
+      <div className="mt-5 max-w-xl">
+        <Label htmlFor="share-purpose">
+          {t('create.purpose')}
+          <span className="ml-1.5 font-normal text-muted">({t('create.optional')})</span>
+        </Label>
+        <Input
+          id="share-purpose"
+          maxLength={120}
+          placeholder={t('create.purposePlaceholder')}
+          value={draft.purpose}
+          onChange={(e) => dispatch(purposeChanged(e.target.value))}
+        />
+      </div>
+
       <label className="mt-4 flex min-h-11 cursor-pointer items-start gap-3">
+        <input
+          type="checkbox"
+          className={checkbox}
+          checked={draft.includeProfile}
+          onChange={(e) => dispatch(includeProfileChanged(e.target.checked))}
+        />
+        <span>
+          <span className="block text-body font-semibold text-ink">{t('create.profile')}</span>
+          <span className="block text-small text-muted">{t('create.profileHint')}</span>
+        </span>
+      </label>
+
+      <label className="mt-2 flex min-h-11 cursor-pointer items-start gap-3">
         <input
           type="checkbox"
           className={checkbox}

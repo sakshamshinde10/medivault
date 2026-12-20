@@ -17,7 +17,7 @@ export function CitationChips({ citations }) {
           return (
             <li key={c.documentId ?? c.kind}>
               <Link
-                to={passport ? '/app/passport' : `/app/documents/${c.documentId}`}
+                to={passport ? '/app/profile' : `/app/documents/${c.documentId}`}
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3 text-small font-semibold text-ink transition-colors hover:border-teal-600 hover:bg-teal-50 md:min-h-9"
               >
                 <Icon className="size-3.5 text-teal-700" aria-hidden="true" />

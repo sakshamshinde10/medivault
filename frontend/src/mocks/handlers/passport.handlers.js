@@ -9,6 +9,7 @@ import {
   medicationsFrom,
   positionOf,
 } from '@/mocks/fixtures/derive'
+import { buildAnswer, resolveIntent, suggest } from '@/mocks/fixtures/answers'
 import { ApiError } from './ApiError'
 import { register } from './router'
 
@@ -47,34 +48,9 @@ register('GET', '/patient/passport', ({ auth }) => {
 })
 
 // ---- Assistant ------------------------------------------------------------------------------
-// A stand-in for the retrieval pipeline. It answers only from the patient's own records and
-// returns structured results with citations; the client words them, so every language works.
-
-const INTENTS = [
-  {
-    type: 'lab',
-    test: /hemoglobin|haemoglobin|anaemi|anemi|wbc|white blood|platelet|हीमोग्लोबिन|हिमोग्लोबिन|प्लेटलेट/i,
-  },
-  { type: 'medication', test: /metformin|medic|medicine|dose|tablet|drug|prescri|दवा|औषध|मात्रा/i },
-  { type: 'allergy', test: /allerg|लर्जी/i },
-  { type: 'condition', test: /diagnos|diabet|condition|sugar|निदान|मधुमेह/i },
-]
-
-const labKeyFor = (q) =>
-  /platelet|प्लेटलेट/i.test(q) ? 'platelets' : /wbc|white blood/i.test(q) ? 'wbc' : 'hemoglobin'
-
-const docCitation = (d) => ({
-  kind: 'document',
-  documentId: d.documentId,
-  title: d.title,
-  date: d.date,
-})
-
-const uniqueCitations = (list) => [
-  ...new Map(list.map((c) => [c.documentId ?? c.kind, c])).values(),
-]
-
-const notFound = { type: 'notFound', data: null, citations: [], uncertain: null }
+// A stand-in for the retrieval pipeline. It uses the same answer engine as the server
+// (mocks/fixtures/answers.js is a copy of backend/src/modules/assistant/answers.js), so the demo
+// behaves like the real thing: answers come only from the patient's own records.
 
 register(
   'POST',
@@ -83,63 +59,34 @@ register(
     const user = patient(auth)
     const question = String(body.question ?? '').trim()
     if (!question) throw new ApiError(422, 'Ask a question first.', 'VALIDATION')
+    const all = db.documentsByPatient[user.id] ?? []
     const documents = documentsOf(user.id)
-    const titleOf = Object.fromEntries(documents.map((d) => [d.id, d.title]))
-    const intent = INTENTS.find((i) => i.test.test(question))?.type
-
-    if (intent === 'lab') {
-      const lab = labSeries(documents).find((l) => l.key === labKeyFor(question))
-      if (!lab) return notFound
-      const latest = lab.readings[lab.readings.length - 1]
-      return {
-        type: 'lab',
-        data: { ...lab, position: positionOf(latest.value, lab.reference) },
-        citations: uniqueCitations(
-          lab.readings.map((r) => docCitation({ ...r, title: titleOf[r.documentId] })),
-        ),
-        uncertain: lab.readings.some((r) => !r.verified) ? 'unconfirmed' : null,
-      }
+    const ctx = {
+      docs: documents,
+      labs: labSeries(documents),
+      medications: medicationsFrom(documents, conflictsOf(user.id)),
+      conditions: conditionsFrom(documents),
+      allergies: db.allergiesByPatient[user.id] ?? [],
+      profile: { bloodGroup: profileOf(user.id)?.bloodGroup ?? null },
+      hasProcessing: all.length > documents.length,
     }
-
-    if (intent === 'medication') {
-      const medications = medicationsFrom(documents, conflictsOf(user.id))
-      if (medications.length === 0) return notFound
-      const doses = medications.flatMap((m) => m.doses)
-      return {
-        type: 'medication',
-        data: { medications },
-        citations: uniqueCitations(doses.map(docCitation)),
-        uncertain: medications.some((m) => m.conflict)
-          ? 'conflict'
-          : doses.some((d) => !d.verified)
-            ? 'unconfirmed'
-            : null,
-      }
+    const history = Array.isArray(body.history) ? body.history : []
+    const intent = resolveIntent(question, { explicit: body.intent, history })
+    let result = buildAnswer(intent, ctx)
+    if (!result && intent.type === 'general') {
+      result = { type: 'general', data: null, citations: [], uncertain: null, topic: null }
     }
-
-    if (intent === 'allergy') {
-      const allergies = db.allergiesByPatient[user.id] ?? []
-      if (allergies.length === 0) return notFound
-      return {
-        type: 'allergy',
-        data: { allergies },
-        citations: [{ kind: 'passport' }],
+    if (!result) {
+      // General or free-text questions need a language model, which the demo does not have.
+      result = {
+        type: 'notFound',
+        data: { reason: documents.length ? 'notInRecords' : 'noDocuments', topic: null },
+        citations: [],
         uncertain: null,
+        topic: null,
       }
     }
-
-    if (intent === 'condition') {
-      const conditions = conditionsFrom(documents)
-      if (conditions.length === 0) return notFound
-      return {
-        type: 'condition',
-        data: { conditions },
-        citations: uniqueCitations(conditions.map(docCitation)),
-        uncertain: conditions.some((c) => !c.verified) ? 'unconfirmed' : null,
-      }
-    }
-
-    return notFound
+    return { ...result, suggestions: suggest(result, ctx, history) }
   },
   { latency: 900 },
 )

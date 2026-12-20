@@ -106,3 +106,34 @@ html.lenis body {
 .lenis.lenis-stopped {
   overflow: hidden;
 }
+
+/*
+ * Printing: only the element marked .print-sheet is printed (prescriptions, lab orders, notes,
+ * letters). Everything else is hidden, so the page chrome never lands on paper.
+ */
+@page {
+  size: A4;
+  margin: 14mm;
+}
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-sheet,
+  .print-sheet * {
+    visibility: visible;
+  }
+  .print-sheet {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    color: #000;
+  }
+  .print-sheet table,
+  .print-sheet tr {
+    break-inside: avoid;
+  }
+}

@@ -65,6 +65,7 @@ export const documentJson = (doc) => ({
   failureCode: doc.failureCode,
   fileName: doc.fileName,
   mimeType: doc.mimeType,
+  size: doc.size,
   language: doc.language,
   sourceText: doc.status === 'processing' || doc.status === 'failed' ? null : doc.sourceText,
   warnings: doc.warnings,
@@ -81,6 +82,9 @@ export const documentJson = (doc) => ({
   })),
 })
 
+// A value the patient has not confirmed yet. A value that was not found cannot be confirmed.
+const isPending = (f) => f.state === 'extracted' && f.value != null
+
 export const documentSummary = (doc) => ({
   id: doc._id,
   title: doc.title ?? doc.fileName,
@@ -90,11 +94,15 @@ export const documentSummary = (doc) => ({
   status: doc.status,
   fieldCount: doc.fields.length,
   reviewedCount: doc.fields.filter((f) => f.state !== 'extracted').length,
+  pendingCount: doc.fields.filter(isPending).length,
+  fileName: doc.fileName,
+  mimeType: doc.mimeType,
+  size: doc.size,
 })
 
 /** Derives the status from the fields. Conflicts are set by the timeline (a later step). */
 export const deriveStatus = (doc) => {
   if (['processing', 'failed'].includes(doc.status)) return doc.status
   if (doc.conflictOpen) return 'conflict'
-  return doc.fields.some((f) => f.state === 'extracted') ? 'needsReview' : 'confirmed'
+  return doc.fields.some(isPending) ? 'needsReview' : 'confirmed'
 }

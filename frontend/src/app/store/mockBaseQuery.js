@@ -25,11 +25,22 @@ export const mockBaseQuery = async (args, api) => {
       })
     }
 
+    const { auth, viewing } = api.getState()
+    const token = viewing?.token ?? null
+    // Doctor requests carry the viewing credential, like the X-Viewing-Session header does.
+    const { viewingFor } = await import('@/mocks/handlers/viewing')
+    const { setViewing } = await import('@/mocks/handlers/viewingContext')
+    setViewing(
+      pathname.startsWith('/doctor') && !pathname.startsWith('/doctor/sessions')
+        ? viewingFor(auth, token)
+        : { session: null, error: null },
+    )
     const data = await route.handler({
       params,
       query: request.params ?? {},
       body: request.body,
-      auth: api.getState().auth,
+      auth,
+      token,
     })
     // A real network response is a copy; RTK Query freezes what it stores, which must never
     // freeze the mock database itself.
@@ -38,7 +49,11 @@ export const mockBaseQuery = async (args, api) => {
     return {
       error: {
         status: error.status ?? 500,
-        data: { message: error.message || 'Something went wrong.', code: error.code },
+        data: {
+          message: error.message || 'Something went wrong.',
+          code: error.code,
+          ...(error.details ? { details: error.details } : {}),
+        },
       },
     }
   }

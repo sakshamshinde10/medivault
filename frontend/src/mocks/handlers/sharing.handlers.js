@@ -1,27 +1,29 @@
 import { db } from '@/mocks/fixtures'
 import { conflictsOf, documentsOf } from '@/mocks/fixtures/derive'
 import { ApiError } from './ApiError'
+import { audit } from './audit'
 import { register } from './router'
+import { gate } from './viewingContext'
 
 const HOUR = 3_600_000
 export const MAX_SHARE_HOURS = 24 * 30
 
-const requireRole = (auth, role) => {
+export const requireRole = (auth, role) => {
   if (!auth.user?.id) throw new ApiError(401, 'Sign in to continue.', 'UNAUTHENTICATED')
   if (auth.user.role !== role)
     throw new ApiError(403, 'This is not available to your account.', 'FORBIDDEN')
   return auth.user
 }
 
-const statusOf = (share) =>
+export const statusOf = (share) =>
   share.revokedAt ? 'revoked' : Date.parse(share.expiresAt) <= Date.now() ? 'expired' : 'active'
 
-const allShares = () =>
+export const allShares = () =>
   Object.entries(db.sharesByPatient).flatMap(([patientId, list]) =>
     list.map((share) => ({ ...share, patientId })),
   )
 
-const log = (patientId, shareId, type, actor, extra = {}) => {
+export const log = (patientId, shareId, type, actor, extra = {}) => {
   const list = (db.accessLogByPatient[patientId] ??= [])
   list.push({
     id: `lg_${Math.random().toString(36).slice(2, 9)}`,
@@ -50,6 +52,8 @@ const present = (share, patientId) => ({
   expiresAt: share.expiresAt,
   revokedAt: share.revokedAt,
   includeTimeline: share.includeTimeline,
+  includeProfile: Boolean(share.includeProfile),
+  purpose: share.purpose ?? '',
   documents: share.documentIds.map((id) => {
     const d = documentsOf(patientId).find((x) => x.id === id)
     return { id, title: d?.title ?? '', date: d?.date ?? null }
@@ -88,6 +92,10 @@ register('POST', '/shares', ({ auth, body }) => {
     patientName: user.name,
     documentIds: ids,
     includeTimeline: Boolean(body.includeTimeline),
+    includeProfile: Boolean(body.includeProfile),
+    purpose: String(body.purpose ?? '')
+      .trim()
+      .slice(0, 120),
     createdAt: new Date(now).toISOString(),
     expiresAt: new Date(now + hours * HOUR).toISOString(),
     revokedAt: null,
@@ -104,6 +112,12 @@ register('POST', '/shares/:shareId/revoke', ({ auth, params }) => {
   if (statusOf(share) === 'active') {
     share.revokedAt = new Date().toISOString()
     log(user.id, share.id, 'revoked', 'patient')
+    for (const session of db.viewSessions) {
+      if (session.shareId === share.id && session.status === 'active') {
+        session.status = 'revoked'
+        session.endedAt = Date.now()
+      }
+    }
   }
   return present(share, user.id)
 })
@@ -118,7 +132,7 @@ register('GET', '/access-log', ({ auth }) => {
 
 // ---- Doctor ----------------------------------------------------------------------------------
 
-const grantedShare = (doctor, shareId) => {
+export const grantedShare = (doctor, shareId) => {
   const share = allShares().find((s) => s.id === shareId)
   if (!share || !(db.grantsByDoctor[doctor.id] ?? []).includes(shareId)) {
     throw new ApiError(404, 'This record was not shared with you.', 'NOT_FOUND')
@@ -126,7 +140,7 @@ const grantedShare = (doctor, shareId) => {
   return share
 }
 
-const requireActive = (share) => {
+export const requireActive = (share) => {
   const status = statusOf(share)
   if (status === 'revoked')
     throw new ApiError(410, 'The patient has stopped sharing these records.', 'REVOKED')
@@ -168,8 +182,12 @@ register('GET', '/doctor/shares/:shareId', ({ auth, params }) => {
   const doctor = requireRole(auth, 'doctor')
   const share = grantedShare(doctor, params.shareId)
   requireActive(share)
+  const session = gate(share)
   log(share.patientId, share.id, 'opened', doctor.name)
-  const documents = documentsOf(share.patientId).filter((d) => share.documentIds.includes(d.id))
+  audit(doctor.id, share, 'recordOpened')
+  const documents = documentsOf(share.patientId).filter(
+    (d) => share.documentIds.includes(d.id) && session.documentIds.includes(d.id),
+  )
   const conflicts = conflictsOf(share.patientId).filter(
     (c) =>
       c.status === 'open' && c.sides.some((side) => share.documentIds.includes(side.documentId)),
@@ -179,6 +197,8 @@ register('GET', '/doctor/shares/:shareId', ({ auth, params }) => {
     patientName: share.patientName,
     expiresAt: share.expiresAt,
     includeTimeline: share.includeTimeline,
+    includeProfile: Boolean(share.includeProfile),
+    purpose: share.purpose ?? '',
     documents: documents.map(({ id, type, title, facility, date, status }) => ({
       id,
       type,
@@ -200,12 +220,17 @@ register('GET', '/doctor/shares/:shareId/documents/:documentId', ({ auth, params
   const doctor = requireRole(auth, 'doctor')
   const share = grantedShare(doctor, params.shareId)
   requireActive(share)
-  if (!share.documentIds.includes(params.documentId)) {
+  const session = gate(share)
+  if (
+    !share.documentIds.includes(params.documentId) ||
+    !session.documentIds.includes(params.documentId)
+  ) {
     throw new ApiError(403, 'This document is not part of the share.', 'FORBIDDEN')
   }
   const doc = documentsOf(share.patientId).find((d) => d.id === params.documentId)
   if (!doc) throw new ApiError(404, 'Document not found.', 'NOT_FOUND')
   log(share.patientId, share.id, 'viewedDocument', doctor.name, { documentTitle: doc.title })
+  audit(doctor.id, share, 'documentAccessed', { label: doc.title, refId: doc.id })
   return {
     id: doc.id,
     type: doc.type,

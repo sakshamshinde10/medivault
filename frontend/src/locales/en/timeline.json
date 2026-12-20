@@ -1,6 +1,6 @@
 {
   "heading": "Timeline",
-  "subtitle": "Your records in date order, with lab trends beside them. Anything that doesn't line up is flagged for you to decide.",
+  "subtitle": "Your records by month, newest first. Search or filter to find a record, and open any card to see the original beside what MediVault read. Anything that doesn't line up is flagged for you to decide.",
   "saveFailed": "We couldn't save that. Please try again.",
   "toast": {
     "resolved": "Flag resolved. Your note was saved.",
@@ -17,9 +17,13 @@
     "note": "MediVault can't tell which record is right. You or your doctor decide.",
     "settledTitle": "Settled flags"
   },
-  "events": { "title": "Your records" },
+  "events": {
+    "title": "Your records"
+  },
   "card": {
-    "title": { "medicationDose": "Different doses of {{subject}}" },
+    "title": {
+      "medicationDose": "Different doses of {{subject}}"
+    },
     "body": "Two of your records give different values. Neither has been treated as correct.",
     "resolve": "Resolve",
     "dismiss": "Dismiss",
@@ -68,5 +72,55 @@
     "choiceRequired": "Choose one option.",
     "noteRequired": "Please add a short note.",
     "noteTooLong": "Keep the note under 300 characters."
+  },
+  "filters": {
+    "title": "Filter records",
+    "searchLabel": "Search your records",
+    "searchPlaceholder": "Search by title, hospital, medicine or value",
+    "date": "Date",
+    "from": "From",
+    "to": "To",
+    "type": "Record type",
+    "status": "Verification",
+    "clear": "Clear filters",
+    "count": "Showing {{shown}} of {{total}} records",
+    "noMatchTitle": "No records match these filters",
+    "noMatchBody": "Try a different search or clear the filters to see all your records.",
+    "types": {
+      "all": "All records",
+      "prescription": "Prescriptions",
+      "lab": "Lab reports",
+      "discharge": "Discharge summaries",
+      "diagnosis": "Diagnoses"
+    },
+    "statuses": {
+      "all": "All",
+      "confirmed": "Confirmed by you",
+      "needsReview": "Needs review",
+      "conflict": "Conflicts"
+    },
+    "range": {
+      "all": "All dates",
+      "30d": "Last 30 days",
+      "3m": "Last 3 months",
+      "6m": "Last 6 months",
+      "custom": "Custom range"
+    }
+  },
+  "record": {
+    "close": "Close",
+    "smaller": "Smaller",
+    "larger": "Larger view",
+    "pageNote": "Shown exactly as read from the original. Your edits never change it.",
+    "sourceLine": "Source: line {{line}} of the original",
+    "showInOriginal": "Show in original",
+    "notLocated": "Not located in the original text",
+    "whyNotFound": "MediVault couldn't find this exact text in the original.",
+    "whyLowConfidence": "MediVault was not fully sure when reading this value.",
+    "facility": "Hospital or clinic",
+    "conflictBody": "Records disagree on this value. Neither has been treated as correct; you or your doctor decide.",
+    "reviewSource": "Review this source document",
+    "reviewConfirm": "Review and confirm",
+    "viewDocument": "Open document page"
   }
 }

@@ -1,0 +1,612 @@
+{
+  "nav": {
+    "label": "Doctor workspace",
+    "dashboard": "Dashboard",
+    "patients": "Patients",
+    "consultations": "Consultations",
+    "prescriptions": "Prescriptions",
+    "labOrders": "Lab orders",
+    "followUps": "Follow-ups",
+    "documents": "Clinical documents",
+    "audit": "Access history",
+    "profile": "Doctor profile",
+    "account": "Account",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
+  },
+  "actions": {
+    "cancel": "Cancel",
+    "keep": "Keep it",
+    "print": "Print",
+    "printPdf": "Print / Save as PDF",
+    "remove": "Remove",
+    "save": "Save changes",
+    "saveDraft": "Save draft"
+  },
+  "status": {
+    "draft": "Draft",
+    "finalised": "Finalised",
+    "signed": "Signed",
+    "cancelled": "Cancelled",
+    "superseded": "Superseded",
+    "issued": "Issued",
+    "completed": "Completed",
+    "upcoming": "Upcoming",
+    "overdue": "Overdue",
+    "scheduled": "Scheduled"
+  },
+  "source": {
+    "patientReported": "Patient-reported",
+    "aiExtracted": "AI-extracted, unconfirmed",
+    "patientConfirmed": "Patient-confirmed",
+    "doctorConfirmed": "Doctor-confirmed",
+    "document": "From document"
+  },
+  "verification": {
+    "demoVerified": "Demo verification",
+    "unverified": "Not verified"
+  },
+  "filters": {
+    "all": "All",
+    "noMatch": "Nothing matches this filter."
+  },
+  "fields": {
+    "patient": "Patient"
+  },
+  "picker": {
+    "intro": "Choose a patient whose shared record is still open.",
+    "none": "No shared record is open right now. Ask the patient for a new code.",
+    "openPatients": "Go to Patients",
+    "until": "Open until {{date}}",
+    "choose": "Choose a patient"
+  },
+  "validation": {
+    "required": "This field is required.",
+    "tooLong": "That is too long.",
+    "date": "Enter a valid date.",
+    "futureDate": "Choose today or a later date.",
+    "medicineName": "Enter the medicine name.",
+    "medicines": "Add at least one medicine.",
+    "testName": "Enter the test name.",
+    "tests": "Add at least one test.",
+    "needNotes": "Write at least one note before finalising.",
+    "patient": "Choose a patient."
+  },
+  "errors": {
+    "GENERIC": "Something went wrong. Please try again.",
+    "VALIDATION": "Some fields are not valid.",
+    "NOT_FOUND": "That record was not found, or you do not have access to it.",
+    "FORBIDDEN": "You do not have access to this.",
+    "REVOKED": "The patient has stopped sharing this record. Nothing more can be added.",
+    "EXPIRED": "This share has expired. Ask the patient for a new code.",
+    "IMMUTABLE": "This record is final and can no longer be edited.",
+    "NOT_FINAL": "Only finalised notes take amendments. Edit the draft instead.",
+    "BAD_STATE": "That step is not available for this record right now.",
+    "CONFLICT": "That conflicts with the record as it stands. Reload and try again."
+  },
+  "access": {
+    "back": "Back to patients",
+    "myPrescriptions": "My prescriptions",
+    "REVOKED": {
+      "title": "The patient stopped sharing",
+      "body": "Access to this record has been revoked. You can no longer view it or add to it. Prescriptions you already issued stay in your list, and you can still cancel one for safety."
+    },
+    "EXPIRED": {
+      "title": "This share has expired",
+      "body": "The time the patient allowed has ended. Ask them for a new code if you still need the record."
+    },
+    "DENIED": {
+      "title": "You do not have access",
+      "body": "This record was not shared with you, or the link is not valid. Only a patient's own code can open it."
+    },
+    "INVALID": {
+      "title": "That code is not valid",
+      "body": "Check the code and try again."
+    },
+    "SESSION": {
+      "title": "Open the record again",
+      "body": "Your viewing session has ended. Scan the patient's QR code or enter the share code to continue."
+    }
+  },
+  "dashboard": {
+    "welcome": "Welcome, {{name}}",
+    "welcomeBare": "Welcome",
+    "subtitle": "Your patients, notes and prescriptions, limited to what each patient chose to share.",
+    "quickActions": "Quick actions",
+    "actions": {
+      "open": "Open shared record",
+      "consult": "Start consultation",
+      "prescribe": "Create prescription",
+      "labOrder": "Create lab order",
+      "history": "Consultation history"
+    },
+    "today": "Today at a glance",
+    "stats": {
+      "activeShares": "Active shared records",
+      "todaysConsultations": "Today's consultations",
+      "patientsAccessed": "Patients accessed",
+      "pendingDraftPrescriptions": "Draft prescriptions",
+      "upcomingFollowUps": "Upcoming follow-ups",
+      "openLabOrders": "Open lab orders"
+    },
+    "overdue_one": "{{count}} overdue",
+    "overdue_other": "{{count}} overdue",
+    "todaysConsultations": "Today's consultations",
+    "noConsultations": "No consultations recorded today.",
+    "upcomingFollowUps": "Upcoming follow-ups",
+    "noFollowUps": "No follow-ups scheduled.",
+    "recentActivity": "Recent activity",
+    "viewAll": "View all",
+    "footnote": "Counts come from your own records. Drafts are never shown as signed."
+  },
+  "patients": {
+    "title": "Patients",
+    "subtitle": "Open a record with the code the patient gives you. You only see what they chose to share.",
+    "listTitle": "Patients who shared with you",
+    "emptyTitle": "No shared records yet",
+    "emptyBody": "When a patient shares a record and gives you the code, it appears here.",
+    "until": "Open until {{date}}",
+    "revokedNote": "Sharing stopped by the patient",
+    "expiredNote": "Share expired",
+    "activeNote": "Open",
+    "lastVisit": "Last visit {{date}}",
+    "noVisits": "No visits recorded",
+    "open": "Open record",
+    "startConsultation": "Start consultation",
+    "rescan": "Scan the patient's QR code again to view their records."
+  },
+  "share": {
+    "back": "All patients",
+    "until": "Shared until {{date}}",
+    "purpose": "Purpose: {{purpose}}",
+    "noPurpose": "The patient did not state a purpose.",
+    "startConsultation": "Start consultation",
+    "prescribe": "Create prescription",
+    "labOrder": "Create lab order",
+    "followUp": "Add follow-up",
+    "tabsLabel": "Patient record sections",
+    "tabs": {
+      "overview": "Overview",
+      "documents": "Documents ({{count}})",
+      "records": "My records"
+    }
+  },
+  "overview": {
+    "scopeNote": "You see only what this patient's share includes. Each item shows where it came from. Nothing here is a diagnosis.",
+    "allergies": "Allergies",
+    "noAllergies": "No allergies recorded by the patient.",
+    "profileNotShared": "The patient did not share their health profile, so nothing is shown here.",
+    "conditions": "Conditions",
+    "medicines": "Current medicines",
+    "priorPrescriptions": "Prescriptions from uploaded documents",
+    "issuedByYou": "Prescriptions you issued",
+    "issuedNote": "Created in MediVault by you. Stored apart from the patient's own documents.",
+    "hospitalisations": "Hospitalisations",
+    "discharge": "Discharge summaries",
+    "timeline": "Timeline",
+    "timelineNotShared": "The patient did not include their timeline in this share.",
+    "gaps": "No records in: {{months}}",
+    "none": "Nothing recorded.",
+    "viewOriginal": "View original",
+    "conflictNote": "Two documents disagree about this medicine. Check the originals.",
+    "age": "Age {{age}}",
+    "bloodGroup": "Blood group {{group}}",
+    "gender": {
+      "female": "Female",
+      "male": "Male",
+      "other": "Other"
+    }
+  },
+  "labs": {
+    "title": "Lab results over time",
+    "note": "Values come only from reports the patient uploaded. A reference range appears only if the report printed one.",
+    "none": "No lab results in the shared documents.",
+    "single": "Only one reading so far, so there is nothing to compare.",
+    "change": "Was {{from}} on {{date}}, now {{to}} (change {{delta}}).",
+    "chartLabel": "Chart of {{name}} readings over time",
+    "date": "Date",
+    "value": "Value",
+    "reference": "Range printed on report",
+    "noReference": "Not printed on the report",
+    "source": "Report",
+    "unverified": "(not yet confirmed by the patient)",
+    "position": {
+      "below": "below printed range",
+      "within": "within printed range",
+      "above": "above printed range"
+    }
+  },
+  "records": {
+    "none": "Nothing yet."
+  },
+  "consultations": {
+    "title": "Consultations",
+    "subtitle": "Every visit you have recorded. Finalised notes cannot be edited; corrections are added as amendments.",
+    "new": "New consultation",
+    "emptyTitle": "No consultations yet",
+    "emptyBody": "Open a shared record and start a consultation to write your first note.",
+    "noComplaint": "No complaint noted",
+    "amendedCount_one": "{{count}} amendment",
+    "amendedCount_other": "{{count}} amendments",
+    "newTitle": "New consultation",
+    "noteTitle": "Consultation note",
+    "backToRecord": "Back to the patient",
+    "visitDate": "Visit date",
+    "fields": {
+      "complaint": "Presenting complaint",
+      "observations": "Observations",
+      "assessment": "Assessment",
+      "plan": "Plan"
+    },
+    "referenced": "Documents you referred to",
+    "referencedHint": "Only documents inside this patient's share can be referenced.",
+    "saved": "Draft saved",
+    "finalise": "Finalise note",
+    "finalised": "Note finalised",
+    "confirmTitle": "Finalise this note?",
+    "confirmBody": "After finalising, the note cannot be edited. If something needs correcting you can add a recorded amendment.",
+    "lockedNote": "Finalised on {{date}}. This note can no longer be edited.",
+    "amendments": "Amendments",
+    "amendNote": "Amendments are added to the record with the reason and the time. The original text stays as written.",
+    "correction": "Correction",
+    "reason": "Reason for the amendment",
+    "because": "Reason: {{reason}}",
+    "addAmendment": "Add amendment",
+    "amended": "Amendment recorded",
+    "next": "Next steps",
+    "history": "Patient history",
+    "historyNote": "Only what this share includes. Look at the label on each line to see where it came from.",
+    "printHeader": "Patient: {{patient}} · Doctor: {{doctor}} · Visit: {{date}}",
+    "blocked": {
+      "REVOKED": "The patient has stopped sharing this record, so this note can no longer be changed.",
+      "EXPIRED": "This share has expired, so this note can no longer be changed."
+    }
+  },
+  "prescriptions": {
+    "title": "Prescriptions",
+    "subtitle": "Drafts, finalised and signed prescriptions you have issued.",
+    "new": "New prescription",
+    "filter": "Filter by status",
+    "emptyTitle": "No prescriptions here",
+    "emptyBody": "Create one from a patient's shared record.",
+    "noDiagnosis": "No diagnosis noted",
+    "medicineCount_one": "{{count}} medicine",
+    "medicineCount_other": "{{count}} medicines",
+    "newTitle": "New prescription",
+    "noAi": "MediVault never chooses medicines, doses or durations. Every entry on this prescription is typed by you.",
+    "numberPending": "Number assigned on save",
+    "revisionOf": "This draft revises an earlier signed prescription. Signing it will mark the earlier one as superseded.",
+    "supersededBy": "See the prescription that replaced this one",
+    "viewLabel": "Edit or preview",
+    "tabs": {
+      "edit": "Edit",
+      "details": "Details",
+      "preview": "Preview"
+    },
+    "formLabel": "Prescription details",
+    "allergyMatch": "A medicine name matches a recorded allergy: {{names}}. Check before continuing.",
+    "recordedAllergies": "Allergies on record: {{names}}",
+    "diagnosis": "Diagnosis",
+    "medicines": "Medicines",
+    "medicineN": "Medicine {{n}}",
+    "removeN": "Remove medicine {{n}}",
+    "addMedicine": "Add another medicine",
+    "fields": {
+      "name": "Medicine",
+      "strength": "Strength",
+      "form": "Form",
+      "dose": "Dose",
+      "frequency": "Frequency",
+      "duration": "Duration",
+      "instructions": "Instructions"
+    },
+    "advice": "Advice",
+    "finalise": "Finalise",
+    "sign": "Sign prescription",
+    "signTitle": "Sign this prescription?",
+    "signBody": "You are signing as {{name}}. Once signed the patient can see it and it can no longer be edited. You can cancel or revise it later.",
+    "signedToast": "Prescription signed",
+    "finalisedToast": "Prescription finalised",
+    "saved": "Draft saved",
+    "revise": "Revise",
+    "revisedToast": "A new draft was created from this prescription",
+    "reviseNote": "Revising creates a new draft. The signed prescription stays unchanged until the new one is signed.",
+    "cancel": "Cancel prescription",
+    "cancelTitle": "Cancel this prescription?",
+    "cancelBody": "The patient will see it as cancelled with your reason. This cannot be undone.",
+    "cancelReason": "Reason for cancelling",
+    "cancelledToast": "Prescription cancelled",
+    "cancelledBecause": "Cancelled: {{reason}}",
+    "sheet": "Prescription preview",
+    "sheetTitle": "Prescription",
+    "doctor": "Doctor",
+    "patient": "Patient",
+    "regNo": "Registration no. {{no}}",
+    "date": "Date: {{date}}",
+    "noMedicines": "No medicines added yet.",
+    "signedOn": "Signed {{date}}",
+    "demoSignature": "Electronic signature (demonstration)",
+    "signatureArea": "Doctor's signature",
+    "signatureOf": "Signature of {{name}}",
+    "disclaimer": "Issued through MediVault. A prescription is valid only when signed by the doctor. Follow your doctor's instructions and ask them if you have questions.",
+    "watermark": {
+      "draft": "Draft",
+      "unsigned": "Not signed",
+      "cancelled": "Cancelled",
+      "superseded": "Superseded"
+    }
+  },
+  "labOrders": {
+    "title": "Lab orders",
+    "subtitle": "Tests you have asked for. Results appear only from reports the patient really uploaded.",
+    "new": "New lab order",
+    "filter": "Filter by status",
+    "emptyTitle": "No lab orders yet",
+    "emptyBody": "Create one from a patient's shared record.",
+    "newTitle": "New lab order",
+    "newIntro": "Type each test yourself. MediVault does not suggest tests.",
+    "urgency": "Urgency",
+    "routine": "Routine",
+    "urgent": "Urgent",
+    "tests": "Tests",
+    "testName": "Test {{n}}",
+    "testNote": "Note",
+    "testColumn": "Test",
+    "removeN": "Remove test {{n}}",
+    "addTest": "Add another test",
+    "clinicalNote": "Clinical note",
+    "saved": "Lab order saved as draft",
+    "back": "All lab orders",
+    "sheetTitle": "Lab order",
+    "draftMark": "DRAFT – not yet issued",
+    "cancelledMark": "CANCELLED",
+    "issue": "Issue order",
+    "issuedToast": "Lab order issued",
+    "issuedAt": "Issued {{date}}",
+    "cancel": "Cancel order",
+    "cancelledToast": "Lab order cancelled",
+    "attach": "Attach results",
+    "attachNote": "Results are copied from a lab report the patient shared. You cannot type them in.",
+    "noReports": "No shared lab report is available to attach.",
+    "report": "Lab report",
+    "chooseReport": "Choose a report",
+    "attachButton": "Attach and complete",
+    "completedToast": "Results attached",
+    "results": "Results",
+    "resultsFrom": "From the uploaded report: {{title}}",
+    "disclaimer": "Reference ranges are shown only when printed on the report."
+  },
+  "followUps": {
+    "title": "Follow-ups",
+    "subtitle": "Reminders for yourself about patients you want to see again.",
+    "informational": "Informational only: MediVault does not send reminders to patients.",
+    "new": "New follow-up",
+    "newTitle": "New follow-up",
+    "due": "Due date",
+    "reason": "What is it for?",
+    "create": "Add follow-up",
+    "created": "Follow-up added",
+    "emptyTitle": "Nothing here",
+    "emptyBody": "Follow-ups in this group will appear here.",
+    "markDone": "Mark done",
+    "completedToast": "Follow-up completed",
+    "cancelledToast": "Follow-up cancelled"
+  },
+  "documents": {
+    "title": "Clinical documents",
+    "subtitle": "Certificates, referral letters and patient instructions. A draft is never shown as signed.",
+    "new": "New document",
+    "newTitle": "New clinical document",
+    "newIntro": "Write the text yourself. MediVault does not draft clinical letters.",
+    "emptyTitle": "No clinical documents yet",
+    "emptyBody": "Create a certificate, referral or instruction sheet from here.",
+    "kind": "Type",
+    "kinds": {
+      "certificate": "Medical certificate",
+      "referral": "Referral letter",
+      "instructions": "Patient instructions"
+    },
+    "titleField": "Title",
+    "recipient": "Addressed to",
+    "to": "To: {{name}}",
+    "body": "Text",
+    "saved": "Document saved",
+    "back": "All documents",
+    "edit": "Edit draft",
+    "finalise": "Finalise",
+    "finalisedToast": "Document finalised",
+    "sign": "Sign document",
+    "signedToast": "Document signed",
+    "cancel": "Cancel document",
+    "cancelledToast": "Document cancelled",
+    "mark": {
+      "draft": "DRAFT – not signed",
+      "finalised": "FINALISED – awaiting signature",
+      "cancelled": "CANCELLED"
+    }
+  },
+  "audit": {
+    "title": "Access history",
+    "subtitle": "Everything you opened or created, with the time. Entries cannot be edited or deleted.",
+    "filter": "Show",
+    "when": "When",
+    "what": "What",
+    "detail": "Detail",
+    "emptyTitle": "No activity yet",
+    "empty": "No activity yet.",
+    "appendOnly": "This history is append-only. Patients can see when you opened their record.",
+    "types": {
+      "recordOpened": "Opened shared record",
+      "documentAccessed": "Viewed a document",
+      "consultationCreated": "Started consultation",
+      "consultationFinalised": "Finalised consultation",
+      "consultationAmended": "Amended consultation",
+      "prescriptionDrafted": "Drafted prescription",
+      "prescriptionFinalised": "Finalised prescription",
+      "prescriptionSigned": "Signed prescription",
+      "prescriptionCancelled": "Cancelled prescription",
+      "prescriptionSuperseded": "Prescription superseded",
+      "labOrderDrafted": "Drafted lab order",
+      "labOrderIssued": "Issued lab order",
+      "labOrderCompleted": "Completed lab order",
+      "labOrderCancelled": "Cancelled lab order",
+      "followUpCreated": "Added follow-up",
+      "followUpCompleted": "Completed follow-up",
+      "followUpCancelled": "Cancelled follow-up",
+      "documentGenerated": "Clinical document updated"
+    }
+  },
+  "profile": {
+    "title": "Doctor profile",
+    "subtitle": "These details appear on prescriptions and letters you sign.",
+    "registration": "Registration number",
+    "noRegistration": "None on file",
+    "verificationNote": "Verification here is a demonstration. This build does not check any medical council register.",
+    "details": "Practice details",
+    "detailsNote": "Optional. Shown on your prescriptions.",
+    "fields": {
+      "specialty": "Specialty",
+      "qualifications": "Qualifications",
+      "clinicName": "Clinic name",
+      "clinicAddress": "Clinic address",
+      "phone": "Phone"
+    },
+    "saved": "Profile saved"
+  },
+  "patientRx": {
+    "title": "Prescriptions from your doctors",
+    "note": "Only signed prescriptions appear here. A prescription does not give the doctor access to any more of your records.",
+    "from": "From {{doctor}}",
+    "cancelled": "Cancelled by the doctor: {{reason}}",
+    "download": "Download PDF",
+    "downloadFailed": "The PDF could not be downloaded. Try again."
+  },
+  "scan": {
+    "cardTitle": "Open a shared record",
+    "cardIntro": "Scan the QR code on the patient's screen, or type the share code they gave you.",
+    "button": "Scan QR code",
+    "or": "or",
+    "codeLabel": "Share code",
+    "submit": "Open",
+    "assurance": "Opening a record starts a temporary, monitored viewing session. The patient can see when you open it.",
+    "title": "Scan the patient's QR code",
+    "instructions": "Hold the code inside the frame. Scanning happens on this device.",
+    "preview": "Camera preview",
+    "starting": "Starting camera…",
+    "hint": "Looking for a MediVault QR code…",
+    "verifying": "Checking the patient's permission…",
+    "tryAgain": "Try again",
+    "typeInstead": "Enter code instead",
+    "denied": {
+      "title": "Camera access was blocked",
+      "body": "Allow camera access in your browser's site settings, or enter the share code instead."
+    },
+    "unavailable": {
+      "title": "No camera available",
+      "body": "This device has no usable camera, or another app is using it. Enter the share code instead."
+    },
+    "unsupported": {
+      "title": "QR scanning isn't supported here",
+      "body": "This browser cannot read QR codes. Use a recent Chrome or Edge, or enter the share code instead."
+    },
+    "errors": {
+      "NOT_MEDIVAULT": "That is not a MediVault share code.",
+      "INVALID_CODE": "We could not find a share with that code. Check it and try again.",
+      "REVOKED": "The patient has stopped sharing these records.",
+      "EXPIRED": "This share has expired. Ask the patient for a new one.",
+      "NO_DOCUMENTS": "None of the shared documents are available any more.",
+      "TOO_MANY": "Too many attempts. Wait a minute and try again.",
+      "GENERIC": "Something went wrong. Please try again."
+    }
+  },
+  "session": {
+    "close": "Close patient records",
+    "timerLabel": "Time left in this session",
+    "confirmTitle": "Close patient records?",
+    "confirmBody": "This ends your access to {{name}}'s records and clears them from this screen. You can open them again with the QR code or share code while the patient's share is still active.",
+    "keepOpen": "Keep viewing",
+    "confirmClose": "Close records",
+    "warnTitle": "Your session is about to end",
+    "warnIdle": "This session ends in {{time}} because of inactivity. Stay active to keep viewing.",
+    "warnTotal": "This session reaches its time limit in {{time}}. Close it, or scan the code again to start a new one.",
+    "stay": "Stay active",
+    "backTo": "Back to {{name}}'s records",
+    "dismiss": "Dismiss",
+    "ended": {
+      "CLOSED": {
+        "title": "Session ended.",
+        "body": "The patient's records are closed. Scan the code again to reopen them."
+      },
+      "REVOKED": {
+        "title": "Access was revoked.",
+        "body": "The patient stopped sharing these records."
+      },
+      "EXPIRED": {
+        "title": "The share has expired.",
+        "body": "Ask the patient for a new code."
+      },
+      "SESSION_EXPIRED": {
+        "title": "Session time limit reached.",
+        "body": "Scan the code again to start a new session."
+      },
+      "SESSION_IDLE": {
+        "title": "Session ended after inactivity.",
+        "body": "Scan the code again to continue."
+      },
+      "SESSION_ENDED": {
+        "title": "Session ended.",
+        "body": "Scan the code again to reopen the records."
+      },
+      "SESSION_REQUIRED": {
+        "title": "Session ended.",
+        "body": "Scan the code again to reopen the records."
+      }
+    }
+  },
+  "viewer": {
+    "banner": "Viewing records shared by {{name}}. Access is temporary and monitored.",
+    "watermark": "Confidential – Shared through MediVault",
+    "hiddenTitle": "Records hidden",
+    "hiddenBody": "They stay hidden while this window is in the background.",
+    "resume": "Resume viewing",
+    "fileUnavailable": "The original file could not be loaded.",
+    "original": "Original document",
+    "protectNote": "Copying and printing are turned off. This discourages casual copying but cannot stop photographs or screen recordings."
+  },
+  "review": {
+    "check": "Check this medicine",
+    "title": "Medicine review",
+    "failed": "The review could not run. Try again.",
+    "status": {
+      "noIssue": "No issue found in the available data",
+      "concern": "Needs your attention",
+      "missing": "Some checks could not be done",
+      "review": "Not fully verified"
+    },
+    "allergy": "Allergy",
+    "interactions": "Interactions",
+    "contraindications": "Conditions to consider",
+    "duplicates": "Duplicates",
+    "missing": "Could not be checked",
+    "warnings": "General warnings",
+    "alternatives": "Other options with a documented use for this diagnosis",
+    "alternativesNote": "Suggestions only. You decide what to prescribe.",
+    "severity": {
+      "major": "major",
+      "moderate": "moderate",
+      "minor": "minor"
+    },
+    "sources": "Source",
+    "disclaimer": "This is decision support from limited data, not a safety guarantee or a substitute for clinical judgement.",
+    "categoriesLabel": "Review categories",
+    "evidence": "Reference information",
+    "category": {
+      "relevant": "Relevant to diagnosis",
+      "mismatch": "Possible mismatch",
+      "allergy": "Allergy warning",
+      "interaction": "Potential drug interaction",
+      "insufficient": "Insufficient information",
+      "verify": "Requires doctor verification"
+    }
+  }
+}

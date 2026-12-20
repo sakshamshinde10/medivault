@@ -1,106 +1,168 @@
-import { AlertTriangle, ArrowLeft, Eye, ShieldOff, TimerOff } from 'lucide-react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useState } from 'react'
+import {
+  AlertTriangle,
+  Lock,
+  CalendarPlus,
+  Eye,
+  FlaskConical,
+  Pill,
+  Stethoscope,
+} from 'lucide-react'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { EmptyState } from '@/components/feedback/EmptyState'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useGetDoctorShareQuery } from '@/features/doctor/doctorApi'
+import { Tabs } from '@/components/ui/tabs'
 import { DocumentViewer } from '@/features/doctor/components/DocumentViewer'
+import { PatientOverview } from '@/features/doctor/components/PatientOverview'
+import { PatientRecords } from '@/features/doctor/components/PatientRecords'
+import { Unavailable } from '@/features/doctor/components/Unavailable'
+import { accessOutcome } from '@/features/doctor/accessOutcome'
+import { useGetDoctorShareQuery, useGetOverviewQuery } from '@/features/doctor/doctorApi'
+import { FollowUpDialog } from '@/features/followUps/FollowUpDialog'
+import { ProtectedSurface } from '@/features/viewing/components/ProtectedSurface'
+import { Watermark } from '@/features/viewing/components/Watermark'
+import { useViewing } from '@/features/viewing/useViewingSession'
+import { selectUser } from '@/features/auth/authSlice'
+import { useSelector } from 'react-redux'
 import { formatDate, formatDateTime, formatMonthYear } from '@/lib/date/format'
 import { cn } from '@/lib/utils/cn'
 
-function Unavailable({ code }) {
-  const { t } = useTranslation('doctor')
-  const revoked = code === 'REVOKED'
-  return (
-    <div className="mx-auto max-w-xl rounded-lg border border-line bg-surface">
-      <EmptyState
-        as="h1"
-        icon={revoked ? ShieldOff : TimerOff}
-        title={t(revoked ? 'unavailable.revokedTitle' : 'unavailable.expiredTitle')}
-        description={t(revoked ? 'unavailable.revokedBody' : 'unavailable.expiredBody')}
-        action={
+/**
+ * The only way to read a patient's shared records: the locked viewer for one active viewing
+ * session. Without a matching session (closed, expired, revoked, old URL, back button) it sends
+ * the doctor back to the scanner; the server refuses the data anyway.
+ */
+export default function DoctorSharePage() {
+  const { sessionId } = useParams()
+  const { session } = useViewing()
+  if (!session || session.id !== sessionId) return <Navigate to="/doctor" replace />
+  return <Viewer shareId={session.shareId} />
+}
+
+function Viewer({ shareId }) {
+  const doctor = useSelector(selectUser)
+  const { t, i18n } = useTranslation('clinic')
+  const { t: td } = useTranslation('doctor')
+  const [params, setParams] = useSearchParams()
+  const [followUp, setFollowUp] = useState(false)
+  const lang = i18n.language
+
+  // Opening the record is logged once. Revocation is noticed by polling the overview instead.
+  const share = useGetDoctorShareQuery(shareId, { refetchOnMountOrArgChange: true })
+  const overview = useGetOverviewQuery(shareId, { pollingInterval: 15000 })
+
+  if (share.isLoading) return <Skeleton className="h-96 w-full" aria-busy="true" />
+  const blocked = accessOutcome(share.error) ?? accessOutcome(overview.error)
+  if (blocked) {
+    return (
+      <Unavailable
+        outcome={blocked}
+        extra={
           <Button asChild variant="secondary">
-            <Link to="/doctor">{t('unavailable.back')}</Link>
+            <Link to="/doctor/prescriptions">{t('access.myPrescriptions')}</Link>
           </Button>
         }
       />
-    </div>
-  )
-}
-
-export default function DoctorSharePage() {
-  const { shareId } = useParams()
-  const { t, i18n } = useTranslation('doctor')
-  const [params, setParams] = useSearchParams()
-  // Polls so a revocation shows up while the doctor has the page open.
-  const { data, error, isLoading, refetch } = useGetDoctorShareQuery(shareId, {
-    pollingInterval: 15000,
-    refetchOnMountOrArgChange: true,
-  })
-
-  if (isLoading) return <Skeleton className="h-96 w-full" aria-busy="true" />
-  if (error) {
-    const code = error.data?.code
-    if (code === 'REVOKED' || code === 'EXPIRED') return <Unavailable code={code} />
+    )
+  }
+  if (share.error) {
     return (
-      <div className="rounded-lg border border-line bg-surface">
-        <ErrorState onRetry={refetch} />
+      <div className="rounded-xl border border-line bg-surface">
+        <ErrorState onRetry={share.refetch} />
       </div>
     )
   }
-
+  const data = share.data
+  const tab = params.get('tab') ?? 'overview'
   const selected = params.get('doc') ?? data.documents[0]?.id
-  const lang = i18n.language
+  const setTab = (id) => setParams({ tab: id }, { replace: true })
+
+  const tabs = [
+    { id: 'overview', label: t('share.tabs.overview') },
+    { id: 'documents', label: t('share.tabs.documents', { count: data.documents.length }) },
+    { id: 'records', label: t('share.tabs.records') },
+  ]
 
   return (
-    <div>
-      <Link
-        to="/doctor"
-        className="inline-flex min-h-11 items-center gap-1.5 text-small font-semibold text-teal-700 hover:underline"
+    <ProtectedSurface>
+      <Watermark doctorName={doctor?.name ?? ''} patientName={data.patientName} />
+      <p
+        role="status"
+        className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-body font-semibold text-teal-900"
       >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        {t('share.back')}
-      </Link>
-      <header className="mt-1 flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        {t('viewer.banner', { name: data.patientName })}
+      </p>
+
+      <p className="mt-2 text-caption text-muted">{t('viewer.protectNote')}</p>
+
+      <header className="mt-5 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-h1">{data.patientName}</h1>
           <p className="mt-1 text-body text-muted">
             {t('share.until', { date: formatDateTime(data.expiresAt, lang) })}
+          </p>
+          <p className="mt-0.5 text-body text-muted">
+            {data.purpose ? t('share.purpose', { purpose: data.purpose }) : t('share.noPurpose')}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Badge tone="info">
             <Eye aria-hidden="true" />
-            {t('share.readOnly')}
+            {td('share.readOnly')}
           </Badge>
           <StatusBadge status="active" />
         </div>
       </header>
 
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button asChild>
+          <Link to={`/doctor/shares/${shareId}/consultations/new`}>
+            <Stethoscope aria-hidden="true" />
+            {t('share.startConsultation')}
+          </Link>
+        </Button>
+        <Button asChild variant="secondary">
+          <Link to={`/doctor/prescriptions/new?share=${shareId}`}>
+            <Pill aria-hidden="true" />
+            {t('share.prescribe')}
+          </Link>
+        </Button>
+        <Button asChild variant="secondary">
+          <Link to={`/doctor/lab-orders?new=${shareId}`}>
+            <FlaskConical aria-hidden="true" />
+            {t('share.labOrder')}
+          </Link>
+        </Button>
+        <Button variant="secondary" onClick={() => setFollowUp(true)}>
+          <CalendarPlus aria-hidden="true" />
+          {t('share.followUp')}
+        </Button>
+      </div>
+
       {data.flags && (data.flags.conflicts.length > 0 || data.flags.gaps.length > 0) && (
         <section
           aria-labelledby="flags-heading"
-          className="mt-6 rounded-lg border border-warning-line bg-warning-bg p-5"
+          className="mt-6 rounded-xl border border-warning-line bg-warning-bg p-5"
         >
           <h2 id="flags-heading" className="flex items-center gap-2 text-h4 text-warning-fg">
             <AlertTriangle className="size-4" aria-hidden="true" />
-            {t('share.flagsTitle')}
+            {td('share.flagsTitle')}
           </h2>
-          <p className="mt-1 text-body text-small">{t('share.flagsIntro')}</p>
           <ul className="mt-3 space-y-2 text-body">
             {data.flags.conflicts.map((c) => (
               <li key={c.id}>
-                <strong>{t('share.conflict', { subject: c.subject })}</strong>{' '}
+                <strong>{td('share.conflict', { subject: c.subject })}</strong>{' '}
                 {c.sides.map((s) => `${s.value} (${formatDate(s.date, lang)})`).join(' / ')}
               </li>
             ))}
             {data.flags.gaps.length > 0 && (
               <li>
-                {t('share.gaps', {
+                {td('share.gaps', {
                   months: data.flags.gaps.map((m) => formatMonthYear(`${m}-15`, lang)).join(', '),
                 })}
               </li>
@@ -109,34 +171,64 @@ export default function DoctorSharePage() {
         </section>
       )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[18rem_1fr]">
-        <nav aria-label={t('share.documents')}>
-          <h2 className="mb-2 text-eyebrow text-muted">{t('share.documents')}</h2>
-          <ul className="space-y-2">
-            {data.documents.map((d) => (
-              <li key={d.id}>
-                <button
-                  type="button"
-                  aria-current={d.id === selected ? 'true' : undefined}
-                  onClick={() => setParams({ doc: d.id }, { replace: true })}
-                  className={cn(
-                    'w-full rounded-md border px-4 py-3 text-left transition-colors',
-                    d.id === selected
-                      ? 'border-teal-600 bg-teal-50'
-                      : 'border-line bg-surface hover:bg-subtle',
-                  )}
-                >
-                  <span className="block text-body font-semibold text-ink">{d.title}</span>
-                  <span className="block text-small text-muted">
-                    {d.facility} · {formatDate(d.date, lang)}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div>{selected && <DocumentViewer shareId={shareId} documentId={selected} />}</div>
+      <Tabs
+        tabs={tabs}
+        value={tab}
+        onChange={setTab}
+        label={t('share.tabsLabel')}
+        className="mt-6"
+      />
+
+      <div className="mt-6">
+        {tab === 'overview' &&
+          (overview.isLoading ? (
+            <Skeleton className="h-96 w-full" aria-busy="true" />
+          ) : overview.data ? (
+            <PatientOverview overview={overview.data} shareId={shareId} />
+          ) : (
+            <ErrorState onRetry={overview.refetch} />
+          ))}
+
+        {tab === 'documents' && (
+          <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
+            <nav aria-label={td('share.documents')}>
+              <h2 className="mb-2 text-eyebrow text-muted">{td('share.documents')}</h2>
+              <ul className="space-y-2">
+                {data.documents.map((d) => (
+                  <li key={d.id}>
+                    <button
+                      type="button"
+                      aria-current={d.id === selected ? 'true' : undefined}
+                      onClick={() => setParams({ tab: 'documents', doc: d.id }, { replace: true })}
+                      className={cn(
+                        'w-full rounded-md border px-4 py-3 text-left transition-colors',
+                        d.id === selected
+                          ? 'border-teal-600 bg-teal-50'
+                          : 'border-line bg-surface hover:bg-subtle',
+                      )}
+                    >
+                      <span className="block text-body font-semibold text-ink">{d.title}</span>
+                      <span className="block text-small text-muted">
+                        {d.facility} · {formatDate(d.date, lang)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            <div>{selected && <DocumentViewer shareId={shareId} documentId={selected} />}</div>
+          </div>
+        )}
+
+        {tab === 'records' &&
+          (overview.data ? (
+            <PatientRecords patientId={overview.data.share.patientId} />
+          ) : (
+            <Skeleton className="h-48 w-full" aria-busy="true" />
+          ))}
       </div>
-    </div>
+
+      <FollowUpDialog open={followUp} onOpenChange={setFollowUp} shareId={shareId} />
+    </ProtectedSurface>
   )
 }

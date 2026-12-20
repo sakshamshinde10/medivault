@@ -17,21 +17,24 @@ export default function SharePage() {
   ]
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div>
       <header>
         <h1 className="text-h1">{t('heading')}</h1>
-        <p className="mt-1 text-body-lg text-muted">{t('subtitle')}</p>
+        <p className="mt-2 max-w-2xl text-body-lg text-muted">{t('subtitle')}</p>
       </header>
 
-      <div className="mt-8 space-y-6">
-        {created && <ShareResult share={created} onClose={() => setCreated(null)} />}
-        <CreateShareForm onCreated={setCreated} />
+      <div className="mt-8 grid items-start gap-8 xl:grid-cols-[1.05fr_1fr]">
+        <div className="space-y-6">
+          {created && <ShareResult share={created} onClose={() => setCreated(null)} />}
+          <CreateShareForm onCreated={setCreated} />
+        </div>
+        <div>
+          <Tabs tabs={tabs} value={tab} onChange={setTab} label={t('tabs.label')} />
+          <TabPanel label={tabs.find((x) => x.id === tab).label}>
+            {tab === 'shares' ? <ShareList /> : <AccessLog />}
+          </TabPanel>
+        </div>
       </div>
-
-      <Tabs tabs={tabs} value={tab} onChange={setTab} label={t('tabs.label')} className="mt-10" />
-      <TabPanel label={tabs.find((x) => x.id === tab).label}>
-        {tab === 'shares' ? <ShareList /> : <AccessLog />}
-      </TabPanel>
     </div>
   )
 }

@@ -17,41 +17,45 @@
     "greeting": "Good to see you, {{name}}",
     "subtitle": "Here is where your records stand today.",
     "upload": "Upload document",
-    "attention": {
-      "title": "Needs your attention",
-      "clear": "Nothing needs your attention right now.",
-      "review_one": "{{count}} document is waiting for your review",
-      "review_other": "{{count}} documents are waiting for your review",
-      "conflicts_one": "{{count}} conflicting detail needs a decision",
-      "conflicts_other": "{{count}} conflicting details need a decision",
-      "gaps_one": "{{count}} month has no documents on file",
-      "gaps_other": "{{count}} months have no documents on file",
-      "reviewAction": "Review",
-      "timelineAction": "Open timeline"
-    },
-    "snapshot": {
-      "title": "Hemoglobin",
-      "latest": "Latest reading",
-      "reference": "Reference {{low}} – {{high}} {{unit}}",
-      "chartLabel": "Hemoglobin readings over time, with the reference range shaded",
-      "note": "Values are read from your documents. Talk to your doctor about any change."
-    },
     "recent": {
       "title": "Recent documents",
-      "viewAll": "View all"
-    },
-    "quick": {
-      "title": "Quick actions",
-      "upload": "Upload a document",
-      "uploadBody": "Add a prescription, report or summary.",
-      "ask": "Ask your records",
-      "askBody": "Get answers with references.",
-      "share": "Share with a doctor",
-      "shareBody": "Time-limited and revocable."
+      "viewAll": "View all",
+      "review": "Review",
+      "open": "Open"
     },
     "empty": {
       "title": "Start your health passport",
       "body": "Upload a prescription, lab report or discharge summary and MediVault will build your timeline."
+    },
+    "summary_one": "{{count}} document in your records, {{confirmed}} confirmed.",
+    "summary_other": "{{count}} documents in your records, {{confirmed}} confirmed.",
+    "stats": {
+      "documents": "Documents stored",
+      "documentsHint": "Across your whole record",
+      "confirmed": "Records confirmed",
+      "confirmedHint": "Checked by you",
+      "review": "Awaiting review",
+      "reviewHint": "Need your confirmation",
+      "reviewDone": "All caught up",
+      "shares": "Active shares",
+      "sharesHint": "Doctors with current access"
+    },
+    "shareHero": {
+      "eyebrow": "Doctor sharing",
+      "title": "Your health history, ready when your doctor needs it.",
+      "body": "Securely share selected medical records with your doctor using a private link or QR code. You decide what to share and how long access lasts.",
+      "cta": "Share records",
+      "control": "You choose what is shared",
+      "limited": "Access ends automatically",
+      "revoke": "Revoke access at any time",
+      "active_one": "{{count}} active share right now",
+      "active_other": "{{count}} active shares right now",
+      "none": "No active shares",
+      "manage": "Manage active shares",
+      "activeShort": "active",
+      "activeLabel_one": "{{count}} active share",
+      "activeLabel_other": "{{count}} active shares",
+      "preview": "Private link · QR code"
     }
   },
   "comingSoon": {

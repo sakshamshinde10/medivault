@@ -2,16 +2,16 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  CircleDashed,
   Loader2,
   ShieldOff,
-  Sparkles,
   TimerOff,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 
 const config = {
-  extracted: { tone: 'neutral', icon: Sparkles, label: 'verification.extracted' },
+  extracted: { tone: 'neutral', icon: CircleDashed, label: 'verification.extracted' },
   confirmed: { tone: 'success', icon: CheckCircle2, label: 'verification.confirmed' },
   needsReview: { tone: 'warning', icon: AlertTriangle, label: 'status.needsReview' },
   conflict: { tone: 'conflict', icon: AlertTriangle, label: 'status.conflict' },

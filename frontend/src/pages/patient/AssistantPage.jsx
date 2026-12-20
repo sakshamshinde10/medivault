@@ -20,7 +20,7 @@ export default function AssistantPage() {
   ]
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-4xl">
       <header>
         <h1 className="text-h1">{t('heading')}</h1>
         <p className="mt-1 text-body-lg text-muted">{t('subtitle')}</p>
@@ -28,15 +28,15 @@ export default function AssistantPage() {
 
       <p
         role="note"
-        className="mt-5 flex items-start gap-2 rounded-md border border-line bg-subtle px-4 py-3 text-body text-small"
+        className="mt-5 flex items-start gap-3 rounded-xl border border-info-line bg-tint-blue px-4 py-3 text-body text-small"
       >
-        <ShieldAlert className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
+        <ShieldAlert className="mt-0.5 size-4 shrink-0 text-info-fg" aria-hidden="true" />
         {t('disclaimer')}
       </p>
 
       <Tabs tabs={tabs} value={tab} onChange={setTab} label={t('tabs.label')} className="mt-6" />
       <TabPanel label={tabs.find((x) => x.id === tab).label}>
-        <Panel />
+        <Panel onNavigate={setTab} />
       </TabPanel>
     </div>
   )

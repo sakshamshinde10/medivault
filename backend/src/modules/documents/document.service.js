@@ -8,7 +8,6 @@ import { normaliseExtraction } from '../../ai/extraction/normalise.js'
 import { MedicalDocument, deriveStatus } from './document.model.js'
 
 const MAX_DOCUMENTS = 300
-const CLEAR_CONFIDENCE = 0.85
 
 export function createDocumentService({
   storage,
@@ -119,15 +118,14 @@ export function createDocumentService({
     return doc
   }
 
-  async function confirmClear(patientId, documentId) {
+  /** Confirms every value that was found. Values that were not found stay as "not available". */
+  async function confirmAll(patientId, documentId) {
     const doc = await getOwned(patientId, documentId)
     if (doc.status === 'processing' || doc.status === 'failed') {
       throw conflict('This document has not been read yet.', 'NOT_READY')
     }
     for (const f of doc.fields) {
-      if (f.state === 'extracted' && f.value != null && f.confidence >= CLEAR_CONFIDENCE) {
-        f.state = 'confirmed'
-      }
+      if (f.state === 'extracted' && f.value != null) f.state = 'confirmed'
     }
     doc.status = deriveStatus(doc)
     await doc.save()
@@ -167,7 +165,7 @@ export function createDocumentService({
     stream,
     getOwned,
     updateField,
-    confirmClear,
+    confirmAll,
     retry,
     remove,
     recoverInterrupted,

@@ -1,4 +1,5 @@
 import { demoStory } from './demoStory'
+import { seedClinic } from './clinic'
 import { seedDocuments } from './documents'
 
 /*
@@ -104,11 +105,21 @@ const seedProfile = () => ({
   updatedAt: '2026-01-10T09:00:00.000Z',
 })
 
+const clinic = seedClinic()
+
 export const db = {
+  consultations: clinic.consultations,
+  prescriptions: clinic.prescriptions,
+  labOrders: clinic.labOrders,
+  followUps: clinic.followUps,
+  clinicalDocs: clinic.clinicalDocs,
+  doctorAudit: clinic.audit,
+  doctorProfiles: {},
   profilesByPatient: { [DEMO_PATIENT_ID]: seedProfile() },
   sharesByPatient: { [DEMO_PATIENT_ID]: seedShares() },
   accessLogByPatient: { [DEMO_PATIENT_ID]: seedAccessLog() },
   // doctorId -> share ids the doctor has redeemed
+  viewSessions: [],
   grantsByDoctor: { usr_doctor_demo: ['shr_seed_expired', 'shr_seed_revoked'] },
   documentsByPatient: { [DEMO_PATIENT_ID]: seedDocuments() },
   conflictsByPatient: { [DEMO_PATIENT_ID]: seedConflicts() },

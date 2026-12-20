@@ -1,5 +1,6 @@
 import { fetchBaseQuery } from '@reduxjs/toolkit/query/react'
 import { signedOut, tokenRefreshed } from '@/features/auth/authSlice'
+import { viewingEnded } from '@/features/viewing/viewingSlice'
 import { mockBaseQuery } from './mockBaseQuery'
 
 export const useMock = import.meta.env.VITE_USE_MOCK_API !== 'false'
@@ -9,9 +10,13 @@ const rawBaseQuery = fetchBaseQuery({
   baseUrl: apiUrl,
   // The refresh token is an httpOnly cookie; the browser only sends it when asked to.
   credentials: 'include',
-  prepareHeaders: (headers, { getState }) => {
+  prepareHeaders: (headers, { getState, arg }) => {
     const { token } = getState().auth
     if (token) headers.set('Authorization', `Bearer ${token}`)
+    // The viewing-session credential only ever goes to the doctor endpoints.
+    const url = typeof arg === 'string' ? arg : arg?.url
+    const viewing = getState().viewing?.token
+    if (viewing && url?.startsWith('/doctor')) headers.set('X-Viewing-Session', viewing)
     return headers
   },
 })
@@ -50,4 +55,30 @@ const realBaseQuery = async (args, api, extra) => {
  * The only place that decides where data comes from.
  * Set VITE_USE_MOCK_API=false to talk to the Express backend; no component or endpoint changes.
  */
-export const baseQuery = useMock ? mockBaseQuery : realBaseQuery
+const SESSION_ENDED = new Set([
+  'SESSION_ENDED',
+  'SESSION_IDLE',
+  'SESSION_EXPIRED',
+  'REVOKED',
+  'EXPIRED',
+])
+
+/** Any sign that the server ended the viewing session wipes it here too, on the same response. */
+const guarded = (inner) => async (args, api, extra) => {
+  const result = await inner(args, api, extra)
+  const request = typeof args === 'string' ? { url: args } : args
+  const code = result.error?.data?.code
+  const holds = Boolean(api.getState().viewing?.token)
+  // Opening a different record fails with its own REVOKED/EXPIRED; that must not end this one.
+  const opening = request.url === '/doctor/sessions' && request.method === 'POST'
+  if (
+    holds &&
+    !opening &&
+    (SESSION_ENDED.has(code) || (code === 'SESSION_REQUIRED' && result.error.status === 401))
+  ) {
+    api.dispatch(viewingEnded(code))
+  }
+  return result
+}
+
+export const baseQuery = guarded(useMock ? mockBaseQuery : realBaseQuery)

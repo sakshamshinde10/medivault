@@ -1,23 +1,20 @@
 {
   "list": {
-    "heading": "Documents",
-    "subtitle": "Add a record, check what MediVault read from it, and confirm it before it joins your timeline.",
-    "title": "Your documents",
+    "heading": "My Documents",
+    "subtitle": "Your medical records, all in one place.",
+    "title": "Your uploaded documents",
     "empty": {
       "title": "No documents yet",
       "body": "Add a prescription, lab report or discharge summary to get started."
     },
-    "emptyFiltered": "No documents of this type yet."
-  },
-  "filters": {
-    "label": "Filter by document type",
-    "all": "All"
+    "remove": "Remove",
+    "dismiss": "Remove {{name}} from the list"
   },
   "upload": {
     "title": "Add documents",
-    "drop": "Drag files here, or choose them from your device",
-    "hint": "PDF, JPG or PNG, up to 15 MB each",
-    "choose": "Choose files",
+    "drop": "Drag documents here",
+    "hint": "PDF, JPG or PNG · up to 15 MB each",
+    "choose": "Choose documents",
     "samplesTitle": "No file handy? Try a synthetic sample:",
     "samples": {
       "blood": "Blood report",
@@ -29,17 +26,9 @@
       "size": "This file is larger than 15 MB.",
       "server": "We couldn't upload this file. Please try again.",
       "duplicate": "This file is already in your records."
-    }
-  },
-  "queue": {
-    "title": "Uploads",
-    "uploading": "Uploading… {{progress}}%",
-    "processing": "Reading your document…",
-    "ready": "Ready to review",
-    "review": "Review",
-    "remove": "Remove {{name}} from the list",
-    "clear": "Clear finished",
-    "failed": "Could not be read"
+    },
+    "button": "Upload documents",
+    "trySample": "Try a sample document"
   },
   "fields": {
     "reportDate": "Report date",
@@ -71,37 +60,38 @@
   },
   "review": {
     "back": "All documents",
-    "sourceTitle": "Original document",
-    "sourceNote": "Kept exactly as uploaded. Your edits never change it.",
-    "fieldsTitle": "What MediVault read",
-    "fieldsNote": "AI can make mistakes. Check each value against the original, then confirm, edit or reject it.",
-    "progress": "{{done}} of {{total}} reviewed",
-    "confirmClear": "Confirm clearly read values",
-    "confirmedClear": "Clearly read values confirmed. Please check the rest.",
     "notAvailable": "Not available",
-    "notAvailableNote": "Nothing could be read for this field.",
     "originallyRead": "Originally read as {{value}}",
     "reference": "Reference range {{range}}",
-    "confirm": "Confirm",
     "edit": "Edit",
     "addValue": "Add value",
-    "reject": "Reject",
-    "undo": "Review again",
     "save": "Save",
     "cancel": "Cancel",
     "editLabel": "New value for {{field}}",
-    "confirmField": "Confirm {{field}}",
     "editField": "Edit {{field}}",
-    "rejectField": "Reject {{field}}",
-    "undoField": "Review {{field}} again",
     "saveFailed": "We couldn't save that change. Please try again.",
-    "conflictNote": "A value in this document differs from an earlier record.",
+    "conflictNote": "A value in this document differs from an earlier record. Both are kept for you to review.",
+    "heading": "Review your document",
+    "subtitle": "Check the information MediVault found before adding it to your health records.",
+    "originalTitle": "Original document",
+    "originalNote": "Kept exactly as uploaded. Your edits never change it.",
+    "openOriginal": "Open original",
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "openFailed": "We could not open the original. Please try again.",
+    "aiExtracted": "AI-extracted",
+    "confirmedByYou": "Confirmed by you",
+    "checkThis": "Please check this against the original.",
+    "confirmInformation": "Confirm information",
+    "reviewDetails": "Review individual details",
+    "hideDetails": "Hide details",
+    "alreadyConfirmed": "You have confirmed this document.",
+    "confirmNote": "Confirming adds these records to your Health Passport and Timeline. You can still edit them later.",
+    "nothingFound": "MediVault could not find any information in this document.",
+    "showInDocument": "Show in document",
+    "restore": "Restore",
+    "restoreField": "Restore the original value of {{field}}",
     "conflictLink": "Compare them on your timeline"
-  },
-  "confidence": {
-    "high": "Read clearly",
-    "medium": "Probably correct, worth a quick check",
-    "low": "Uncertain. Please check this against the original."
   },
   "state": {
     "edited": "Edited by you",
@@ -131,5 +121,34 @@
       "INVALID_OUTPUT": "Something went wrong while reading this document. Please try again.",
       "INTERRUPTED": "Reading was interrupted. Please try again."
     }
+  },
+  "status": {
+    "processing": "Processing",
+    "ready": "Ready to review",
+    "confirmed": "Confirmed",
+    "failed": "Processing failed"
+  },
+  "actions": {
+    "viewProgress": "View progress",
+    "review": "Review",
+    "view": "View document",
+    "retry": "Retry"
+  },
+  "progress": {
+    "uploading": "Uploading"
+  },
+  "notify": {
+    "ready": "{{name}} is ready to review",
+    "failed": "{{name}} could not be processed"
+  },
+  "groups": {
+    "details": "Document details",
+    "medical": "Medical information",
+    "results": "Test results"
+  },
+  "success": {
+    "message": "Your information has been confirmed and added to your Health Passport.",
+    "passport": "View Health Passport",
+    "timeline": "View Timeline"
   }
 }

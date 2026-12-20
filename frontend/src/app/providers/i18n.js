@@ -32,6 +32,9 @@ import hiSharing from '@/locales/hi/sharing.json'
 import hiDoctor from '@/locales/hi/doctor.json'
 import mrSharing from '@/locales/mr/sharing.json'
 import mrDoctor from '@/locales/mr/doctor.json'
+import enClinic from '@/locales/en/clinic.json'
+import hiClinic from '@/locales/hi/clinic.json'
+import mrClinic from '@/locales/mr/clinic.json'
 import enSettings from '@/locales/en/settings.json'
 import enProfile from '@/locales/en/profile.json'
 import hiSettings from '@/locales/hi/settings.json'
@@ -56,6 +59,7 @@ i18n.use(initReactI18next).init({
       assistant: enAssistant,
       sharing: enSharing,
       doctor: enDoctor,
+      clinic: enClinic,
       settings: enSettings,
       profile: enProfile,
     },
@@ -71,6 +75,7 @@ i18n.use(initReactI18next).init({
       assistant: hiAssistant,
       sharing: hiSharing,
       doctor: hiDoctor,
+      clinic: hiClinic,
       settings: hiSettings,
       profile: hiProfile,
     },
@@ -86,6 +91,7 @@ i18n.use(initReactI18next).init({
       assistant: mrAssistant,
       sharing: mrSharing,
       doctor: mrDoctor,
+      clinic: mrClinic,
       settings: mrSettings,
       profile: mrProfile,
     },

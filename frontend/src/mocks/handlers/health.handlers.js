@@ -10,7 +10,7 @@ const patientId = (auth) => {
   return id
 }
 
-const allDocumentsOf = (id) => (db.documentsByPatient[id] ?? []).map(settleDocument)
+const allDocumentsOf = (id) => (db.documentsByPatient[id] ?? []).map((d) => settleDocument(d))
 const documentsOf = (id) => visibleDocuments(id)
 const conflictsOf = (id) => db.conflictsByPatient[id] ?? []
 

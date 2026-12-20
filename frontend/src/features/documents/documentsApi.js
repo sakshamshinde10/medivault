@@ -65,15 +65,24 @@ export const documentsApi = baseApi.injectEndpoints({
       },
     }),
 
-    confirmClearFields: build.mutation({
-      query: (documentId) => ({ url: `/documents/${documentId}/confirm-clear`, method: 'POST' }),
+    // One tap: confirms every value MediVault found. Optimistic, with rollback if it fails.
+    confirmDocument: build.mutation({
+      query: (documentId) => ({ url: `/documents/${documentId}/confirm`, method: 'POST' }),
       async onQueryStarted(documentId, { dispatch, queryFulfilled }) {
+        const patch = dispatch(
+          documentsApi.util.updateQueryData('getDocument', documentId, (doc) => {
+            for (const f of doc.fields) {
+              if (f.state === 'extracted' && f.value !== null) f.state = 'confirmed'
+            }
+          }),
+        )
         try {
           const { data } = await queryFulfilled
           dispatch(documentsApi.util.updateQueryData('getDocument', documentId, () => data))
-          dispatch(documentsApi.util.invalidateTags([LIST]))
+          // Passport, timeline, labs and dashboard are all derived from the documents.
+          dispatch(documentsApi.util.invalidateTags([LIST, 'Flag', 'Timeline', 'LabTrend']))
         } catch {
-          // The caller shows the error.
+          patch.undo()
         }
       },
     }),
@@ -86,5 +95,5 @@ export const {
   useUploadDocumentMutation,
   useRetryDocumentMutation,
   useUpdateFieldMutation,
-  useConfirmClearFieldsMutation,
+  useConfirmDocumentMutation,
 } = documentsApi

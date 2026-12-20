@@ -1,6 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit'
 import authReducer, { loadPersistedAuth, persistAuth } from '@/features/auth/authSlice'
 import uploadQueueReducer from '@/features/documents/uploadQueueSlice'
+import viewingReducer, { loadViewing, persistViewing } from '@/features/viewing/viewingSlice'
 import chatReducer from '@/features/chat/chatSlice'
 import shareDraftReducer from '@/features/sharing/shareDraftSlice'
 import uiReducer, { loadLanguage } from './uiSlice'
@@ -13,10 +14,12 @@ export const store = configureStore({
     uploadQueue: uploadQueueReducer,
     chat: chatReducer,
     shareDraft: shareDraftReducer,
+    viewing: viewingReducer,
     [baseApi.reducerPath]: baseApi.reducer,
   },
   preloadedState: {
     auth: loadPersistedAuth(),
+    viewing: loadViewing(),
     ui: {
       language: loadLanguage(),
       sidebarOpen: false,
@@ -35,4 +38,16 @@ store.subscribe(() => {
     lastAuth = auth
     persistAuth(auth)
   }
+})
+
+// When a viewing session ends, for any reason, nothing the doctor saw may linger: persist the
+// cleared credential and drop every cached API response so no patient data stays in memory.
+let lastViewing = store.getState().viewing
+store.subscribe(() => {
+  const { viewing } = store.getState()
+  if (viewing === lastViewing) return
+  const hadSession = Boolean(lastViewing.token)
+  lastViewing = viewing
+  persistViewing(viewing)
+  if (hadSession && !viewing.token) store.dispatch(baseApi.util.resetApiState())
 })

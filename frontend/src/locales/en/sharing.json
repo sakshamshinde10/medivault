@@ -1,7 +1,11 @@
 {
   "heading": "Share records",
   "subtitle": "Give a doctor access to only what you choose, for only as long as you choose. You can stop sharing at any time.",
-  "tabs": { "label": "Sharing views", "shares": "Your shares", "log": "Access log" },
+  "tabs": {
+    "label": "Sharing views",
+    "shares": "Your shares",
+    "log": "Access log"
+  },
   "create": {
     "title": "Create a new share",
     "intro": "Choose the documents, set how long the access lasts, and MediVault makes a code, a link and a QR code.",
@@ -11,11 +15,21 @@
     "timeline": "Include flags and gaps from my timeline",
     "timelineHint": "Lets the doctor see conflicting values and months with no records.",
     "expiry": "Access lasts for",
-    "presets": { "1h": "1 hour", "24h": "24 hours", "7d": "7 days", "custom": "Custom" },
+    "presets": {
+      "1h": "1 hour",
+      "24h": "24 hours",
+      "7d": "7 days",
+      "custom": "Custom"
+    },
     "customHours": "Hours (1 to 720)",
     "submit": "Create share",
     "error": "Could not create the share. Please try again.",
-    "note": "The doctor sees the documents read-only and never your other records. Revoke access whenever you like."
+    "note": "The doctor sees the documents read-only and never your other records. Revoke access whenever you like.",
+    "purpose": "Why are you sharing?",
+    "optional": "optional",
+    "purposePlaceholder": "For example: follow-up visit",
+    "profile": "Include my health profile",
+    "profileHint": "Lets the doctor see the allergies, conditions and medicines you entered in your profile."
   },
   "validation": {
     "documents": "Choose at least one document.",
@@ -33,7 +47,10 @@
     "copyLink": "Copy link",
     "copied": "Copied",
     "qrLabel": "QR code for the share link",
-    "hint": "Show the QR code to the doctor, or send them the code or link. The doctor must sign in to MediVault to open it."
+    "hint": "Show the QR code to the doctor, or send them the code or link. The doctor must sign in to MediVault to open it.",
+    "qrLarger": "Make larger",
+    "qrSmaller": "Make smaller",
+    "qrDownload": "Save QR"
   },
   "list": {
     "emptyTitle": "You haven't shared anything yet",
@@ -63,7 +80,21 @@
       "redeemed": "{{who}} used the share code",
       "opened": "{{who}} opened the shared records",
       "viewedDocument": "{{who}} viewed {{title}}",
-      "revoked": "{{who}} revoked the share"
+      "revoked": "{{who}} revoked the share",
+      "qrScanned": "{{who}} scanned the share QR code",
+      "codeEntered": "{{who}} entered the share code",
+      "accessGranted": "{{who}} was given viewing access",
+      "accessFailed": "{{who}} tried to open the share and was refused",
+      "sessionClosed": "{{who}} closed the viewing session",
+      "sessionExpired": "{{who}}'s viewing session ended automatically"
+    },
+    "reasons": {
+      "REVOKED": "the share was revoked",
+      "EXPIRED": "the share had expired",
+      "NO_DOCUMENTS": "no documents were available",
+      "TIME_LIMIT": "time limit reached",
+      "IDLE": "inactivity",
+      "SHARE_EXPIRED": "the share expired"
     }
   }
 }

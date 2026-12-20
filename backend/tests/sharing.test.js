@@ -4,7 +4,7 @@ import path from 'node:path'
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createLocalStorage } from '../src/lib/storage.js'
-import { buildApp, clearDb, patientBody, useTestDb } from './helpers.js'
+import { buildApp, clearDb, patientBody, useTestDb, viewingApi } from './helpers.js'
 import { bySeed, dischargeRaw, fakeExtractor, pdfBytes, rxRaw } from './documents.helpers.js'
 
 let cleanup
@@ -55,10 +55,7 @@ async function setup() {
   }
   const rx = await add('rx')
   const dis = await add('dis')
-  const api = (method, url, headers, body) => {
-    const r = request(app)[method](`/api/v1${url}`).set(headers)
-    return body ? r.send(body) : r
-  }
+  const api = viewingApi(app)
   const share = async (over = {}) =>
     (
       await api('post', '/shares', patient, {
@@ -261,13 +258,9 @@ describe('access log', () => {
     await api('get', `/doctor/shares/${s.id}/documents/${rx}`, doctor)
     await api('post', `/shares/${s.id}/revoke`, patient)
     const log = (await api('get', '/access-log', patient)).body
-    expect(log.map((e) => e.type).sort()).toEqual([
-      'created',
-      'opened',
-      'redeemed',
-      'revoked',
-      'viewedDocument',
-    ])
+    expect(log.map((e) => e.type)).toEqual(
+      expect.arrayContaining(['created', 'opened', 'redeemed', 'revoked', 'viewedDocument']),
+    )
     expect(log.every((e) => e.shareCode === s.code)).toBe(true)
     expect(log.find((e) => e.type === 'redeemed').actor).toBe('Dr. Rohan Kulkarni')
     expect(log.find((e) => e.type === 'viewedDocument').documentTitle).toBeTruthy()

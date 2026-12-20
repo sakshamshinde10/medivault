@@ -14,25 +14,20 @@ import {
 } from '../health/derive.js'
 import { parseAllergy } from '../health/health.service.js'
 import { PatientProfile } from '../profile/profile.model.js'
-import { ANSWER_SYSTEM_PROMPT, buildAnswerPrompt } from './prompt.js'
+import { buildAnswer, resolveIntent, suggest } from './answers.js'
+import { ANSWER_SYSTEM_PROMPT, GENERAL_SYSTEM_PROMPT, buildAnswerPrompt } from './prompt.js'
 
 const TOP_K = 6
 const MIN_SIMILARITY = 0.4
 
-// Questions that map to structured records are answered straight from them: exact and cited.
-const INTENTS = [
-  {
-    type: 'lab',
-    test: /hemoglobin|haemoglobin|anaemi|anemi|wbc|white blood|platelet|हीमोग्लोबिन|हिमोग्लोबिन|प्लेटलेट/i,
-  },
-  { type: 'medication', test: /metformin|medic|medicine|dose|tablet|drug|prescri|दवा|औषध|मात्रा/i },
-  { type: 'allergy', test: /allerg|लर्जी/i },
-  { type: 'condition', test: /diagnos|diabet|condition|sugar|निदान|मधुमेह/i },
-]
-const labKeyFor = (q) =>
-  /platelet|प्लेटलेट/i.test(q) ? 'platelets' : /wbc|white blood/i.test(q) ? 'wbc' : 'hemoglobin'
-
-const NOT_FOUND = { type: 'notFound', data: null, citations: [], uncertain: null }
+const NOT_FOUND = {
+  type: 'notFound',
+  data: { reason: 'notInRecords', topic: null },
+  citations: [],
+  uncertain: null,
+  topic: null,
+}
+const UNAVAILABLE = { ...NOT_FOUND, data: { reason: 'unavailable', topic: null } }
 
 export function createAssistantService({ ai, vectors, logger }) {
   const pending = new Set()
@@ -82,57 +77,55 @@ export function createAssistantService({ ai, vectors, logger }) {
 
   // ---- structured answers -------------------------------------------------------------------
 
-  async function structured(type, question, patientId) {
-    const docs = await loadDocs(patientId)
-    const titleOf = new Map(docs.map((d) => [d._id, d]))
-    const cite = (documentId) => {
-      const d = titleOf.get(documentId)
-      return d ? { kind: 'document', documentId, title: d.title, date: d.date } : null
-    }
-    const citations = (ids) => [...new Set(ids)].map(cite).filter(Boolean)
-
-    if (type === 'allergy') {
-      const profile = await PatientProfile.findOne({ patientId })
-      const allergies = (profile?.allergies ?? []).map(parseAllergy)
-      if (allergies.length === 0) return NOT_FOUND
-      return { type, data: { allergies }, citations: [{ kind: 'passport' }], uncertain: null }
-    }
-    if (type === 'lab') {
-      const profile = await PatientProfile.findOne({ patientId })
-      const lab = labSeries(docs, { gender: profile?.gender }).find(
-        (l) => l.key === labKeyFor(question),
-      )
-      if (!lab) return NOT_FOUND
-      const latest = lab.readings.at(-1)
-      return {
-        type,
-        data: { ...lab, position: positionOf(latest.value, lab.reference) },
-        citations: citations(lab.readings.map((r) => r.documentId)),
-        uncertain: lab.readings.some((r) => !r.verified) ? 'unconfirmed' : null,
-      }
-    }
-    if (type === 'medication') {
-      const medications = medicationsFrom(docs, await Conflict.find({ patientId }))
-      if (medications.length === 0) return NOT_FOUND
-      const doses = medications.flatMap((m) => m.doses)
-      return {
-        type,
-        data: { medications },
-        citations: citations(doses.map((d) => d.documentId)),
-        uncertain: medications.some((m) => m.conflict)
-          ? 'conflict'
-          : doses.some((d) => !d.verified)
-            ? 'unconfirmed'
-            : null,
-      }
-    }
-    const conditions = conditionsFrom(docs)
-    if (conditions.length === 0) return NOT_FOUND
+  /** Everything the answer engine needs, read for this patient only. */
+  async function context(patientId) {
+    const [docs, profile, conflicts, processing] = await Promise.all([
+      loadDocs(patientId),
+      PatientProfile.findOne({ patientId }),
+      Conflict.find({ patientId }),
+      MedicalDocument.exists({ patientId, status: 'processing' }),
+    ])
     return {
-      type: 'condition',
-      data: { conditions },
-      citations: citations(conditions.map((c) => c.documentId)),
-      uncertain: conditions.some((c) => !c.verified) ? 'unconfirmed' : null,
+      docs: docs.map((d) => ({
+        id: d._id,
+        title: d.title,
+        type: d.type,
+        date: d.date,
+        facility: d.facility,
+        status: d.status,
+        fields: d.fields,
+      })),
+      labs: labSeries(docs, { gender: profile?.gender }),
+      medications: medicationsFrom(docs, conflicts),
+      conditions: conditionsFrom(docs).map((c) => ({ ...c, documentId: String(c.documentId) })),
+      allergies: (profile?.allergies ?? []).map(parseAllergy),
+      profile: { bloodGroup: profile?.bloodGroup ?? null },
+      hasProcessing: Boolean(processing),
+    }
+  }
+
+  /** The reason an answer is missing, in words the patient can act on. */
+  const emptyReason = (ctx) =>
+    ctx.docs.length === 0 ? (ctx.hasProcessing ? 'processing' : 'noDocuments') : 'notInRecords'
+
+  async function general(question, language) {
+    try {
+      const result = await ai.answer({
+        system: GENERAL_SYSTEM_PROMPT,
+        prompt: `Language: ${language}\nQuestion: ${question}`,
+      })
+      const answer = typeof result?.answer === 'string' ? result.answer.trim() : ''
+      if (!answer || answer.length > 1500) return UNAVAILABLE
+      return {
+        type: 'general',
+        data: { answer },
+        citations: [],
+        uncertain: null,
+        topic: { type: 'general' },
+      }
+    } catch (err) {
+      logger?.warn({ err: err.message }, 'general answer failed')
+      return UNAVAILABLE
     }
   }
 
@@ -160,14 +153,14 @@ export function createAssistantService({ ai, vectors, logger }) {
     return { ok: true, answer, sources }
   }
 
-  async function fromRecords(question, patientId) {
+  async function fromRecords(question, patientId, language) {
     const excerpts = await retrieve(question, patientId)
     if (excerpts.length === 0) return NOT_FOUND
     let verdict = { ok: false }
     for (let attempt = 0; attempt < 2; attempt++) {
       const result = await ai.answer({
         system: ANSWER_SYSTEM_PROMPT,
-        prompt: buildAnswerPrompt(question, excerpts),
+        prompt: buildAnswerPrompt(question, excerpts, language),
       })
       verdict = check(result, excerpts)
       if (verdict.ok || !verdict.retry) break
@@ -181,6 +174,7 @@ export function createAssistantService({ ai, vectors, logger }) {
     const cited = docs.filter((d) => used.has(d._id))
     return {
       type: 'text',
+      topic: { type: 'text' },
       data: { answer: verdict.answer },
       citations: cited.map((d) => ({
         kind: 'document',
@@ -192,19 +186,47 @@ export function createAssistantService({ ai, vectors, logger }) {
     }
   }
 
-  async function ask(patientId, question) {
-    const intent = INTENTS.find((i) => i.test.test(question))
-    if (intent) {
-      const answer = await structured(intent.type, question, patientId)
-      if (answer.type !== 'notFound') return answer
+  async function ask(
+    patientId,
+    question,
+    { intent: explicit, history = [], language = 'en' } = {},
+  ) {
+    const ctx = await context(patientId)
+    const intent = resolveIntent(question, { explicit, history })
+
+    const fromSearch = async () => {
+      try {
+        const found = await fromRecords(question, patientId, language)
+        return found.type === 'notFound' ? null : found
+      } catch (err) {
+        // Search or the model being down must not break the page: say so, never guess.
+        logger?.warn({ err: err.message }, 'record search failed')
+        return UNAVAILABLE
+      }
     }
-    try {
-      return await fromRecords(question, patientId)
-    } catch (err) {
-      // Search or the model being down must not break the page: say nothing was found.
-      logger?.warn({ err: err.message }, 'record search failed')
-      return NOT_FOUND
+
+    let result
+    if (intent.type === 'general') {
+      result = await general(question, language)
+    } else if (intent.type === 'retrieval') {
+      result = (await fromSearch()) ?? {
+        ...NOT_FOUND,
+        data: { reason: emptyReason(ctx), topic: null },
+      }
+    } else {
+      result = buildAnswer(intent, ctx)
+      // The records hold no structured answer: the document text itself may still have one.
+      if (
+        result.type === 'notFound' &&
+        !explicit &&
+        ctx.docs.length > 0 &&
+        intent.type !== 'bloodGroup'
+      ) {
+        const searched = await fromSearch()
+        if (searched && searched.type !== 'notFound') result = searched
+      }
     }
+    return { ...result, suggestions: suggest(result, ctx, history) }
   }
 
   // ---- document explainer -------------------------------------------------------------------

@@ -5,7 +5,7 @@ import { SYSTEM_PROMPT, USER_PROMPT } from '../extraction/prompt.js'
 import { modelOutputJsonSchema, modelOutputSchema } from '../extraction/schema.js'
 
 const TIMEOUT_MS = 90_000
-const EMBEDDING_MODEL = 'gemini-embedding-001'
+const DEFAULT_EMBEDDING_MODEL = 'gemini-embedding-001'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const statusOf = (err) => Number(err?.status ?? err?.code ?? err?.error?.code) || 0
 
@@ -18,12 +18,50 @@ const withTimeout = (promise, ms) =>
   ])
 
 /** Gemini document reader. Sends the file itself (PDF or image), so scans and photos work. */
-export function createGeminiProvider({ apiKey, model }) {
-  const ai = new GoogleGenAI({ apiKey })
+export function createGeminiProvider({ apiKey, model, tasks = {} }) {
+  // Each task (extraction, chat, embedding) may use its own credential and model. Unset ones fall
+  // back to the shared key and model. Separate keys are configuration, not extra quota.
+  const clients = new Map()
+  const clientFor = (task) => {
+    const key = tasks[task]?.apiKey || apiKey
+    if (!clients.has(key)) clients.set(key, new GoogleGenAI({ apiKey: key }))
+    return clients.get(key)
+  }
+  const modelFor = (task) => tasks[task]?.model || model
+  const ai = clientFor('extraction')
+  const embeddingModel = tasks.embedding?.model || DEFAULT_EMBEDDING_MODEL
+
+  // Usage monitoring: counts and token totals per task, never prompt or response text.
+  const stats = {}
+  const track = (task, response, failed = false) => {
+    const s = (stats[task] ??= { calls: 0, errors: 0, promptTokens: 0, outputTokens: 0 })
+    s.calls++
+    if (failed) s.errors++
+    s.promptTokens += response?.usageMetadata?.promptTokenCount ?? 0
+    s.outputTokens += response?.usageMetadata?.candidatesTokenCount ?? 0
+  }
+  /** Retries rate limits and server errors with exponential backoff; the last failure is rethrown. */
+  const guarded = async (task, run, ms) => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const response = await withTimeout(run(), ms)
+        track(task, response)
+        return response
+      } catch (err) {
+        const status = statusOf(err)
+        if ([429, 500, 502, 503, 504].includes(status) && attempt < 2) {
+          await sleep(800 * 2 ** attempt)
+          continue
+        }
+        track(task, null, true)
+        throw err
+      }
+    }
+  }
 
   const call = (parts, useSchema) =>
     ai.models.generateContent({
-      model,
+      model: modelFor('extraction'),
       contents: [{ role: 'user', parts }],
       config: {
         systemInstruction: SYSTEM_PROMPT,
@@ -58,36 +96,42 @@ export function createGeminiProvider({ apiKey, model }) {
   return {
     name: 'gemini',
     model,
+    /** Per-task call, error and token counts since start (no content). */
+    usage: () => structuredClone(stats),
     /** Writes a plain-language explanation. Returns the paragraph, or throws. */
     async write({ prompt }) {
-      const response = await withTimeout(
-        ai.models.generateContent({
-          model,
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          config: {
-            systemInstruction: EXPLAIN_SYSTEM_PROMPT,
-            temperature: 0.3,
-            maxOutputTokens: 700,
-            responseMimeType: 'application/json',
-          },
-        }),
+      const response = await guarded(
+        'chat',
+        () =>
+          clientFor('chat').models.generateContent({
+            model: modelFor('chat'),
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            config: {
+              systemInstruction: EXPLAIN_SYSTEM_PROMPT,
+              temperature: 0.3,
+              maxOutputTokens: 700,
+              responseMimeType: 'application/json',
+            },
+          }),
         30_000,
       )
       return JSON.parse(response.text ?? '{}').explanation
     },
     /** Answers from supplied excerpts. Returns the parsed JSON object. */
     async answer({ system, prompt }) {
-      const response = await withTimeout(
-        ai.models.generateContent({
-          model,
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          config: {
-            systemInstruction: system,
-            temperature: 0.2,
-            maxOutputTokens: 800,
-            responseMimeType: 'application/json',
-          },
-        }),
+      const response = await guarded(
+        'chat',
+        () =>
+          clientFor('chat').models.generateContent({
+            model: modelFor('chat'),
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            config: {
+              systemInstruction: system,
+              temperature: 0.2,
+              maxOutputTokens: 800,
+              responseMimeType: 'application/json',
+            },
+          }),
         30_000,
       )
       return JSON.parse(response.text ?? '{}')
@@ -96,12 +140,14 @@ export function createGeminiProvider({ apiKey, model }) {
     async embed(texts, taskType = 'RETRIEVAL_DOCUMENT') {
       const out = []
       for (let i = 0; i < texts.length; i += 50) {
-        const r = await withTimeout(
-          ai.models.embedContent({
-            model: EMBEDDING_MODEL,
-            contents: texts.slice(i, i + 50),
-            config: { outputDimensionality: 768, taskType },
-          }),
+        const r = await guarded(
+          'embedding',
+          () =>
+            clientFor('embedding').models.embedContent({
+              model: embeddingModel,
+              contents: texts.slice(i, i + 50),
+              config: { outputDimensionality: 768, taskType },
+            }),
           30_000,
         )
         out.push(...r.embeddings.map((e) => e.values))

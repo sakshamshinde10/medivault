@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Check, Copy, X } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Check, Copy, Download, Maximize2, Minimize2, X } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -29,10 +29,32 @@ function CopyButton({ value, label }) {
   )
 }
 
+/** Renders the QR to a PNG and saves it, so it can be printed or sent. */
+function downloadQr(svg, code) {
+  const xml = new XMLSerializer().serializeToString(svg)
+  const image = new Image()
+  image.onload = () => {
+    const size = 640
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = size
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, size, size)
+    ctx.drawImage(image, 0, 0, size, size)
+    const a = document.createElement('a')
+    a.download = `medivault-share-${code}.png`
+    a.href = canvas.toDataURL('image/png')
+    a.click()
+  }
+  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`
+}
+
 /** Shown once after a share is created: QR for a phone, code and link for everything else. */
 export function ShareResult({ share, onClose }) {
   const { t, i18n } = useTranslation('sharing')
   const link = shareLink(share.code)
+  const [large, setLarge] = useState(false)
+  const qrBox = useRef(null)
   return (
     <section
       aria-labelledby="share-result-title"
@@ -52,8 +74,31 @@ export function ShareResult({ share, onClose }) {
         </Button>
       </div>
       <div className="mt-5 flex flex-col gap-6 sm:flex-row sm:items-center">
-        <div className="w-fit rounded-md border border-line bg-white p-3">
-          <QRCodeSVG value={link} size={144} title={t('result.qrLabel')} role="img" />
+        <div className="w-fit shrink-0">
+          <div ref={qrBox} className="w-fit rounded-md border border-line bg-white p-3">
+            <QRCodeSVG
+              value={link}
+              size={large ? 280 : 144}
+              marginSize={2}
+              title={t('result.qrLabel')}
+              role="img"
+              className="max-w-full"
+            />
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setLarge((v) => !v)}>
+              {large ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
+              {large ? t('result.qrSmaller') : t('result.qrLarger')}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => downloadQr(qrBox.current.querySelector('svg'), share.code)}
+            >
+              <Download aria-hidden="true" />
+              {t('result.qrDownload')}
+            </Button>
+          </div>
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-small font-semibold text-muted">{t('result.code')}</p>

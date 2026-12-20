@@ -6,9 +6,9 @@
 
 :root {
   /* Surfaces */
-  --mv-canvas: #f8fafc;
+  --mv-canvas: #f5f8fa;
   --mv-surface: #ffffff;
-  --mv-subtle: #f1f5f9;
+  --mv-subtle: #edf3f5;
   --mv-line: #e2e8f0;
   --mv-line-strong: #cbd5e1;
 
@@ -25,9 +25,9 @@
   --mv-teal-50: #f0fdfa;
 
   /* Text */
-  --mv-ink: #0c2540;
+  --mv-ink: #10263f;
   --mv-body: #334155;
-  --mv-muted: #5b6b80;
+  --mv-muted: #5d6d82;
   --mv-faint: #94a3b8;
 
   /* Status: muted, always paired with an icon or label (never colour alone) */
@@ -53,6 +53,11 @@
   /* Layout rhythm (8px system) */
   --mv-gutter: 1.25rem;
   --mv-content-max: 76rem;
+  --mv-tint-teal: #e9f6f4;
+  --mv-tint-amber: #fdf6e3;
+  --mv-tint-blue: #ebf2fc;
+  --mv-tint-navy: #e8eef5;
+  --mv-tint-red: #fcefee;
   --mv-section-y: clamp(4rem, 8vw, 7.5rem);
   --mv-sidebar-w: 16rem;
   --mv-topbar-h: 4rem;
@@ -84,6 +89,12 @@
   --color-teal-200: var(--mv-teal-200);
   --color-teal-100: var(--mv-teal-100);
   --color-teal-50: var(--mv-teal-50);
+
+  --color-tint-teal: var(--mv-tint-teal);
+  --color-tint-amber: var(--mv-tint-amber);
+  --color-tint-blue: var(--mv-tint-blue);
+  --color-tint-navy: var(--mv-tint-navy);
+  --color-tint-red: var(--mv-tint-red);
 
   --color-ink: var(--mv-ink);
   --color-body: var(--mv-body);

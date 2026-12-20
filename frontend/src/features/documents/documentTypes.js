@@ -7,3 +7,11 @@ export const documentTypeIcon = {
   prescription: Pill,
   dischargeSummary: FileText,
 }
+
+/** Tint per document type, from the shared tone palette. */
+export const documentTypeTone = {
+  bloodReport: 'blue',
+  labResult: 'blue',
+  prescription: 'teal',
+  dischargeSummary: 'navy',
+}

@@ -1,0 +1,76 @@
+import { ProcessingError } from '../../lib/processingError.js'
+import { EXPLAIN_SYSTEM_PROMPT } from '../explain/style.js'
+
+const ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions'
+const RETRYABLE = [429, 500, 502, 503, 504]
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+/**
+ * Optional Groq text provider for the fast text tasks (answers and explanations). It cannot read
+ * documents or make embeddings, so it never replaces Gemini for those. It is only used when
+ * AI_CHAT_PROVIDER=groq, never as a silent fallback, because switching models changes output.
+ */
+export function createGroqProvider({ apiKey, model, fetchImpl = fetch, timeoutMs = 30_000 }) {
+  const usage = { calls: 0, errors: 0, promptTokens: 0, outputTokens: 0 }
+
+  async function chat({ system, prompt, temperature, maxTokens }) {
+    for (let attempt = 0; ; attempt++) {
+      let res
+      try {
+        res = await fetchImpl(ENDPOINT, {
+          method: 'POST',
+          signal: AbortSignal.timeout(timeoutMs),
+          headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+          body: JSON.stringify({
+            model,
+            temperature,
+            max_tokens: maxTokens,
+            response_format: { type: 'json_object' },
+            messages: [
+              { role: 'system', content: system },
+              { role: 'user', content: prompt },
+            ],
+          }),
+        })
+      } catch {
+        usage.errors++
+        throw new ProcessingError('AI_ERROR', 'groq timeout')
+      }
+      if (RETRYABLE.includes(res.status) && attempt < 2) {
+        await sleep(800 * 2 ** attempt)
+        continue
+      }
+      if ([401, 403].includes(res.status))
+        throw new ProcessingError('AI_UNAVAILABLE', 'key rejected')
+      if (!res.ok) {
+        usage.errors++
+        throw new ProcessingError('AI_ERROR', `groq ${res.status}`)
+      }
+      const json = await res.json()
+      usage.calls++
+      usage.promptTokens += json.usage?.prompt_tokens ?? 0
+      usage.outputTokens += json.usage?.completion_tokens ?? 0
+      try {
+        return JSON.parse(json.choices?.[0]?.message?.content ?? '{}')
+      } catch {
+        throw new ProcessingError('INVALID_OUTPUT')
+      }
+    }
+  }
+
+  return {
+    name: 'groq',
+    model,
+    usage: () => ({ chat: { ...usage } }),
+    async write({ prompt }) {
+      const out = await chat({
+        system: EXPLAIN_SYSTEM_PROMPT,
+        prompt,
+        temperature: 0.3,
+        maxTokens: 700,
+      })
+      return out.explanation
+    },
+    answer: ({ system, prompt }) => chat({ system, prompt, temperature: 0.2, maxTokens: 800 }),
+  }
+}

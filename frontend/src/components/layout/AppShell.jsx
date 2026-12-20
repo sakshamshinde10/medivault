@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { selectUser } from '@/features/auth/authSlice'
 import { useSession } from '@/features/auth/useSession'
+import { DocumentWatcher } from '@/features/documents/components/DocumentWatcher'
 import { patientNav } from '@/features/patient/nav'
 import { cn } from '@/lib/utils/cn'
 
@@ -150,7 +151,8 @@ export function AppShell() {
       </header>
 
       <main className="px-4 py-8 md:px-8 md:py-10 print:p-0">
-        <div className="mx-auto max-w-5xl">
+        <div className="mx-auto max-w-[84rem]">
+          <DocumentWatcher />
           <Outlet />
         </div>
       </main>

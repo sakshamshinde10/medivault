@@ -6,6 +6,8 @@ const initialState = {
   expiryPreset: '24h',
   customExpiryHours: 48,
   includeTimeline: true,
+  includeProfile: true,
+  purpose: '',
 }
 
 const shareDraftSlice = createSlice({
@@ -29,6 +31,12 @@ const shareDraftSlice = createSlice({
     includeTimelineChanged(state, { payload }) {
       state.includeTimeline = payload
     },
+    includeProfileChanged(state, { payload }) {
+      state.includeProfile = payload
+    },
+    purposeChanged(state, { payload }) {
+      state.purpose = payload
+    },
     shareDraftReset: () => initialState,
   },
 })
@@ -39,6 +47,8 @@ export const {
   expiryPresetChanged,
   customExpiryChanged,
   includeTimelineChanged,
+  includeProfileChanged,
+  purposeChanged,
   shareDraftReset,
 } = shareDraftSlice.actions
 export default shareDraftSlice.reducer

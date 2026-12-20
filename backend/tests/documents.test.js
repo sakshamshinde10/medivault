@@ -218,25 +218,51 @@ describe('review', () => {
     expect(res.body.date).toBe('2026-03-15')
   })
 
-  it('confirm-clear confirms only clearly read values and the document confirms once all are reviewed', async () => {
-    const { app, auth, id, patch } = await ready()
-    const res = await request(app).post(`/api/v1/documents/${id}/confirm-clear`).set(auth)
+  it('confirm confirms every value that was found, and the document becomes confirmed', async () => {
+    const { app, auth, id } = await ready()
+    const res = await request(app).post(`/api/v1/documents/${id}/confirm`).set(auth)
     expect(res.body.fields.map((f) => f.state)).toEqual([
       'confirmed',
       'confirmed',
       'confirmed',
-      'extracted',
+      'confirmed',
     ])
-    expect(res.body.status).toBe('needsReview')
-    expect((await patch('f4', { action: 'confirm' })).body.status).toBe('confirmed')
+    expect(res.body.status).toBe('confirmed')
+    // Confirming again changes nothing.
+    expect((await request(app).post(`/api/v1/documents/${id}/confirm`).set(auth)).body.status).toBe(
+      'confirmed',
+    )
+  })
+
+  it('leaves a value that was not found as not available, without blocking confirmation', async () => {
+    const raw = bloodRaw({ fields: bloodRaw().fields.filter((f) => f.key !== 'platelets') })
+    const ctx = await setup(raw)
+    const { body } = await ctx.upload()
+    await ctx.settle()
+    const res = await request(ctx.app)
+      .post(`/api/v1/documents/${body.documentId}/confirm`)
+      .set(ctx.auth)
+    expect(res.body.fields.find((f) => f.key === 'platelets')).toMatchObject({
+      value: null,
+      state: 'extracted',
+    })
+    expect(res.body.status).toBe('confirmed')
   })
 
   it('lists summaries with review progress and filters by type', async () => {
-    const { app, auth, id } = await ready()
-    await request(app).post(`/api/v1/documents/${id}/confirm-clear`).set(auth)
+    const { app, auth, id, patch } = await ready()
+    await patch('f2', { action: 'confirm' })
     const list = await request(app).get('/api/v1/documents').set(auth)
     expect(list.body).toEqual([
-      expect.objectContaining({ id, type: 'bloodReport', fieldCount: 4, reviewedCount: 3 }),
+      expect.objectContaining({
+        id,
+        type: 'bloodReport',
+        fieldCount: 4,
+        reviewedCount: 1,
+        pendingCount: 3,
+        fileName: expect.any(String),
+        size: expect.any(Number),
+      }),
     ])
     expect((await request(app).get('/api/v1/documents?type=prescription').set(auth)).body).toEqual(
       [],
@@ -270,7 +296,7 @@ describe('isolation between patients', () => {
         .patch(`/api/v1/documents/${id}/fields/f2`)
         .set(otherAuth)
         .send({ action: 'confirm' }),
-      request(app).post(`/api/v1/documents/${id}/confirm-clear`).set(otherAuth),
+      request(app).post(`/api/v1/documents/${id}/confirm`).set(otherAuth),
       request(app).delete(`/api/v1/documents/${id}`).set(otherAuth),
     ]
     for (const res of await Promise.all(attempts)) {

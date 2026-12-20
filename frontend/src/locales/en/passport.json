@@ -20,7 +20,8 @@
     "none": "No medicines found in your documents.",
     "conflict": "Your records give different doses. Check with your doctor before relying on either.",
     "compare": "Compare on your timeline",
-    "current": "Marked current by you"
+    "current": "Marked current by you",
+    "differs": "Doses differ between documents"
   },
   "conditions": {
     "title": "Conditions mentioned",
@@ -48,6 +49,30 @@
     "selfReported": "Self-reported. Not yet backed by a document.",
     "age": "{{count}} years",
     "none": "None reported",
-    "ageLabel": "Age"
+    "ageLabel": "Age",
+    "edit": "Edit profile",
+    "groups": {
+      "basic": "Basic information",
+      "physical": "Physical measurements",
+      "contact": "Contact"
+    },
+    "selfReportedShort": "Self-reported"
+  },
+  "updated": "Updated {{date}}",
+  "summary": {
+    "confirmed_one": "{{count}} item confirmed",
+    "confirmed_other": "{{count}} items confirmed",
+    "pending_one": "{{count}} AI-extracted",
+    "pending_other": "{{count}} AI-extracted"
+  },
+  "verified": "Confirmed",
+  "unverified": "AI-extracted, not yet confirmed",
+  "surgeries": {
+    "title": "Previous surgeries",
+    "none": "None reported."
+  },
+  "hospitalisations": {
+    "title": "Hospitalisations",
+    "none": "None reported."
   }
 }

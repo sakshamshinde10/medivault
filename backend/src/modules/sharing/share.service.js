@@ -1,6 +1,9 @@
 import { randomInt } from 'node:crypto'
 import mongoose from 'mongoose'
 import { AppError, forbidden, gone, notFound } from '../../lib/errors.js'
+import { currentViewing } from '../../lib/requestContext.js'
+import { hashToken } from '../../lib/tokens.js'
+import { ViewSession } from './session.model.js'
 import { MedicalDocument } from '../documents/document.model.js'
 import { Conflict } from '../health/conflict.model.js'
 import { findGaps, readable } from '../health/derive.js'
@@ -19,7 +22,7 @@ const makeCode = () => {
   return `MV-${chunk()}-${chunk()}`
 }
 
-export function createShareService({ now = () => new Date() } = {}) {
+export function createShareService({ now = () => new Date(), audit = async () => {} } = {}) {
   const log = (patientId, shareId, type, actor, extra = {}) =>
     AccessLog.create({ patientId, shareId, type, actor, at: now(), ...extra })
 
@@ -37,6 +40,8 @@ export function createShareService({ now = () => new Date() } = {}) {
       expiresAt: share.expiresAt.toISOString(),
       revokedAt: share.revokedAt?.toISOString() ?? null,
       includeTimeline: share.includeTimeline,
+      includeProfile: share.includeProfile,
+      purpose: share.purpose ?? '',
       documents: share.documentIds.map((id) => ({
         id,
         title: byId.get(id)?.title ?? '',
@@ -53,7 +58,10 @@ export function createShareService({ now = () => new Date() } = {}) {
     return Promise.all(shares.map(present))
   }
 
-  async function create(patientId, { documentIds, expiresInHours, includeTimeline }) {
+  async function create(
+    patientId,
+    { documentIds, expiresInHours, includeTimeline, includeProfile, purpose },
+  ) {
     const unique = [...new Set(documentIds)]
     // Only the patient's own, successfully read documents can be shared.
     const docs = readable(await MedicalDocument.find({ patientId, _id: inIds(unique) }))
@@ -64,14 +72,19 @@ export function createShareService({ now = () => new Date() } = {}) {
     }
     const user = await User.findById(patientId)
     let share
+    let code
     for (let attempt = 0; attempt < 5 && !share; attempt++) {
       try {
+        code = makeCode()
         share = await Share.create({
           patientId,
           patientName: user.name,
-          code: makeCode(),
+          code: code,
+          codeHash: hashToken(code),
           documentIds: unique,
           includeTimeline,
+          includeProfile: Boolean(includeProfile),
+          purpose: purpose ?? '',
           createdAt: now(),
           expiresAt: new Date(now().getTime() + expiresInHours * HOUR),
         })
@@ -92,6 +105,10 @@ export function createShareService({ now = () => new Date() } = {}) {
       share.revokedAt = now()
       await share.save()
       await log(patientId, share._id, 'revoked', 'patient')
+      await ViewSession.updateMany(
+        { shareId: share._id, status: 'active' },
+        { status: 'revoked', endedAt: now() },
+      )
     }
     return present(share)
   }
@@ -110,6 +127,7 @@ export function createShareService({ now = () => new Date() } = {}) {
       actor: e.actor,
       at: e.at.toISOString(),
       ...(e.documentTitle ? { documentTitle: e.documentTitle } : {}),
+      ...(e.reason ? { reason: e.reason } : {}),
     }))
   }
 
@@ -127,6 +145,36 @@ export function createShareService({ now = () => new Date() } = {}) {
     if (status === 'revoked')
       throw gone('The patient has stopped sharing these records.', 'REVOKED')
     if (status === 'expired') throw gone('This share has expired.', 'EXPIRED')
+  }
+
+  /**
+   * Reading a patient's records, or writing under their share, needs an active viewing session
+   * for exactly this share. Being on the share's grant list is no longer enough.
+   */
+  function gate(share) {
+    const ctx = currentViewing()
+    if (ctx?.error) throw ctx.error
+    if (!ctx?.session || ctx.session.shareId !== share._id) {
+      throw forbidden(
+        'Open this record again with the patient�s QR code or share code.',
+        'SESSION_REQUIRED',
+      )
+    }
+    return ctx.session
+  }
+
+  /** Share lookup by hash first (new shares), then the legacy plain code. */
+  async function findByCode(rawCode) {
+    const code = String(rawCode).trim().toUpperCase()
+    return (await Share.findOne({ codeHash: hashToken(code) })) ?? (await Share.findOne({ code }))
+  }
+
+  async function grant(doctor, share) {
+    if (!share.grants.some((g) => g.doctorId === doctor.id)) {
+      share.grants.push({ doctorId: doctor.id, doctorName: doctor.name, at: now() })
+      await share.save()
+      await log(share.patientId, share._id, 'redeemed', doctor.name)
+    }
   }
 
   async function doctorShares(doctorId) {
@@ -149,15 +197,10 @@ export function createShareService({ now = () => new Date() } = {}) {
 
   async function redeem(doctorId, rawCode) {
     const doctor = await doctorOf(doctorId)
-    const code = String(rawCode).trim().toUpperCase()
-    const share = await Share.findOne({ code })
+    const share = await findByCode(rawCode)
     if (!share) throw notFound('We could not find a share with that code.', 'INVALID_CODE')
     requireActive(share)
-    if (!share.grants.some((g) => g.doctorId === doctor.id)) {
-      share.grants.push({ doctorId: doctor.id, doctorName: doctor.name, at: now() })
-      await share.save()
-      await log(share.patientId, share._id, 'redeemed', doctor.name)
-    }
+    await grant(doctor, share)
     return { shareId: share._id }
   }
 
@@ -165,10 +208,13 @@ export function createShareService({ now = () => new Date() } = {}) {
     const doctor = await doctorOf(doctorId)
     const share = await granted(doctor.id, shareId)
     requireActive(share)
+    const session = gate(share)
+    const allowed = share.documentIds.filter((id) => session.documentIds.includes(id))
     await log(share.patientId, share._id, 'opened', doctor.name)
+    await audit(doctor.id, share, 'recordOpened')
 
     const docs = readable(
-      await MedicalDocument.find({ patientId: share.patientId, _id: inIds(share.documentIds) }),
+      await MedicalDocument.find({ patientId: share.patientId, _id: inIds(allowed) }),
     ).sort((a, b) => b.date.localeCompare(a.date))
 
     let flags = null
@@ -193,6 +239,8 @@ export function createShareService({ now = () => new Date() } = {}) {
       patientName: share.patientName,
       expiresAt: share.expiresAt.toISOString(),
       includeTimeline: share.includeTimeline,
+      includeProfile: share.includeProfile,
+      purpose: share.purpose ?? '',
       documents: docs.map((d) => ({
         id: d._id,
         type: d.type,
@@ -209,7 +257,8 @@ export function createShareService({ now = () => new Date() } = {}) {
     const doctor = await doctorOf(doctorId)
     const share = await granted(doctor.id, shareId)
     requireActive(share)
-    if (!share.documentIds.includes(documentId)) {
+    const session = gate(share)
+    if (!share.documentIds.includes(documentId) || !session.documentIds.includes(documentId)) {
       throw forbidden('This document is not part of the share.')
     }
     const doc = await MedicalDocument.findOne({ _id: documentId, patientId: share.patientId })
@@ -217,6 +266,7 @@ export function createShareService({ now = () => new Date() } = {}) {
     await log(share.patientId, share._id, 'viewedDocument', doctor.name, {
       documentTitle: doc.title,
     })
+    await audit(doctor.id, share, 'documentAccessed', { label: doc.title, refId: doc._id })
     return {
       id: doc._id,
       type: doc.type,
@@ -224,6 +274,7 @@ export function createShareService({ now = () => new Date() } = {}) {
       facility: doc.facility,
       date: doc.date,
       status: doc.status,
+      mimeType: doc.mimeType,
       sourceText: doc.sourceText,
       fields: doc.fields
         .filter((f) => f.state !== 'rejected')
@@ -241,5 +292,37 @@ export function createShareService({ now = () => new Date() } = {}) {
     }
   }
 
-  return { list, create, revoke, accessLog, doctorShares, redeem, openShare, openDocument }
+  /**
+   * The single permission gate for everything a doctor does with a patient's records: the doctor
+   * must have redeemed this share, and it must not be revoked or expired. Returns the share and
+   * the doctor so callers never re-derive identity from the request.
+   */
+  async function access(doctorId, shareId) {
+    const doctor = await doctorOf(doctorId)
+    const share = await granted(doctor.id, shareId)
+    requireActive(share)
+    gate(share)
+    return { share, doctor }
+  }
+
+  const grantedShareOf = async (doctorId, shareId) => granted(doctorId, shareId)
+
+  return {
+    list,
+    create,
+    revoke,
+    accessLog,
+    doctorShares,
+    redeem,
+    openShare,
+    openDocument,
+    access,
+    granted: grantedShareOf,
+    statusOf: (share) => statusOf(share, now()),
+    doctorOf,
+    log,
+    findByCode,
+    grant,
+    requireActive,
+  }
 }

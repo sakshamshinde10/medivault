@@ -39,7 +39,9 @@
     "unconfirmed": "AI-extracted, not yet confirmed by the patient",
     "readAs": "originally read as {{value}}",
     "original": "Original wording:",
-    "readOnly": "You can view this document but not change or download it."
+    "readOnly": "You can view this document but not change or download it.",
+    "sourceTitle": "Source text",
+    "sourceLine": "line {{line}}"
   },
   "unavailable": {
     "revokedTitle": "The patient stopped sharing",

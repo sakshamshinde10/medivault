@@ -79,10 +79,10 @@ export function documentRoutes(config, service) {
   )
 
   router.post(
-    '/:documentId/confirm-clear',
+    '/:documentId/confirm',
     validate({ params: docParams }),
     asyncHandler(async (req, res) => {
-      res.json(documentJson(await service.confirmClear(req.auth.id, req.params.documentId)))
+      res.json(documentJson(await service.confirmAll(req.auth.id, req.params.documentId)))
     }),
   )
 

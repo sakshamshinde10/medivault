@@ -10,14 +10,16 @@ const createBody = z.object({
   documentIds: z.array(id).min(1, 'Choose at least one document.').max(100),
   expiresInHours: z.number().int().min(1).max(MAX_SHARE_HOURS),
   includeTimeline: z.boolean().default(false),
+  includeProfile: z.boolean().default(false),
+  purpose: z.string().trim().max(120).default(''),
 })
 const redeemBody = z.object({ code: z.string().trim().min(4).max(20) })
 
-export function shareRoutes(config, service, redeemLimiter) {
+export function shareRoutes(config, service, redeemLimiter, context) {
   const router = Router()
   // Per route: this router is mounted at /api/v1 and must not guard unrelated paths.
   const patient = [requireAuth(config), requireRole('patient')]
-  const doctor = [requireAuth(config), requireRole('doctor')]
+  const doctor = [requireAuth(config), requireRole('doctor'), context]
 
   router.get(
     '/shares',

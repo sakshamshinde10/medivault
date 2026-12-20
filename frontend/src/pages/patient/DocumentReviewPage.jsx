@@ -1,22 +1,26 @@
-import { useState } from 'react'
-import { AlertCircle, ArrowLeft, CheckCheck, FileQuestion, Loader2 } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { AlertCircle, ArrowLeft, CheckCircle2, FileQuestion, Loader2 } from 'lucide-react'
 import { useDispatch } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toastAdded } from '@/app/store/uiSlice'
 import { EmptyState } from '@/components/feedback/EmptyState'
 import { ErrorState } from '@/components/feedback/ErrorState'
-import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { FieldRow } from '@/features/documents/components/FieldRow'
+import { DocStatus } from '@/features/documents/components/DocStatus'
+import { ReviewField } from '@/features/documents/components/ReviewField'
 import { SourcePanel } from '@/features/documents/components/SourcePanel'
 import {
-  useConfirmClearFieldsMutation,
+  useConfirmDocumentMutation,
   useGetDocumentQuery,
   useRetryDocumentMutation,
   useUpdateFieldMutation,
 } from '@/features/documents/documentsApi'
+import { displayStatus } from '@/features/documents/documentStatus'
+import { groupFields } from '@/features/documents/reviewGroups'
+import { staggerIn } from '@/lib/animations/entrance'
+import { useGsapContext } from '@/lib/animations/useGsapContext'
 import { formatDate } from '@/lib/date/format'
 
 function Processing({ documentId }) {
@@ -60,6 +64,29 @@ function ReviewSkeleton() {
   )
 }
 
+function Success() {
+  const { t } = useTranslation('documents')
+  return (
+    <div
+      role="status"
+      className="rounded-lg border border-success-line bg-success-bg px-5 py-5 md:px-6"
+    >
+      <p className="flex items-start gap-3 text-body font-semibold text-success-fg">
+        <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+        {t('success.message')}
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button asChild>
+          <Link to="/app/passport">{t('success.passport')}</Link>
+        </Button>
+        <Button asChild variant="secondary">
+          <Link to="/app/timeline">{t('success.timeline')}</Link>
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 export default function DocumentReviewPage() {
   const { documentId } = useParams()
   const { t, i18n } = useTranslation('documents')
@@ -67,31 +94,39 @@ export default function DocumentReviewPage() {
   const dispatch = useDispatch()
   const { data: doc, isLoading, isError, error, refetch } = useGetDocumentQuery(documentId)
   const [updateField] = useUpdateFieldMutation()
-  const [confirmClear, { isLoading: confirming }] = useConfirmClearFieldsMutation()
+  const [confirmDocument, { isLoading: confirming }] = useConfirmDocumentMutation()
   const [activeLine, setActiveLine] = useState(-1)
+  const [detail, setDetail] = useState(false)
+  const [justConfirmed, setJustConfirmed] = useState(false)
+  const ref = useRef(null)
+  const ready = Boolean(doc) && doc.status !== 'processing'
+  useGsapContext(ref, () => staggerIn(ref.current, '[data-group]'), [ready])
 
   const failed = () => dispatch(toastAdded({ tone: 'error', title: t('review.saveFailed') }))
 
-  const handleAction = (change) =>
-    updateField({ documentId, ...change })
+  const save = (fieldId, value) =>
+    updateField({ documentId, fieldId, action: 'edit', value }).unwrap().catch(failed)
+  const restore = (fieldId) =>
+    updateField({ documentId, fieldId, action: 'reset' }).unwrap().catch(failed)
+  const show = (line) => {
+    setActiveLine(line)
+    document
+      .getElementById('source-title')
+      ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }
+  const confirm = () =>
+    confirmDocument(documentId)
       .unwrap()
-      .catch(failed)
-
-  const handleConfirmClear = () =>
-    confirmClear(documentId)
-      .unwrap()
-      .then(() => dispatch(toastAdded({ tone: 'success', title: t('review.confirmedClear') })))
+      .then(() => setJustConfirmed(true))
       .catch(failed)
 
   const notFound = isError && error?.status === 404
-  const fields = doc?.fields ?? []
-  const reviewed = fields.filter((f) => f.state !== 'extracted').length
-  const hasClear = fields.some(
-    (f) => f.state === 'extracted' && f.value !== null && f.confidence >= 0.85,
-  )
+  const status = doc ? displayStatus(doc) : null
+  const groups = doc ? groupFields(doc.fields) : []
+  const hasFields = doc?.fields.some((f) => f.value !== null) ?? false
 
   return (
-    <div>
+    <div ref={ref}>
       <Link
         to="/app/documents"
         className="inline-flex min-h-11 items-center gap-1.5 text-small font-semibold text-teal-700 hover:underline"
@@ -118,31 +153,39 @@ export default function DocumentReviewPage() {
 
       {doc && (
         <>
-          <header className="mt-2 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h1 className="text-h1">{doc.title}</h1>
-              <p className="mt-1 text-body text-muted">
-                {[doc.type && th(`eventType.${doc.type}`), doc.facility]
-                  .filter(Boolean)
-                  .join(' · ')}{' '}
-                · <time dateTime={doc.date}>{formatDate(doc.date, i18n.language)}</time>
+          <header className="mt-2">
+            <h1 className="text-h1">{t('review.heading')}</h1>
+            <p className="mt-1 max-w-2xl text-body-lg text-muted">{t('review.subtitle')}</p>
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <p className="min-w-0 text-body font-semibold text-ink">
+                {doc.fileName ?? doc.title}
               </p>
+              <p className="text-small text-muted">
+                {[
+                  doc.type && th(`eventType.${doc.type}`),
+                  doc.date && formatDate(doc.date, i18n.language),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              <DocStatus status={status} />
             </div>
-            <StatusBadge status={doc.status} />
           </header>
 
-          {doc.status === 'processing' ? (
+          {status === 'processing' ? (
             <div className="mt-8">
               <Processing documentId={documentId} />
             </div>
-          ) : doc.status === 'failed' ? (
+          ) : status === 'failed' ? (
             <div className="mt-8">
               <Failed documentId={documentId} code={doc.failureCode} />
             </div>
           ) : (
-            <>
+            <div className="mt-8 space-y-6">
+              {justConfirmed && status === 'confirmed' && <Success />}
+
               {doc.status === 'conflict' && (
-                <p className="mt-6 rounded-md border border-conflict-line bg-conflict-bg px-4 py-3 text-body text-conflict-fg">
+                <p className="rounded-md border border-warning-line bg-warning-bg px-4 py-3 text-body text-warning-fg">
                   {t('review.conflictNote')}{' '}
                   <Link to="/app/timeline" className="font-semibold underline">
                     {t('review.conflictLink')}
@@ -150,64 +193,83 @@ export default function DocumentReviewPage() {
                 </p>
               )}
 
-              <div className="mt-8 grid items-start gap-8 lg:grid-cols-2">
-                <SourcePanel lines={doc.sourceText ?? []} activeLine={activeLine} />
+              <div className="grid items-start gap-6 lg:grid-cols-2 lg:gap-8">
+                <div className="order-2 lg:sticky lg:top-24 lg:order-1">
+                  <SourcePanel
+                    documentId={documentId}
+                    lines={doc.sourceText ?? []}
+                    activeLine={activeLine}
+                  />
+                </div>
 
-                <section
-                  aria-labelledby="fields-title"
-                  className="rounded-lg border border-line bg-surface"
-                >
-                  <div className="border-b border-line px-5 py-4 md:px-6">
-                    <h2 id="fields-title" className="text-h4">
-                      {t('review.fieldsTitle')}
-                    </h2>
-                    <p className="mt-0.5 text-small text-muted">{t('review.fieldsNote')}</p>
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                      <p className="text-small font-semibold text-ink" aria-live="polite">
-                        {t('review.progress', { done: reviewed, total: fields.length })}
-                      </p>
-                      {hasClear && (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          loading={confirming}
-                          onClick={handleConfirmClear}
-                        >
-                          <CheckCheck aria-hidden="true" />
-                          {t('review.confirmClear')}
-                        </Button>
-                      )}
-                    </div>
-                    <div
-                      role="progressbar"
-                      aria-label={t('review.progress', { done: reviewed, total: fields.length })}
-                      aria-valuemin={0}
-                      aria-valuemax={fields.length}
-                      aria-valuenow={reviewed}
-                      className="mt-2 h-1.5 overflow-hidden rounded-full bg-subtle"
+                <div className="order-1 space-y-6 lg:order-2">
+                  {!hasFields && (
+                    <p className="rounded-lg border border-line bg-surface px-5 py-4 text-body text-muted">
+                      {t('review.nothingFound')}
+                    </p>
+                  )}
+                  {groups.map((group) => (
+                    <section
+                      key={group.id}
+                      data-group
+                      aria-labelledby={`group-${group.id}`}
+                      className="overflow-hidden rounded-lg border border-line bg-surface"
                     >
-                      <div
-                        className="h-full rounded-full bg-teal-600 transition-[width] duration-300"
-                        style={{
-                          width: `${fields.length ? (reviewed / fields.length) * 100 : 0}%`,
-                        }}
-                      />
-                    </div>
+                      <h2
+                        id={`group-${group.id}`}
+                        className="border-b border-line px-5 py-3 text-h4 md:px-6"
+                      >
+                        {t(`groups.${group.id}`)}
+                      </h2>
+                      {group.fields.length === 0 ? (
+                        <p className="px-5 py-4 text-body text-muted italic md:px-6">
+                          {t('review.notAvailable')}
+                        </p>
+                      ) : (
+                        <ul className="divide-y divide-line">
+                          {group.fields.map((field) => (
+                            <ReviewField
+                              key={field.id}
+                              field={field}
+                              detail={detail}
+                              active={field.line >= 0 && field.line === activeLine}
+                              onShow={show}
+                              onSave={save}
+                              onRestore={restore}
+                            />
+                          ))}
+                        </ul>
+                      )}
+                    </section>
+                  ))}
+
+                  <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-t border-line bg-canvas/95 px-4 py-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
+                    {status === 'ready' && (
+                      <Button size="lg" loading={confirming} onClick={confirm}>
+                        <CheckCircle2 aria-hidden="true" />
+                        {t('review.confirmInformation')}
+                      </Button>
+                    )}
+                    {hasFields && (
+                      <Button
+                        size="lg"
+                        variant="secondary"
+                        aria-pressed={detail}
+                        onClick={() => setDetail((d) => !d)}
+                      >
+                        {detail ? t('review.hideDetails') : t('review.reviewDetails')}
+                      </Button>
+                    )}
+                    {status === 'confirmed' && !justConfirmed && (
+                      <p className="text-small text-success-fg">{t('review.alreadyConfirmed')}</p>
+                    )}
                   </div>
-                  <ul className="divide-y divide-line">
-                    {fields.map((field) => (
-                      <FieldRow
-                        key={field.id}
-                        field={field}
-                        active={field.line >= 0 && field.line === activeLine}
-                        onActivate={setActiveLine}
-                        onAction={handleAction}
-                      />
-                    ))}
-                  </ul>
-                </section>
+                  {status === 'ready' && (
+                    <p className="text-small text-muted">{t('review.confirmNote')}</p>
+                  )}
+                </div>
               </div>
-            </>
+            </div>
           )}
         </>
       )}

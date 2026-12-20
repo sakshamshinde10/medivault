@@ -10,52 +10,119 @@
     "summary": "Visit summary"
   },
   "ask": {
-    "emptyTitle": "Ask a question about your records",
-    "emptyBody": "For example, what a result was, which medicine you take, or what a document says. Answers come with the documents they were found in.",
-    "log": "Conversation",
+    "emptyTitle": "Ask anything about your records",
+    "emptyBody": "Ask the way you would ask a person. I answer only from the documents and profile you have added, and I show where each answer came from.",
     "thinking": "Looking through your records…",
-    "tryTitle": "Try asking:",
+    "tryTitle": "You could ask:",
+    "followTitle": "You could also ask:",
+    "placeholder": "Ask about your records, e.g. “What was my latest haemoglobin?”",
+    "you": "You",
+    "assistant": "MediVault assistant",
+    "clear": "New conversation",
     "label": "Your question",
-    "placeholder": "Ask about your records",
-    "send": "Ask"
-  },
-  "suggestions": {
-    "hemoglobin": "What was my latest hemoglobin?",
-    "metformin": "Which Metformin dose am I on?",
-    "allergy": "Do I have any allergies?",
-    "bloodGroup": "What is my blood group?"
+    "send": "Ask",
+    "log": "Conversation"
   },
   "validation": {
     "required": "Type a question first.",
     "tooLong": "Keep your question under 300 characters."
   },
-  "reactions": { "rash": "Rash" },
+  "reactions": {
+    "rash": "Rash"
+  },
   "answers": {
-    "notFound": "I couldn't find this information in your available medical records.",
     "lab": {
-      "intro": "Your {{name}} readings in your records:",
-      "latest": {
-        "below": "The latest reading is below the reference range of {{low}} – {{high}} {{unit}}.",
-        "within": "The latest reading is within the reference range of {{low}} – {{high}} {{unit}}.",
-        "above": "The latest reading is above the reference range of {{low}} – {{high}} {{unit}}."
-      },
-      "advice": "Please talk to your doctor about what this means for you."
+      "latest": "Your latest recorded {{name}} is <b>{{value}} {{unit}}</b>, measured on <b>{{date}}</b>.",
+      "below": "The report lists a reference range of {{low}}–{{high}} {{unit}}, so this result is below that range.",
+      "within": "The report lists a reference range of {{low}}–{{high}} {{unit}}, so this result is within that range.",
+      "above": "The report lists a reference range of {{low}}–{{high}} {{unit}}, so this result is above that range.",
+      "adviceOut": "This is worth discussing with your doctor. One report alone does not explain the reason.",
+      "adviceIn": "One result cannot tell the whole story, so your doctor can put it in context."
+    },
+    "labCompare": {
+      "up": "Your {{name}} was <b>{{previous}} {{unit}}</b> on {{previousDate}} and <b>{{value}} {{unit}}</b> on {{date}}. That is an increase of {{diff}} {{unit}}.",
+      "down": "Your {{name}} was <b>{{previous}} {{unit}}</b> on {{previousDate}} and <b>{{value}} {{unit}}</b> on {{date}}. That is a decrease of {{diff}} {{unit}}.",
+      "same": "Your {{name}} was <b>{{value}} {{unit}}</b> on both {{previousDate}} and {{date}}, so it has not changed.",
+      "below": "The latest result is still below the range shown in the report ({{low}}–{{high}} {{unit}}).",
+      "within": "The latest result is within the range shown in the report ({{low}}–{{high}} {{unit}}).",
+      "above": "The latest result is still above the range shown in the report ({{low}}–{{high}} {{unit}}).",
+      "caveat": "A higher or lower number does not on its own show that things have got better or worse. Your doctor can tell you what it means for you.",
+      "single": "I can see your latest reading of <b>{{value}} {{unit}}</b>, but I couldn't find an earlier {{name}} result to compare it with."
+    },
+    "bloodGroup": {
+      "found": "Your blood group in your health profile is <b>{{value}}</b>."
     },
     "medication": {
-      "intro": "Your records mention {{name}}:",
-      "current": "You marked this as current",
-      "conflict": "These doses disagree, so I can't tell which one is current. Please check with your doctor."
+      "intro": "These medicines appear in your records:",
+      "conflictIntro": "Your records mention different doses of {{name}}:",
+      "conflict": "I can't tell from these documents which dose is correct. Please confirm it with your doctor. I can't advise on choosing or changing a dose.",
+      "noConflict": "I didn't find different doses recorded for your medicines.",
+      "current": "you marked this as current",
+      "noDose": "dose not recorded"
     },
-    "allergy": { "intro": "Your passport lists these allergies:" },
-    "condition": { "intro": "Your documents mention:" }
+    "allergy": {
+      "intro": "Your health passport lists these allergies:"
+    },
+    "condition": {
+      "intro": "Your documents mention:",
+      "note": "This is what the documents say. It is not a diagnosis."
+    },
+    "report": {
+      "intro": "Here is what your <b>{{title}}</b> from {{date}} says:",
+      "more": "Open the document to see every value, the original wording and the source.",
+      "open": "Open document"
+    },
+    "hospital": {
+      "found": "The most recent hospital discharge in your records is <b>{{title}}</b>, dated <b>{{date}}</b>.",
+      "at": "It was issued by {{facility}}.",
+      "note": "Only visits with an uploaded discharge summary appear here."
+    },
+    "records": {
+      "count": "You have <b>{{count}}</b> documents in MediVault. The latest is {{title}}, dated {{date}}.",
+      "pending": "{{count}} still need your confirmation:",
+      "none": "Everything has been confirmed.",
+      "processing": "A document is still being read."
+    },
+    "missing": {
+      "intro": "This is what I couldn't find in your records:",
+      "bloodGroup": "Blood group",
+      "allergies": "Allergies",
+      "medications": "Medicines",
+      "conditions": "Diagnoses or conditions",
+      "labs": "Lab results",
+      "hospital": "A hospital discharge summary",
+      "pending": "{{count}} documents still need your confirmation.",
+      "none": "I didn't find any obvious gaps in what is recorded.",
+      "how": "Uploading the matching documents, or adding details to your health profile, will fill these in."
+    },
+    "visit": {
+      "body": "I can draft a summary of your recorded conditions, medicines, allergies and recent results to bring to your doctor. It is a draft for you to review, and it is never shared automatically.",
+      "open": "Open visit summary"
+    },
+    "urgent": "If this is an emergency or you feel seriously unwell, call your local emergency number (112 in India) or go to the nearest hospital now. I can't assess symptoms.",
+    "general": {
+      "label": "General information, not from your records",
+      "unavailable": "I can't answer general questions right now. Please try again in a moment."
+    },
+    "notFound": {
+      "notInRecords": "I couldn't find this in the medical records currently available in MediVault.",
+      "noDocuments": "I couldn't find this because there are no documents in MediVault yet. Upload a record and I can look through it.",
+      "processing": "Your document is still being read, so I can't answer from it yet. Please try again in a moment.",
+      "unavailable": "I can't search your records right now. Please try again in a moment.",
+      "bloodGroup": "You can add it to your health profile if you know it, or upload a document that contains it.",
+      "allergy": "You can add allergies to your health profile.",
+      "other": "If you have a document that contains it, you can upload it and ask again."
+    },
+    "upload": "Upload a document",
+    "profile": "Open health profile"
   },
   "uncertain": {
-    "conflict": "Your records disagree",
-    "unconfirmed": "Includes values you haven't confirmed yet"
+    "conflict": "Your records disagree on part of this.",
+    "unconfirmed": "This answer includes information that you haven't confirmed yet."
   },
   "citations": {
     "label": "Sources",
-    "passport": "Your health passport"
+    "passport": "Health profile"
   },
   "explain": {
     "intro": "Pick a document and MediVault will explain each value in plain words. The original wording stays next to every value.",
@@ -100,5 +167,22 @@
     "questions": "Questions to ask the doctor",
     "questionDose": "Which {{name}} dose should I take now?",
     "questionLab": "Can we review my {{name}} result?"
+  },
+  "sugg": {
+    "lab": "What was my latest {{name}}?",
+    "labCompare": "Is my {{name}} better than before?",
+    "report_blood": "Explain my latest blood report",
+    "report_discharge": "Summarise my discharge summary",
+    "report_prescription": "Explain my prescription",
+    "report_latest": "Explain my latest report",
+    "medication": "Which medicines were prescribed to me?",
+    "medicationConflict": "Why do my records show different doses?",
+    "allergy": "What allergies are recorded?",
+    "condition": "What conditions are mentioned in my records?",
+    "hospital": "When was my last hospital visit?",
+    "records": "How many documents have I uploaded?",
+    "missing": "What information is missing from my records?",
+    "visit": "Prepare a summary for my doctor",
+    "bloodGroup": "What is my blood group?"
   }
 }

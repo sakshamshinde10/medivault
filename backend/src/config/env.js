@@ -14,6 +14,23 @@ const schema = z
     MONGODB_URI: optional(z.string().min(1)),
     GEMINI_API_KEY: optional(z.string()),
     GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
+    // Optional per-task credentials and models. Each falls back to GEMINI_API_KEY / GEMINI_MODEL.
+    GEMINI_EXTRACTION_API_KEY: optional(z.string()),
+    GEMINI_CHAT_API_KEY: optional(z.string()),
+    GEMINI_EMBEDDING_API_KEY: optional(z.string()),
+    GEMINI_AGENT_API_KEY: optional(z.string()),
+    GEMINI_EXTRACTION_MODEL: optional(z.string()),
+    GEMINI_CHAT_MODEL: optional(z.string()),
+    GEMINI_EMBEDDING_MODEL: z.string().default('gemini-embedding-001'),
+    // Optional public reference lookups (RxNorm, openFDA) for the doctor's medicine review.
+    MEDICINE_EXTERNAL_LOOKUP: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+    // Optional Groq for the fast text tasks (answers, explanations). Used only when selected.
+    GROQ_API_KEY: optional(z.string()),
+    GROQ_MODEL: optional(z.string()),
+    AI_CHAT_PROVIDER: z.enum(['gemini', 'groq']).default('gemini'),
     UPLOAD_DIR: z.string().default('uploads'),
     SUPABASE_URL: z.string().url().optional(),
     SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
@@ -21,6 +38,8 @@ const schema = z
     MAX_UPLOAD_MB: z.coerce.number().min(1).max(25).default(15),
     JWT_ACCESS_SECRET: optional(z.string().min(32, 'must be at least 32 characters')),
     ACCESS_TOKEN_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
+    SESSION_IDLE_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
+    SESSION_MAX_MINUTES: z.coerce.number().int().min(1).max(480).default(60),
     REFRESH_TOKEN_DAYS: z.coerce.number().int().min(1).max(90).default(14),
     BCRYPT_COST: z.coerce.number().int().min(4).max(14).optional(),
   })
@@ -67,6 +86,18 @@ export function loadConfig(source = process.env) {
     mongoUri: env.MONGODB_URI,
     geminiApiKey: env.GEMINI_API_KEY,
     geminiModel: env.GEMINI_MODEL,
+    gemini: {
+      extraction: {
+        apiKey: env.GEMINI_EXTRACTION_API_KEY,
+        model: env.GEMINI_EXTRACTION_MODEL,
+      },
+      chat: { apiKey: env.GEMINI_CHAT_API_KEY, model: env.GEMINI_CHAT_MODEL },
+      embedding: { apiKey: env.GEMINI_EMBEDDING_API_KEY, model: env.GEMINI_EMBEDDING_MODEL },
+      agent: { apiKey: env.GEMINI_AGENT_API_KEY },
+    },
+    groq: { apiKey: env.GROQ_API_KEY, model: env.GROQ_MODEL },
+    chatProvider: env.AI_CHAT_PROVIDER,
+    medicine: { externalLookup: env.MEDICINE_EXTERNAL_LOOKUP },
     uploadDir: env.UPLOAD_DIR,
     supabase: {
       url: env.SUPABASE_URL,
@@ -74,6 +105,10 @@ export function loadConfig(source = process.env) {
       bucket: env.SUPABASE_BUCKET,
     },
     maxUploadBytes: env.MAX_UPLOAD_MB * 1024 * 1024,
+    viewing: Object.freeze({
+      idleSeconds: env.SESSION_IDLE_MINUTES * 60,
+      maxSeconds: env.SESSION_MAX_MINUTES * 60,
+    }),
     auth: Object.freeze({
       accessSecret: env.JWT_ACCESS_SECRET ?? 'test-only-secret-test-only-secret-0000',
       accessTtlSeconds: env.ACCESS_TOKEN_MINUTES * 60,

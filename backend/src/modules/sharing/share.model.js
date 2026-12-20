@@ -12,8 +12,11 @@ const shareSchema = new mongoose.Schema(
     patientId: { type: String, required: true, index: true },
     patientName: { type: String, required: true },
     code: { type: String, required: true, unique: true },
+    codeHash: { type: String, index: true }, // lookups use the hash; the code itself is only for the patient to read back
     documentIds: { type: [String], required: true },
     includeTimeline: { type: Boolean, default: false },
+    purpose: { type: String, default: '' }, // why the patient is sharing, shown to the doctor
+    includeProfile: { type: Boolean, default: false }, // allergies, conditions, medicines the patient reported
     expiresAt: { type: Date, required: true },
     revokedAt: { type: Date, default: null },
     grants: { type: [grantSchema], default: [] }, // doctors who redeemed the code
@@ -31,11 +34,24 @@ const logSchema = new mongoose.Schema(
     shareId: { type: String, required: true },
     type: {
       type: String,
-      enum: ['created', 'redeemed', 'opened', 'viewedDocument', 'revoked'],
+      enum: [
+        'created',
+        'redeemed',
+        'opened',
+        'viewedDocument',
+        'revoked',
+        'qrScanned',
+        'codeEntered',
+        'accessGranted',
+        'accessFailed',
+        'sessionClosed',
+        'sessionExpired',
+      ],
       required: true,
     },
     actor: { type: String, required: true }, // "patient" or the doctor's name
     documentTitle: { type: String, default: null },
+    reason: { type: String, default: null }, // a short code such as REVOKED, never free text
     at: { type: Date, default: Date.now },
   },
   { toJSON: cleanJson },

@@ -28,6 +28,9 @@ const facilityFor = {
 export const seedDocuments = () => [
   {
     id: 'doc_discharge_mar',
+    fileName: 'discharge-summary-mar-2026.pdf',
+    size: 241664,
+    mimeType: 'application/pdf',
     title: 'Discharge Summary',
     type: 'dischargeSummary',
     facility: facilityFor.dischargeSummary,
@@ -53,6 +56,9 @@ export const seedDocuments = () => [
   },
   {
     id: 'doc_cbc_mar',
+    fileName: 'blood-report-mar-2026.pdf',
+    size: 184320,
+    mimeType: 'application/pdf',
     title: 'Complete Blood Count',
     type: 'bloodReport',
     facility: facilityFor.bloodReport,
@@ -81,6 +87,9 @@ export const seedDocuments = () => [
   },
   {
     id: 'doc_rx_jan',
+    fileName: 'prescription-jan-2026.pdf',
+    size: 96256,
+    mimeType: 'application/pdf',
     title: 'Prescription',
     type: 'prescription',
     facility: facilityFor.prescription,
@@ -103,6 +112,9 @@ export const seedDocuments = () => [
   },
   {
     id: 'doc_cbc_jan',
+    fileName: 'blood-report-jan-2026.pdf',
+    size: 178176,
+    mimeType: 'application/pdf',
     title: 'Complete Blood Count',
     type: 'bloodReport',
     facility: facilityFor.bloodReport,
@@ -147,7 +159,13 @@ const titles = {
 }
 
 /** A document that has just been accepted; fields appear once processing "finishes". */
-export function createUploadedDocument({ id, name, now = Date.now() }) {
+export function createUploadedDocument({
+  id,
+  name,
+  size = null,
+  mimeType = null,
+  now = Date.now(),
+}) {
   const type = typeFromName(name)
   return {
     id,
@@ -158,6 +176,8 @@ export function createUploadedDocument({ id, name, now = Date.now() }) {
     status: 'processing',
     readyAt: now + PROCESSING_MS,
     fileName: name,
+    size,
+    mimeType,
     sourceText: null,
     fields: [],
   }
@@ -232,6 +252,8 @@ export function recomputeStatus(doc) {
     doc.status = 'conflict'
     return doc
   }
-  doc.status = doc.fields.some((f) => f.state === 'extracted') ? 'needsReview' : 'confirmed'
+  doc.status = doc.fields.some((f) => f.state === 'extracted' && f.value !== null)
+    ? 'needsReview'
+    : 'confirmed'
   return doc
 }

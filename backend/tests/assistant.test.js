@@ -65,7 +65,7 @@ describe('structured answers', () => {
     const id = await add('cbc')
     const res = await ask('What was my hemoglobin?')
     expect(res.body).toMatchObject({ type: 'lab', data: { key: 'hemoglobin', position: 'below' } })
-    expect(res.body.data.readings[0]).toMatchObject({ value: 10.2 })
+    expect(res.body.data.latest).toMatchObject({ value: 10.2 })
     expect(res.body.citations).toEqual([
       expect.objectContaining({ kind: 'document', documentId: id }),
     ])
@@ -92,12 +92,92 @@ describe('structured answers', () => {
 
   it('says "not found" instead of guessing when there is no record', async () => {
     const { ask } = await setup()
-    expect((await ask('What was my hemoglobin?')).body).toEqual({
+    const body = (await ask('What was my hemoglobin?')).body
+    expect(body).toMatchObject({
       type: 'notFound',
-      data: null,
+      data: { reason: 'noDocuments' },
       citations: [],
       uncertain: null,
     })
+    expect(body.suggestions.length).toBeLessThanOrEqual(3)
+  })
+})
+
+describe('conversation, intents and follow-ups', () => {
+  it('never guesses a blood group that is not on the profile', async () => {
+    const { app, patient, ask } = await setup()
+    await request(app)
+      .put('/api/v1/patient/profile')
+      .set(patient)
+      .send(validProfile({ allergies: [], bloodGroup: '' }))
+    const res = await ask('What is my blood group?')
+    expect(res.body).toMatchObject({ type: 'notFound', data: { topic: 'bloodGroup' } })
+    expect(res.body.citations).toEqual([])
+  })
+
+  it('answers a blood group from the profile when present', async () => {
+    const { app, patient, ask } = await setup()
+    await request(app)
+      .put('/api/v1/patient/profile')
+      .set(patient)
+      .send(validProfile({ allergies: [], bloodGroup: 'B+' }))
+    const res = await ask('blood type?')
+    expect(res.body).toMatchObject({ type: 'bloodGroup', data: { bloodGroup: 'B+' } })
+  })
+
+  it('understands "is it better than before?" from the conversation, and says when there is nothing to compare', async () => {
+    const { add, patient, app } = await setup()
+    await add('cbc')
+    const res = await request(app)
+      .post('/api/v1/chat/ask')
+      .set(patient)
+      .send({
+        question: 'Is it better than before?',
+        history: [{ type: 'lab', key: 'hemoglobin' }],
+      })
+    expect(res.body).toMatchObject({
+      type: 'labCompare',
+      data: { key: 'hemoglobin', previous: null },
+    })
+    expect(res.body.citations).toHaveLength(1)
+  })
+
+  it('separates general questions from the records and never cites them', async () => {
+    const { ask } = await setup(() => ({ answer: 'Haemoglobin carries oxygen in the blood.' }))
+    const res = await ask('What is haemoglobin used for?')
+    expect(res.body).toMatchObject({ type: 'general', citations: [] })
+  })
+
+  it('explains the two dose sources as a conflict, with both citations', async () => {
+    const { add, ask } = await setup()
+    await add('rx')
+    await add('dis')
+    const res = await ask('Why are there two different medicine dosages in my records?')
+    expect(res.body).toMatchObject({ type: 'medicationConflict', uncertain: 'conflict' })
+    expect(res.body.citations).toHaveLength(2)
+  })
+
+  it('suggests at most three follow-ups, none repeating the history', async () => {
+    const { add, patient, app } = await setup()
+    await add('cbc')
+    const res = await request(app)
+      .post('/api/v1/chat/ask')
+      .set(patient)
+      .send({ question: 'latest haemoglobin', history: [{ type: 'visit' }] })
+    expect(res.body.suggestions.length).toBeGreaterThan(0)
+    expect(res.body.suggestions.length).toBeLessThanOrEqual(3)
+    expect(res.body.suggestions).not.toContainEqual({ type: 'visit' })
+  })
+
+  it('treats urgent symptoms as an emergency message, not a record lookup', async () => {
+    const { ask } = await setup()
+    expect((await ask('I have chest pain')).body.type).toBe('urgent')
+  })
+
+  it("never shows another patient's records", async () => {
+    const { add, ask, other } = await setup()
+    await add('cbc')
+    expect((await ask('What was my hemoglobin?', other)).body.type).toBe('notFound')
   })
 })
 
