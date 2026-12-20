@@ -67,25 +67,63 @@
     }
   },
   "preview": {
-    "window": "Health timeline preview",
-    "heading": "Health timeline",
-    "patient": "Demo patient",
-    "conflictTitle": "Medication doses differ",
-    "conflictBody": "Metformin is listed as 500 mg on the prescription and 250 mg on the discharge summary.",
-    "conflictAction": "Review with your doctor",
-    "hemoglobin": "Hemoglobin",
-    "unit": "g/dL",
-    "refRange": "Reference 12 – 16",
-    "events": {
-      "dischargeSummary": "Discharge summary",
-      "bloodReport": "Blood report",
-      "prescription": "Prescription"
+    "window": "MedPass Health Passport preview",
+    "cardTitle": "MedPass · Health Passport",
+    "verifiedBadge": "Demo Verified · XXXX-4821",
+    "holderLabel": "Holder",
+    "holderName": "Arun Sharma",
+    "passportIdLabel": "Passport ID",
+    "allergy": "Allergy: Dust & Pollen",
+    "bloodGroup": "Blood Group: O+",
+    "trustBadge": "Encrypted Passport · Patient Controlled",
+    "qrActive": "Active · Expires in 59m",
+    "qrRevoked": "Access Revoked",
+    "qrTitle": "Demo doctor access QR code",
+    "qrLabel": "Doctor Access Key",
+    "revoke": "Revoke",
+    "restore": "Restore"
+  },
+  "vaultFlow": {
+    "recordsLabel": "Medical records flowing into your vault",
+    "selectHint": "Click records to include or exclude",
+    "records": {
+      "clinic": {
+        "title": "Clinic Slip",
+        "source": "Sunrise Primary Clinic",
+        "meta": "Prescription · 20 Jan 2026"
+      },
+      "lab": {
+        "title": "Lab Report",
+        "source": "Apex Diagnostic Lab",
+        "meta": "Blood Panel · 10 Mar 2026"
+      },
+      "discharge": {
+        "title": "Discharge PDF",
+        "source": "District Hospital",
+        "meta": "Hospital Summary · 14 Mar 2026"
+      }
     },
-    "detail": {
-      "metformin250": "Metformin 250 mg",
-      "metformin500": "Metformin 500 mg",
-      "hemoglobinValue": "Hemoglobin 10.2 g/dL",
-      "hemoglobinBaseline": "Hemoglobin 11.4 g/dL"
+    "vaultTitle": "MedPass Vault",
+    "patientOwned": "Patient-Owned",
+    "switchLabel": "Toggle doctor access",
+    "on": "ON",
+    "off": "OFF",
+    "doctorView": "Doctor View",
+    "duration": "1 Hour Only",
+    "revokedStatus": "Access Revoked",
+    "noRecordsStatus": "No Records",
+    "sharingCount": "Sharing {{count}} of {{total}} records",
+    "qrTitle": "Demo secure access QR code",
+    "accessKey": "Secure Access Key",
+    "revoke": "Revoke",
+    "restore": "Restore Access",
+    "logPrefix": "Access Log",
+    "log": {
+      "initial": "QR key active · {{count}} of {{total}} records shared",
+      "recordAdded": "Added {{name}} ({{count}} of {{total}} shared)",
+      "recordRemoved": "Removed {{name}} ({{count}} of {{total}} shared)",
+      "accessRestored": "Doctor access restored ({{count}} of {{total}} shared)",
+      "accessRevoked": "Doctor access revoked by patient"
     }
   },
   "steps": {

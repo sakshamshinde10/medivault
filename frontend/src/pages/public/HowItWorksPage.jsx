@@ -1,14 +1,38 @@
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CtaBand } from '@/components/public/CtaBand'
-import { PageIntro } from '@/components/public/PageIntro'
 import { RevealGroup } from '@/components/public/RevealGroup'
+import { VaultFlowDiagram } from '@/components/public/VaultFlowDiagram'
 import { steps } from '@/features/public/content'
+import { revealTextBlocks } from '@/lib/animations/textAnimations'
+import { useGsapContext } from '@/lib/animations/useGsapContext'
 
 export default function HowItWorksPage() {
   const { t } = useTranslation('public')
+  const introRef = useRef(null)
+  useGsapContext(introRef, () => revealTextBlocks(introRef.current), [])
+
   return (
     <>
-      <PageIntro eyebrow={t('nav.how')} title={t('pages.how.title')} intro={t('pages.how.intro')} />
+      <section ref={introRef} className="overflow-x-clip border-b border-line bg-surface">
+        <div className="mx-auto grid w-full max-w-[90rem] items-center gap-12 px-5 py-16 md:py-20 lg:px-8 xl:grid-cols-[minmax(16rem,19rem)_1fr] xl:gap-12">
+          <div>
+            <p data-reveal className="text-eyebrow">
+              {t('nav.how')}
+            </p>
+            <h1 data-reveal className="mt-3 text-h1 tracking-tight text-navy-900">
+              {t('pages.how.title')}
+            </h1>
+            <p data-reveal className="mt-4 text-body-lg leading-relaxed text-muted">
+              {t('pages.how.intro')}
+            </p>
+          </div>
+          <div data-reveal className="min-w-0">
+            <VaultFlowDiagram />
+          </div>
+        </div>
+      </section>
+
       <section className="container-page section-y">
         <RevealGroup as="ol" className="space-y-0">
           {steps.map(({ id, icon: Icon }, i) => (

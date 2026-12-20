@@ -113,7 +113,7 @@ function DoctorFrame() {
     >
       <AnimatedSidebarRail
         logo={<Logo to="/doctor" />}
-        collapsedLogo={<LogoMark className="mx-auto size-9" />}
+        collapsedLogo={<LogoMark className="mx-auto size-11" />}
         items={doctorNav}
         label={t('nav.label')}
         translate={t}

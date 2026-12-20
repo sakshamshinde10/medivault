@@ -67,25 +67,63 @@
     }
   },
   "preview": {
-    "window": "हेल्थ टाइमलाइन पूर्वावलोकन",
-    "heading": "हेल्थ टाइमलाइन",
-    "patient": "डेमो रुग्ण",
-    "conflictTitle": "औषधाच्या डोसमध्ये फरक",
-    "conflictBody": "प्रिस्क्रिप्शनमध्ये मेटफॉर्मिन 500 mg आहे, तर डिस्चार्ज सारांशात 250 mg.",
-    "conflictAction": "तुमच्या डॉक्टरांसोबत पाहा",
-    "hemoglobin": "हिमोग्लोबिन",
-    "unit": "g/dL",
-    "refRange": "संदर्भ 12 – 16",
-    "events": {
-      "dischargeSummary": "डिस्चार्ज सारांश",
-      "bloodReport": "रक्त तपासणी अहवाल",
-      "prescription": "प्रिस्क्रिप्शन"
+    "window": "MedPass हेल्थ पासपोर्ट पूर्वावलोकन",
+    "cardTitle": "MedPass · हेल्थ पासपोर्ट",
+    "verifiedBadge": "डेमो सत्यापित · XXXX-4821",
+    "holderLabel": "धारक",
+    "holderName": "अरुण शर्मा",
+    "passportIdLabel": "पासपोर्ट आयडी",
+    "allergy": "ॲलर्जी: धूळ आणि परागकण",
+    "bloodGroup": "रक्तगट: O+",
+    "trustBadge": "एन्क्रिप्टेड पासपोर्ट · रुग्ण नियंत्रित",
+    "qrActive": "सक्रिय · 59 मिनिटांत संपेल",
+    "qrRevoked": "प्रवेश रद्द",
+    "qrTitle": "डेमो डॉक्टर प्रवेश QR कोड",
+    "qrLabel": "डॉक्टर प्रवेश की",
+    "revoke": "रद्द करा",
+    "restore": "पुनर्संचयित करा"
+  },
+  "vaultFlow": {
+    "recordsLabel": "तुमच्या व्हॉल्टमध्ये येणारे वैद्यकीय रेकॉर्ड",
+    "selectHint": "सामील किंवा काढण्यासाठी रेकॉर्डवर क्लिक करा",
+    "records": {
+      "clinic": {
+        "title": "क्लिनिक चिठ्ठी",
+        "source": "सनराइज प्रायमरी क्लिनिक",
+        "meta": "प्रिस्क्रिप्शन · 20 जाने 2026"
+      },
+      "lab": {
+        "title": "लॅब रिपोर्ट",
+        "source": "एपेक्स डायग्नोस्टिक लॅब",
+        "meta": "ब्लड पॅनेल · 10 मार्च 2026"
+      },
+      "discharge": {
+        "title": "डिस्चार्ज PDF",
+        "source": "जिल्हा रुग्णालय",
+        "meta": "रुग्णालय सारांश · 14 मार्च 2026"
+      }
     },
-    "detail": {
-      "metformin250": "मेटफॉर्मिन 250 mg",
-      "metformin500": "मेटफॉर्मिन 500 mg",
-      "hemoglobinValue": "हिमोग्लोबिन 10.2 g/dL",
-      "hemoglobinBaseline": "हिमोग्लोबिन 11.4 g/dL"
+    "vaultTitle": "MedPass व्हॉल्ट",
+    "patientOwned": "रुग्णाच्या मालकीचे",
+    "switchLabel": "डॉक्टर प्रवेश बदला",
+    "on": "चालू",
+    "off": "बंद",
+    "doctorView": "डॉक्टर व्ह्यू",
+    "duration": "फक्त 1 तास",
+    "revokedStatus": "प्रवेश रद्द",
+    "noRecordsStatus": "रेकॉर्ड नाही",
+    "sharingCount": "{{total}} पैकी {{count}} रेकॉर्ड शेअर केले",
+    "qrTitle": "डेमो सुरक्षित प्रवेश QR कोड",
+    "accessKey": "सुरक्षित प्रवेश की",
+    "revoke": "रद्द करा",
+    "restore": "प्रवेश पूर्ववत करा",
+    "logPrefix": "प्रवेश लॉग",
+    "log": {
+      "initial": "QR की सक्रिय · {{total}} पैकी {{count}} रेकॉर्ड शेअर केले",
+      "recordAdded": "{{name}} जोडले ({{total}} पैकी {{count}} शेअर केले)",
+      "recordRemoved": "{{name}} काढले ({{total}} पैकी {{count}} शेअर केले)",
+      "accessRestored": "डॉक्टर प्रवेश पूर्ववत ({{total}} पैकी {{count}} शेअर केले)",
+      "accessRevoked": "रुग्णाने डॉक्टर प्रवेश रद्द केला"
     }
   },
   "steps": {
