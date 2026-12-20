@@ -106,6 +106,7 @@ describe('validate middleware and error mapping', () => {
         MONGODB_URI: 'mongodb://example.test/db',
         SUPABASE_URL: 'https://abc.supabase.co',
         SUPABASE_SERVICE_ROLE_KEY: 'key',
+        ENCRYPTION_MASTER_KEY: Buffer.alloc(32, 7).toString('base64'),
         CORS_ORIGINS: 'https://medivault.example.app',
       }),
     )

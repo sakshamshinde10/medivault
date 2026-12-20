@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { fieldEncryptionPlugin } from '../../lib/crypto/fieldEncryption.js'
 import { cleanJson, prefixedId } from '../../lib/ids.js'
 
 /*
@@ -68,6 +69,24 @@ const consultationSchema = new mongoose.Schema(
   opts,
 )
 consultationSchema.index({ patientId: 1, status: 1 })
+consultationSchema.plugin(fieldEncryptionPlugin, {
+  fields: [
+    'complaint',
+    'symptoms',
+    'symptomDuration',
+    'medicalHistory',
+    'knownAllergies',
+    'currentMedications',
+    'observations',
+    'examinationNotes',
+    'diagnosis',
+    'assessment',
+    'plan',
+    'additionalNotes',
+    'amendments[].text',
+    'amendments[].reason',
+  ],
+})
 export const Consultation = mongoose.model('Consultation', consultationSchema)
 
 const medicineSchema = new mongoose.Schema(
@@ -133,6 +152,28 @@ const prescriptionSchema = new mongoose.Schema(
   opts,
 )
 prescriptionSchema.index({ patientId: 1, status: 1 })
+prescriptionSchema.plugin(fieldEncryptionPlugin, {
+  fields: [
+    'diagnosis',
+    'advice',
+    'medicines[].name',
+    'medicines[].genericName',
+    'medicines[].brandName',
+    'medicines[].strength',
+    'medicines[].form',
+    'medicines[].dose',
+    'medicines[].route',
+    'medicines[].frequency',
+    'medicines[].duration',
+    'medicines[].quantity',
+    'medicines[].instructions',
+    'laboratoryTests[].testName',
+    'laboratoryTests[].category',
+    'laboratoryTests[].reason',
+    'laboratoryTests[].clinicalIndication',
+    'laboratoryTests[].instructions',
+  ],
+})
 export const Prescription = mongoose.model('Prescription', prescriptionSchema)
 
 const testSchema = new mongoose.Schema(

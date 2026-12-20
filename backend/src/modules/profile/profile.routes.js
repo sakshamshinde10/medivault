@@ -1,10 +1,19 @@
 import { Router } from 'express'
 import { asyncHandler } from '../../lib/asyncHandler.js'
+import { encryptFieldsInDoc } from '../../lib/crypto/fieldEncryption.js'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { validate } from '../../middleware/validate.js'
 import { User } from '../auth/user.model.js'
 import { PatientProfile, profileJson } from './profile.model.js'
 import { preferencesSchema, profileSchema } from './profile.schema.js'
+
+const PROFILE_ENCRYPTED_FIELDS = [
+  'conditions[]',
+  'allergies[]',
+  'medications[]',
+  'surgeries[]',
+  'hospitalisations[]',
+]
 
 const defaultPreferences = (user, profile) => ({
   preferredLanguage: profile?.preferredLanguage ?? user?.preferences?.preferredLanguage ?? 'en',
@@ -32,14 +41,18 @@ export function profileRoutes(config) {
         'completedAt',
       )
       const accessibility = [...new Set(req.body.accessibility ?? [])]
-      const profile = await PatientProfile.findOneAndUpdate(
-        { patientId: req.auth.id },
+      const payload = encryptFieldsInDoc(
         {
           ...req.body,
           accessibility,
           patientId: req.auth.id,
           completedAt: existing?.completedAt ?? new Date(),
         },
+        PROFILE_ENCRYPTED_FIELDS,
+      )
+      const profile = await PatientProfile.findOneAndUpdate(
+        { patientId: req.auth.id },
+        payload,
         { upsert: true, returnDocument: 'after', runValidators: true, setDefaultsOnInsert: true },
       )
       // Keep lightweight User.preferences synced with the full profile.

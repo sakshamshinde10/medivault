@@ -35,6 +35,7 @@ describe('loadConfig', () => {
       MONGODB_URI: 'mongodb+srv://u:p@cluster.example.net',
       SUPABASE_URL: 'https://abc.supabase.co',
       SUPABASE_SERVICE_ROLE_KEY: 'key',
+      ENCRYPTION_MASTER_KEY: Buffer.alloc(32, 7).toString('base64'),
       CORS_ORIGINS: 'https://medivault.example.app',
     }
 
@@ -48,6 +49,7 @@ describe('loadConfig', () => {
       ['MONGODB_URI', { MONGODB_URI: '' }],
       ['SUPABASE_URL', { SUPABASE_URL: '' }],
       ['SUPABASE_SERVICE_ROLE_KEY', { SUPABASE_SERVICE_ROLE_KEY: '' }],
+      ['ENCRYPTION_MASTER_KEY', { ENCRYPTION_MASTER_KEY: '' }],
       ['CORS_ORIGINS', { CORS_ORIGINS: 'http://localhost:5173' }],
       ['CORS_ORIGINS', { CORS_ORIGINS: 'https://*.example.app' }],
     ])('rejects a missing or unsafe %s', (name, over) => {

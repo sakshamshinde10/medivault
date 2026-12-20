@@ -7,6 +7,8 @@ import pino from 'pino'
 import pinoHttp from 'pino-http'
 import { createAiProviders } from './ai/providers/factory.js'
 import { createMemoryVectorStore, createSupabaseVectorStore } from './ai/retrieval/vectorStore.js'
+import { createEncryptedStorage } from './lib/encryptedStorage.js'
+import { createKeyManager, setKeyManager } from './lib/crypto/kms.js'
 import { createJobQueue } from './lib/jobQueue.js'
 import { createSupabaseStorage } from './lib/supabaseStorage.js'
 import { createLocalStorage } from './lib/storage.js'
@@ -37,13 +39,20 @@ import { systemRoutes } from './modules/system/system.routes.js'
 export function createApp(config, deps = {}) {
   const logger = deps.logger ?? pino({ level: config.logLevel })
 
+  // Initialize envelope-encryption KeyManagementService from validated env config.
+  if (config.encryption) {
+    setKeyManager(createKeyManager({ env: config.env, ...config.encryption }))
+  }
+
   const queue = deps.queue ?? createJobQueue(2)
   const { url: supaUrl, serviceKey, bucket } = config.supabase
-  const storage =
+  const rawStorage =
     deps.storage ??
     (supaUrl && serviceKey
       ? createSupabaseStorage({ url: supaUrl, serviceKey, bucket })
       : createLocalStorage(config.uploadDir))
+  // All uploaded medical files are encrypted with AES-256-GCM before storage.
+  const storage = deps.storage ? rawStorage : createEncryptedStorage(rawStorage)
   const { extractor, textProvider, usage: aiUsage } = createAiProviders(config, {
     logger,
     override: deps.extractor,

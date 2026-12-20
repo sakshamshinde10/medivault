@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { fieldEncryptionPlugin } from '../../lib/crypto/fieldEncryption.js'
 import { prefixedId } from '../../lib/ids.js'
 
 const list = { type: [String], default: [] }
@@ -32,6 +33,10 @@ const profileSchema = new mongoose.Schema(
   },
   { timestamps: true },
 )
+
+profileSchema.plugin(fieldEncryptionPlugin, {
+  fields: ['conditions[]', 'allergies[]', 'medications[]', 'surgeries[]', 'hospitalisations[]'],
+})
 
 export const PatientProfile =
   mongoose.models.PatientProfile ?? mongoose.model('PatientProfile', profileSchema)

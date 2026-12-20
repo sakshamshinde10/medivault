@@ -37,6 +37,10 @@ const schema = z
     SUPABASE_BUCKET: z.string().default('documents'),
     MAX_UPLOAD_MB: z.coerce.number().min(1).max(25).default(15),
     JWT_ACCESS_SECRET: optional(z.string().min(32, 'must be at least 32 characters')),
+    // AES-256-GCM envelope encryption KEK (32 bytes base64 or 64-char hex). Required in production.
+    ENCRYPTION_MASTER_KEY: optional(z.string().min(32)),
+    ENCRYPTION_KEY_ID: z.string().default('v1'),
+    ENCRYPTION_PREVIOUS_KEYS: optional(z.string()),
     ACCESS_TOKEN_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
     SESSION_IDLE_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
     SESSION_MAX_MINUTES: z.coerce.number().int().min(1).max(480).default(60),
@@ -56,6 +60,7 @@ const schema = z
     need(v.MONGODB_URI, 'MONGODB_URI', 'is required in production')
     need(v.SUPABASE_URL, 'SUPABASE_URL', 'is required in production (file storage and search)')
     need(v.SUPABASE_SERVICE_ROLE_KEY, 'SUPABASE_SERVICE_ROLE_KEY', 'is required in production')
+    need(v.ENCRYPTION_MASTER_KEY, 'ENCRYPTION_MASTER_KEY', 'is required in production (32-byte base64/hex)')
     const origins = v.CORS_ORIGINS.split(',')
       .map((s) => s.trim())
       .filter(Boolean)
@@ -99,6 +104,11 @@ export function loadConfig(source = process.env) {
     chatProvider: env.AI_CHAT_PROVIDER,
     medicine: { externalLookup: env.MEDICINE_EXTERNAL_LOOKUP },
     uploadDir: env.UPLOAD_DIR,
+    encryption: Object.freeze({
+      masterKey: env.ENCRYPTION_MASTER_KEY,
+      keyId: env.ENCRYPTION_KEY_ID,
+      previousKeysJson: env.ENCRYPTION_PREVIOUS_KEYS,
+    }),
     supabase: {
       url: env.SUPABASE_URL,
       serviceKey: env.SUPABASE_SERVICE_ROLE_KEY,

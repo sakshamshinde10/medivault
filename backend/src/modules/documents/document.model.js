@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { fieldEncryptionPlugin } from '../../lib/crypto/fieldEncryption.js'
 import { cleanJson, prefixedId } from '../../lib/ids.js'
 
 const fieldSchema = new mongoose.Schema(
@@ -55,6 +56,18 @@ const documentSchema = new mongoose.Schema(
 // A patient cannot store the exact same active file twice.
 documentSchema.index({ patientId: 1, sha256: 1 }, { unique: true })
 documentSchema.index({ patientId: 1, date: -1 })
+
+// Transparent AES-256-GCM envelope encryption for confidential medical fields.
+documentSchema.plugin(fieldEncryptionPlugin, {
+  fields: [
+    'facility',
+    'sourceText[]',
+    'fields[].value',
+    'fields[].original',
+    'fields[].unit',
+    'fields[].reference',
+  ],
+})
 
 export const MedicalDocument = mongoose.model('MedicalDocument', documentSchema)
 

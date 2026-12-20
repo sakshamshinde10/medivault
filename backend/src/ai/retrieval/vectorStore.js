@@ -1,3 +1,5 @@
+import { decryptString, encryptString } from '../../lib/crypto/envelope.js'
+
 /**
  * Vector stores share one interface. Every call is scoped to a patient: there is no way to search
  * or list across patients.
@@ -105,7 +107,8 @@ export function createSupabaseVectorStore({ url, serviceKey, fetchImpl = fetch }
             patient_id: patientId,
             document_id: documentId,
             doc_hash: hash,
-            content: r.content,
+            // Encrypt chunk text with AES-256-GCM before persisting to Supabase pgvector.
+            content: encryptString(r.content),
             embedding: `[${r.embedding.join(',')}]`,
           })),
         ),
@@ -123,7 +126,7 @@ export function createSupabaseVectorStore({ url, serviceKey, fetchImpl = fetch }
       return (await res.json()).map((r) => ({
         id: r.id,
         documentId: r.document_id,
-        content: r.content,
+        content: decryptString(r.content),
         similarity: r.similarity,
       }))
     },
