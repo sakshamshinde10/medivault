@@ -67,25 +67,63 @@
     }
   },
   "preview": {
-    "window": "हेल्थ टाइमलाइन पूर्वावलोकन",
-    "heading": "हेल्थ टाइमलाइन",
-    "patient": "डेमो मरीज़",
-    "conflictTitle": "दवा की खुराक में अंतर",
-    "conflictBody": "प्रिस्क्रिप्शन में मेटफॉर्मिन 500 mg है, जबकि डिस्चार्ज सारांश में 250 mg।",
-    "conflictAction": "अपने डॉक्टर के साथ देखें",
-    "hemoglobin": "हीमोग्लोबिन",
-    "unit": "g/dL",
-    "refRange": "संदर्भ 12 – 16",
-    "events": {
-      "dischargeSummary": "डिस्चार्ज सारांश",
-      "bloodReport": "रक्त जाँच रिपोर्ट",
-      "prescription": "प्रिस्क्रिप्शन"
+    "window": "MedPass हेल्थ पासपोर्ट पूर्वावलोकन",
+    "cardTitle": "MedPass · हेल्थ पासपोर्ट",
+    "verifiedBadge": "डेमो सत्यापित · XXXX-4821",
+    "holderLabel": "धारक",
+    "holderName": "अरुण शर्मा",
+    "passportIdLabel": "पासपोर्ट आईडी",
+    "allergy": "एलर्जी: धूल और पराग",
+    "bloodGroup": "रक्त समूह: O+",
+    "trustBadge": "एन्क्रिप्टेड पासपोर्ट · रोगी नियंत्रित",
+    "qrActive": "सक्रिय · 59 मिनट में समाप्त",
+    "qrRevoked": "एक्सेस रद्द",
+    "qrTitle": "डेमो डॉक्टर एक्सेस QR कोड",
+    "qrLabel": "डॉक्टर एक्सेस कुंजी",
+    "revoke": "रद्द करें",
+    "restore": "पुनर्स्थापित करें"
+  },
+  "vaultFlow": {
+    "recordsLabel": "आपके वॉल्ट में आने वाले मेडिकल रिकॉर्ड",
+    "selectHint": "शामिल या हटाने के लिए रिकॉर्ड पर क्लिक करें",
+    "records": {
+      "clinic": {
+        "title": "क्लिनिक पर्ची",
+        "source": "सनराइज प्राइमरी क्लिनिक",
+        "meta": "प्रिस्क्रिप्शन · 20 जन 2026"
+      },
+      "lab": {
+        "title": "लैब रिपोर्ट",
+        "source": "एपेक्स डायग्नोस्टिक लैब",
+        "meta": "ब्लड पैनल · 10 मार्च 2026"
+      },
+      "discharge": {
+        "title": "डिस्चार्ज PDF",
+        "source": "जिला अस्पताल",
+        "meta": "अस्पताल सारांश · 14 मार्च 2026"
+      }
     },
-    "detail": {
-      "metformin250": "मेटफॉर्मिन 250 mg",
-      "metformin500": "मेटफॉर्मिन 500 mg",
-      "hemoglobinValue": "हीमोग्लोबिन 10.2 g/dL",
-      "hemoglobinBaseline": "हीमोग्लोबिन 11.4 g/dL"
+    "vaultTitle": "MedPass वॉल्ट",
+    "patientOwned": "रोगी-स्वामित्व",
+    "switchLabel": "डॉक्टर एक्सेस बदलें",
+    "on": "चालू",
+    "off": "बंद",
+    "doctorView": "डॉक्टर व्यू",
+    "duration": "केवल 1 घंटा",
+    "revokedStatus": "एक्सेस रद्द",
+    "noRecordsStatus": "कोई रिकॉर्ड नहीं",
+    "sharingCount": "{{total}} में से {{count}} रिकॉर्ड साझा",
+    "qrTitle": "डेमो सुरक्षित एक्सेस QR कोड",
+    "accessKey": "सुरक्षित एक्सेस कुंजी",
+    "revoke": "रद्द करें",
+    "restore": "एक्सेस बहाल करें",
+    "logPrefix": "एक्सेस लॉग",
+    "log": {
+      "initial": "QR कुंजी सक्रिय · {{total}} में से {{count}} रिकॉर्ड साझा",
+      "recordAdded": "{{name}} जोड़ा गया ({{total}} में से {{count}} साझा)",
+      "recordRemoved": "{{name}} हटाया गया ({{total}} में से {{count}} साझा)",
+      "accessRestored": "डॉक्टर एक्सेस बहाल ({{total}} में से {{count}} साझा)",
+      "accessRevoked": "रोगी द्वारा डॉक्टर एक्सेस रद्द किया गया"
     }
   },
   "steps": {

@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next'
 import { CtaBand } from '@/components/public/CtaBand'
 import { HeroPreview } from '@/components/public/HeroPreview'
 import { RevealGroup } from '@/components/public/RevealGroup'
+import { VaultFlowDiagram } from '@/components/public/VaultFlowDiagram'
 import { Button } from '@/components/ui/button'
 import { featureList, steps } from '@/features/public/content'
 import { revealTextBlocks } from '@/lib/animations/textAnimations'
@@ -174,14 +175,19 @@ function How() {
   const { t } = useTranslation('public')
   return (
     <section className="relative overflow-hidden border-y border-line bg-gradient-to-b from-canvas to-subtle/60">
-      <div className="container-page section-y">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="text-eyebrow">{t('home.how.eyebrow')}</p>
-          <h2 className="mt-3 text-h1 tracking-tight text-navy-900">{t('home.how.title')}</h2>
-          <p className="mt-3 text-body-lg text-muted">{t('home.how.intro')}</p>
+      <div className="mx-auto w-full max-w-[90rem] px-5 py-16 md:py-24 lg:px-8">
+        <div className="grid items-center gap-12 xl:grid-cols-[minmax(16rem,19rem)_1fr] xl:gap-12">
+          <div>
+            <p className="text-eyebrow">{t('home.how.eyebrow')}</p>
+            <h2 className="mt-3 text-h1 tracking-tight text-navy-900">{t('home.how.title')}</h2>
+            <p className="mt-4 text-body-lg leading-relaxed text-muted">{t('home.how.intro')}</p>
+          </div>
+          <div className="min-w-0">
+            <VaultFlowDiagram />
+          </div>
         </div>
 
-        <RevealGroup as="ol" className="relative mt-14 grid gap-6 md:grid-cols-4 md:gap-5">
+        <RevealGroup as="ol" className="relative mt-16 grid gap-6 md:grid-cols-4 md:gap-5">
           {/* Continuous desktop timeline connector */}
           <span
             aria-hidden="true"

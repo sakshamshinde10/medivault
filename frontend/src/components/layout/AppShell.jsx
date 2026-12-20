@@ -82,7 +82,7 @@ function PatientFrame() {
     >
       <AnimatedSidebarRail
         logo={<Logo to="/app" />}
-        collapsedLogo={<LogoMark className="mx-auto size-9" />}
+        collapsedLogo={<LogoMark className="mx-auto size-11" />}
         items={patientNav}
         label={t('nav.label')}
         translate={t}

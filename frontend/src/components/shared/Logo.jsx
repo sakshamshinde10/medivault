@@ -7,7 +7,7 @@ export function LogoMark({ className }) {
     <img
       src="/images/medpass-icon.png"
       alt="MedPass"
-      className={cn('h-8 w-auto shrink-0 object-contain', className)}
+      className={cn('h-10 w-auto shrink-0 object-contain', className)}
     />
   )
 }
@@ -22,7 +22,7 @@ export function Logo({ to = '/', className, tone = 'dark' }) {
     <Link
       to={to}
       className={cn(
-        'inline-flex min-h-10 items-center gap-2 rounded-md focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:outline-none',
+        'inline-flex min-h-10 items-center gap-2.5 rounded-md focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:outline-none',
         className,
       )}
       aria-label="MedPass"
@@ -31,11 +31,11 @@ export function Logo({ to = '/', className, tone = 'dark' }) {
         src="/images/medpass-icon.png"
         alt=""
         aria-hidden="true"
-        className="h-7 w-auto shrink-0 object-contain sm:h-8"
+        className="h-9 w-auto shrink-0 object-contain sm:h-10"
       />
       <span
         className={cn(
-          'text-[19px] leading-none font-extrabold tracking-[-0.03em] sm:text-[21px]',
+          'text-[22px] leading-none font-extrabold tracking-[-0.03em] sm:text-[23px]',
           tone === 'light' ? 'text-white' : 'text-navy-900',
         )}
       >
