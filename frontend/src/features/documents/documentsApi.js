@@ -86,6 +86,12 @@ export const documentsApi = baseApi.injectEndpoints({
         }
       },
     }),
+
+    // Soft-deletes a patient-uploaded document and purges its embeddings and storage file.
+    deleteDocument: build.mutation({
+      query: (documentId) => ({ url: `/documents/${documentId}`, method: 'DELETE' }),
+      invalidatesTags: [LIST, 'Timeline', 'Flag', 'LabTrend', 'Dashboard', 'Record'],
+    }),
   }),
 })
 
@@ -96,4 +102,5 @@ export const {
   useRetryDocumentMutation,
   useUpdateFieldMutation,
   useConfirmDocumentMutation,
+  useDeleteDocumentMutation,
 } = documentsApi

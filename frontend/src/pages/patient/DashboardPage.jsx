@@ -17,6 +17,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/feedback/EmptyState'
 import { ErrorState } from '@/components/feedback/ErrorState'
+import { PatientIdentityHeader } from '@/components/medical/MedicalHighlights'
 import { PageHeader, SectionCard, StatCard } from '@/components/shared/surfaces'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -25,6 +26,7 @@ import { selectUser } from '@/features/auth/authSlice'
 import { displayStatus } from '@/features/documents/documentStatus'
 import { DocumentRow } from '@/features/documents/components/DocumentRow'
 import { useGetDashboardQuery } from '@/features/health/healthApi'
+import { DoctorSyncPanel } from '@/features/prescriptions/DoctorSyncPanel'
 import { useGetSharesQuery } from '@/features/sharing/sharingApi'
 import { staggerIn } from '@/lib/animations/entrance'
 import { useGsapContext } from '@/lib/animations/useGsapContext'
@@ -166,7 +168,16 @@ export default function DashboardPage() {
         }
       />
 
-      <div className="mt-8">
+      <div className="mt-8 space-y-6">
+        {user && (
+          <PatientIdentityHeader
+            name={user.name}
+            patientCode={user.patientCode}
+            dateLabel="Updated"
+            date={new Date().toISOString()}
+          />
+        )}
+        <DoctorSyncPanel />
         {isLoading && <DashboardSkeleton />}
         {isError && (
           <Card>

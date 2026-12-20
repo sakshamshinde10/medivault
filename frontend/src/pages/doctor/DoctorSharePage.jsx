@@ -11,6 +11,7 @@ import {
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ErrorState } from '@/components/feedback/ErrorState'
+import { PatientIdentityHeader } from '@/components/medical/MedicalHighlights'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -100,24 +101,34 @@ function Viewer({ shareId }) {
 
       <p className="mt-2 text-caption text-muted">{t('viewer.protectNote')}</p>
 
-      <header className="mt-5 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-h1">{data.patientName}</h1>
-          <p className="mt-1 text-body text-muted">
-            {t('share.until', { date: formatDateTime(data.expiresAt, lang) })}
-          </p>
-          <p className="mt-0.5 text-body text-muted">
-            {data.purpose ? t('share.purpose', { purpose: data.purpose }) : t('share.noPurpose')}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Badge tone="info">
-            <Eye aria-hidden="true" />
-            {td('share.readOnly')}
-          </Badge>
-          <StatusBadge status="active" />
-        </div>
-      </header>
+      <div className="mt-5">
+        <PatientIdentityHeader
+          variant="dark"
+          name={data.patientName}
+          patientCode={overview.data?.share?.patientCode ?? overview.data?.patient?.patientCode}
+          age={overview.data?.patient?.age}
+          gender={overview.data?.patient?.gender}
+          bloodGroup={overview.data?.patient?.bloodGroup}
+          dateLabel="Access expires"
+          date={data.expiresAt}
+          allergies={overview.data?.allergies}
+          currentMedications={overview.data?.medications}
+          actions={
+            <div className="flex flex-wrap gap-2">
+              <Badge tone="info">
+                <Eye aria-hidden="true" />
+                {td('share.readOnly')}
+              </Badge>
+              <StatusBadge status="active" />
+            </div>
+          }
+        />
+        <p className="mt-2 text-small text-muted">
+          {data.purpose ? t('share.purpose', { purpose: data.purpose }) : t('share.noPurpose')}
+          {' · '}
+          {t('share.until', { date: formatDateTime(data.expiresAt, lang) })}
+        </p>
+      </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
         <Button asChild>

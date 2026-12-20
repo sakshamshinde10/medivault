@@ -2,6 +2,14 @@ import { AlertOctagon, ExternalLink, Info } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { useTranslation } from 'react-i18next'
+import {
+  AllergyIndicator,
+  MedicalCauseSection,
+  MedicalDateBadge,
+  PrimaryDiagnosisBadge,
+  SourceInformationBadge,
+} from '@/components/medical/MedicalHighlights'
+import { getTermContext } from '@/components/medical/medicalGlossary'
 import { ClinicStatusBadge, SourceBadge } from '@/components/shared/ClinicStatus'
 import { Card, CardContent } from '@/components/ui/card'
 import { formatDate } from '@/lib/date/format'
@@ -40,23 +48,33 @@ function Section({ id, title, note, children }) {
 
 const Empty = ({ children }) => <p className="text-body text-muted">{children}</p>
 
-function Facts({ items, lang, render }) {
+function Facts({ items, render }) {
   return (
     <ul className="divide-y divide-line">
       {items.map((item, i) => (
         <li
           key={`${item.name}-${i}`}
-          className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5"
+          className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2.5"
         >
           <div className="min-w-0">
-            <p className="text-body font-semibold text-ink">{item.name}</p>
-            <p className="text-small text-muted">
+            <p className="text-body font-semibold text-navy-900">{item.name}</p>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-small text-muted">
               {render?.(item)}
-              {item.date && formatDate(item.date, lang)}
-            </p>
+              {item.date && <MedicalDateBadge label="Date" date={item.date} />}
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <SourceBadge source={item.source} />
+            <SourceInformationBadge
+              source={
+                item.source === 'confirmed'
+                  ? 'patientConfirmed'
+                  : item.source === 'patient'
+                    ? 'patientReported'
+                    : item.source === 'doctor'
+                      ? 'doctorEntered'
+                      : 'aiExtracted'
+              }
+            />
             <OriginalLink documentId={item.documentId} />
           </div>
         </li>
@@ -90,21 +108,47 @@ export function PatientOverview({ overview, shareId }) {
           {t('overview.allergies')}
         </h3>
         {o.allergies.length > 0 ? (
-          <ul className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <AllergyIndicator allergies={o.allergies.map((a) => a.name)} />
             {o.allergies.map((a) => (
-              <li
+              <span
                 key={a.name}
                 className="flex items-center gap-2 rounded-full border border-conflict-line bg-surface px-3 py-1 text-small font-semibold text-conflict-fg"
               >
                 {a.name}
                 <SourceBadge source={a.source} />
-              </li>
+              </span>
             ))}
-          </ul>
+          </div>
         ) : (
           <p className="mt-2 text-body text-muted">{profileNote ?? t('overview.noAllergies')}</p>
         )}
       </section>
+
+      {o.conditions?.length > 0 && (() => {
+        const primaryCond = o.conditions[0]
+        const ctx = getTermContext(primaryCond.name)
+        if (!ctx) return null
+        return (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <PrimaryDiagnosisBadge diagnosis={primaryCond.name} label="Recorded Condition" />
+              {primaryCond.date && <MedicalDateBadge label="Recorded on" date={primaryCond.date} />}
+            </div>
+            <MedicalCauseSection
+              condition={primaryCond.name}
+              commonCauses={ctx.commonCauses}
+              contributingFactors={ctx.contributingFactors}
+              recordFindings={[
+                `Your records mention ${primaryCond.name}${primaryCond.date ? ` (dated ${formatDate(primaryCond.date, lang)})` : ''}.`,
+              ]}
+              missingInfo={[
+                'A confirmed underlying cause has not been recorded in the shared documents.',
+              ]}
+            />
+          </div>
+        )
+      })()}
 
       {o.patient && (
         <p className="text-small text-muted">

@@ -1,5 +1,9 @@
 import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import {
+  MedicalDateBadge,
+  SourceInformationBadge,
+} from '@/components/medical/MedicalHighlights'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { IconChip } from '@/components/shared/surfaces'
 import { documentTypeIcon, documentTypeTone } from '@/features/documents/documentTypes'
@@ -38,13 +42,17 @@ export function RecordCard({ event, onOpen }) {
         />
         <div className="flex items-start justify-between gap-3">
           <IconChip icon={Icon} tone={conflict ? 'red' : tone} />
-          <div className="text-right">
+          <div className="flex flex-col items-end gap-1">
             <p className="text-eyebrow !text-muted">{typeLabel}</p>
-            <p className="text-figure text-small font-bold text-ink">{date}</p>
+            <MedicalDateBadge
+              label={event.source === 'doctorEntered' ? 'Issued' : 'Date'}
+              date={event.date}
+              tone={event.source === 'doctorEntered' ? 'teal' : 'navy'}
+            />
           </div>
         </div>
 
-        <h3 className="mt-4 line-clamp-2 text-h4 text-ink">{event.title}</h3>
+        <h3 className="mt-4 line-clamp-2 text-h4 font-bold text-navy-900">{event.title}</h3>
         {event.facility && (
           <p className="mt-0.5 truncate text-small text-muted">{event.facility}</p>
         )}
@@ -63,8 +71,21 @@ export function RecordCard({ event, onOpen }) {
           </dl>
         )}
 
-        <div className="mt-auto flex items-center justify-between gap-2 pt-4">
-          <StatusBadge status={event.status} />
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <SourceInformationBadge
+              source={
+                event.source === 'doctorEntered'
+                  ? 'doctorEntered'
+                  : conflict
+                    ? 'conflict'
+                    : event.status === 'confirmed'
+                      ? 'patientConfirmed'
+                      : 'aiExtracted'
+              }
+            />
+            <StatusBadge status={event.status} />
+          </div>
           <ChevronRight
             className="size-4 text-faint transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-teal-700"
             aria-hidden="true"

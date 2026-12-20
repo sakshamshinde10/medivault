@@ -12,8 +12,9 @@ const MALE_HEMOGLOBIN = { low: 13, high: 17 }
 const isVerified = (f) => f.state === 'confirmed' || f.state === 'edited'
 const isUsable = (f) => f.state !== 'rejected' && f.value != null && f.value !== ''
 
-/** Documents that can feed the health views: read successfully (not processing, not failed). */
-export const readable = (docs) => docs.filter((d) => !['processing', 'failed'].includes(d.status))
+/** Documents that can feed the health views: active (not deleted) and read successfully. */
+export const readable = (docs) =>
+  docs.filter((d) => !d.deletedAt && !['processing', 'failed'].includes(d.status))
 
 export const positionOf = (value, { low, high }) =>
   value < low ? 'below' : value > high ? 'above' : 'within'

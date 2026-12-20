@@ -5,7 +5,7 @@ import { ProcessingError } from '../../lib/processingError.js'
 import { DATE_KEYS } from '../../ai/extraction/catalog.js'
 import { parseLooseDate, plausibleDate } from '../../ai/extraction/dates.js'
 import { normaliseExtraction } from '../../ai/extraction/normalise.js'
-import { MedicalDocument, deriveStatus } from './document.model.js'
+import { DocumentAudit, MedicalDocument, deriveStatus } from './document.model.js'
 
 const MAX_DOCUMENTS = 300
 
@@ -61,11 +61,11 @@ export function createDocumentService({
     if (!mimeType) {
       throw new AppError(415, 'Only PDF, JPG or PNG files are accepted.', 'UNSUPPORTED_TYPE')
     }
-    if ((await MedicalDocument.countDocuments({ patientId })) >= MAX_DOCUMENTS) {
+    if ((await MedicalDocument.countDocuments({ patientId, deletedAt: null })) >= MAX_DOCUMENTS) {
       throw new AppError(409, 'You have reached the document limit.', 'DOCUMENT_LIMIT')
     }
     const sha256 = createHash('sha256').update(file.buffer).digest('hex')
-    const existing = await MedicalDocument.findOne({ patientId, sha256 }).select('_id')
+    const existing = await MedicalDocument.findOne({ patientId, sha256, deletedAt: null }).select('_id')
     if (existing) {
       throw new AppError(409, 'This file is already in your records.', 'DUPLICATE', {
         documentId: existing._id,
@@ -97,13 +97,20 @@ export function createDocumentService({
       }
       throw err
     }
+    await DocumentAudit.create({
+      patientId,
+      documentId: doc._id,
+      action: 'uploaded',
+      title: doc.fileName,
+      sha256,
+    }).catch((err) => logger?.warn({ err: err.message }, 'document upload audit failed'))
     enqueue(doc._id)
     return doc
   }
 
   async function getOwned(patientId, documentId) {
-    // The patient id is part of the query: another patient's document is simply "not found".
-    const doc = await MedicalDocument.findOne({ _id: documentId, patientId })
+    // The patient id and active flag are part of the query: deleted or other patients' docs are 404.
+    const doc = await MedicalDocument.findOne({ _id: documentId, patientId, deletedAt: null })
     if (!doc) throw notFound('Document not found.')
     return doc
   }
@@ -165,12 +172,29 @@ export function createDocumentService({
 
   async function remove(patientId, documentId) {
     const doc = await getOwned(patientId, documentId)
-    await MedicalDocument.deleteOne({ _id: doc._id, patientId })
+    const deletedAt = new Date()
+    const originalSha256 = doc.originalSha256 ?? doc.sha256
+    const fileKey = doc.fileKey
+    // Soft-delete immediately hides the document everywhere while preserving audit history.
+    // Suffix sha256 so the patient may re-upload the exact same file later without an index conflict.
+    doc.deletedAt = deletedAt
+    doc.deletedBy = patientId
+    doc.originalSha256 = originalSha256
+    doc.sha256 = `${originalSha256}:deleted:${deletedAt.getTime()}`
+    await doc.save()
+    await DocumentAudit.create({
+      patientId,
+      documentId: doc._id,
+      action: 'deleted',
+      title: doc.title ?? doc.fileName,
+      sha256: originalSha256,
+      at: deletedAt,
+    }).catch((err) => logger?.warn({ err: err.message }, 'document delete audit failed'))
     try {
-      await storage.remove(doc.fileKey)
+      await storage.remove(fileKey)
     } catch (err) {
       logger?.warn(
-        { documentId: doc._id, fileKey: doc.fileKey, err: err.message },
+        { documentId: doc._id, fileKey, err: err.message },
         'orphan file could not be deleted from storage',
       )
     }
@@ -180,7 +204,7 @@ export function createDocumentService({
   /** After a restart nothing is running, so anything still "processing" was interrupted. */
   const recoverInterrupted = () =>
     MedicalDocument.updateMany(
-      { status: 'processing' },
+      { status: 'processing', deletedAt: null },
       { status: 'failed', failureCode: 'INTERRUPTED' },
     )
 

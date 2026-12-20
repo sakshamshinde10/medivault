@@ -186,7 +186,7 @@ export function createSessionService({ config, now = () => new Date(), shares, s
     if (!session.documentIds.includes(documentId) || !share.documentIds.includes(documentId)) {
       throw forbidden('This document is not part of the share.')
     }
-    const doc = await MedicalDocument.findOne({ _id: documentId, patientId: share.patientId })
+    const doc = await MedicalDocument.findOne({ _id: documentId, patientId: share.patientId, deletedAt: null })
     if (!doc) throw notFound('Document not found.')
     if (!storage) throw new AppError(404, 'The original file is not available.', 'NO_FILE')
     return { mimeType: doc.mimeType, stream: await storage.stream(doc.fileKey) }

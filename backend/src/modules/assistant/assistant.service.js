@@ -6,46 +6,112 @@ import { Conflict } from '../health/conflict.model.js'
 import { labReference, parseRange, positionOf, readable } from '../health/derive.js'
 import { PatientProfile } from '../profile/profile.model.js'
 import { buildEvidence, buildRecordCatalog } from './evidence.js'
-import {
-  ANSWER_SYSTEM_PROMPT,
-  UNDERSTAND_SYSTEM_PROMPT,
-  buildAnswerPrompt,
-  buildUnderstandPrompt,
-} from './prompt.js'
+import { ANSWER_SYSTEM_PROMPT, buildAnswerPrompt } from './prompt.js'
 
-const TOP_K = 6
+const TOP_K = 4
 const MIN_SIMILARITY = 0.35
-const ALLOWED_KINDS = new Set([
-  'patient_records',
-  'general_education',
-  'mixed',
-  'clarification_needed',
-])
-const ALLOWED_DOMAINS = new Set([
-  'profile',
-  'bloodGroup',
-  'allergies',
-  'labs',
-  'medications',
-  'conditions',
-  'hospitalVisits',
-  'documents',
-  'conflicts',
-  'missingInfo',
-])
 const ALLOWED_LANGS = new Set(['en', 'hi', 'mr'])
+
+// Lightweight retrieval-scope hints (ONLY chooses which DB slices / vector search to load —
+// NEVER generates answers or templates; Gemini always produces every response dynamically).
+const URGENT_HINT =
+  /chest pain|can.?t breathe|cannot breathe|difficulty breathing|short(ness)? of breath|unconscious|severe bleeding|heart attack|stroke|seizure|suicid|overdose|सीने में दर्द|सांस (लेने|नहीं)|छातीत दुखत|श्वास घेता/i
+const GENERAL_HINT =
+  /^(what is|what are|what causes|why does|why do|how do|how can|how to|is it normal|can i|should i|symptoms of|treatment for|cure for|क्या है|कैसे|क्यों|म्हणजे काय|कसे|का होते)/i
+const PERSONAL_HINT =
+  /\b(my|mine|me|i|latest|previous|earlier|last|compare|report|result|reading|prescri|uploaded|record|document)\b|मेरा|मेरी|मेरे|माझ|मला|मी|रिपोर्ट|अहवाल/i
+const HI_SCRIPT = /[\u0900-\u097F]/
+const MR_WORDS = /आहे|माझ|तुमच|अहवाल|कागदपत्र|औषध|कसे|काही/
+
+function detectLanguage(question, preferredLanguage) {
+  if (HI_SCRIPT.test(question)) return MR_WORDS.test(question) ? 'mr' : preferredLanguage === 'mr' ? 'mr' : 'hi'
+  return preferredLanguage
+}
+
+function planRetrieval(question, history, preferredLanguage) {
+  const q = String(question ?? '')
+  const language = detectLanguage(q, preferredLanguage)
+  const urgentWarning = URGENT_HINT.test(q)
+  const isGeneral = GENERAL_HINT.test(q.trim()) && !PERSONAL_HINT.test(q)
+  if (isGeneral) {
+    return {
+      kind: 'general_education',
+      language,
+      domains: [],
+      labKeys: [],
+      medicationTerms: [],
+      compareHistory: false,
+      needsVectorSearch: false,
+      searchQuery: '',
+      urgentWarning,
+    }
+  }
+
+  const allText = `${q} ${history.slice(-2).map((h) => h.text).join(' ')}`.toLowerCase()
+  const domains = new Set()
+  const labKeys = []
+
+  if (/blood\s*group|blood\s*type|ब्लड ग्रुप|रक्त ?गट|रक्त ?समूह/.test(allText)) domains.add('bloodGroup')
+  if (/allerg|एलर्जी|ॲलर्जी|अलर्जी|ऍलर्जी/.test(allText)) domains.add('allergies')
+  if (/hb|ha?emoglobin|wbc|white blood|platelet|blood\s*report|cbc|lab|test|हीमोग्लोबिन|हिमोग्लोबिन|प्लेटलेट/.test(allText)) {
+    domains.add('labs')
+    if (/hb|ha?emoglobin|हीमोग्लोबिन|हिमोग्लोबिन/.test(allText)) labKeys.push('hemoglobin')
+    if (/wbc|white blood/.test(allText)) labKeys.push('wbc')
+    if (/platelet|प्लेटलेट/.test(allText)) labKeys.push('platelets')
+  }
+  if (/medic|drug|tablet|dose|dosage|prescri|metformin|दवा|दवाई|औषध|मात्रा|गोळ/.test(allText)) {
+    domains.add('medications')
+  }
+  if (/conflict|differ|disagree|two\s+dos|अलग|वेगळ/.test(allText)) {
+    domains.add('conflicts')
+    domains.add('medications')
+  }
+  if (/diagnos|condition|diabet|sugar|anaemi|anemi|निदान|आजार|बीमारी/.test(allText)) domains.add('conditions')
+  if (/hospital|admit|discharge|surgery|visit|अस्पताल|डिस्चार्ज|रुग्णालय/.test(allText)) {
+    domains.add('hospitalVisits')
+  }
+  if (/how many|uploaded|documents?|files?|records?|pending|confirm|missing|incomplete|gap/.test(allText)) {
+    domains.add('documents')
+    domains.add('missingInfo')
+  }
+  if (domains.size === 0) {
+    domains.add('labs')
+    domains.add('medications')
+    domains.add('conditions')
+    domains.add('allergies')
+    domains.add('bloodGroup')
+    domains.add('documents')
+  }
+
+  const compareHistory = /compar|previous|earlier|before|trend|better|worse|change|पिछ|तुलना|पूर्वी|आधी/.test(allText)
+  // Skip expensive embedding calls only for pure blood-group / allergies lookups.
+  const profileOnly =
+    domains.size > 0 &&
+    [...domains].every((d) => d === 'bloodGroup' || d === 'allergies' || d === 'profile')
+
+  return {
+    kind: 'patient_records',
+    language,
+    domains: [...domains],
+    labKeys,
+    medicationTerms: [],
+    compareHistory,
+    needsVectorSearch: !profileOnly,
+    searchQuery: q.slice(0, 240),
+    urgentWarning,
+  }
+}
 
 function normaliseHistory(history) {
   if (!Array.isArray(history)) return []
   return history
-    .slice(-8)
+    .slice(-6)
     .map((item) => {
       if (typeof item === 'object' && item && typeof item.text === 'string') {
-        const text = item.text.trim().slice(0, 600)
+        const text = item.text.trim().slice(0, 500)
         if (!text) return null
         return { role: item.role === 'assistant' ? 'assistant' : 'user', text }
       }
-      // Backward compatibility with legacy topic tags ({ type, key }).
       if (typeof item === 'object' && item && typeof item.type === 'string') {
         return {
           role: 'assistant',
@@ -55,42 +121,6 @@ function normaliseHistory(history) {
       return null
     })
     .filter(Boolean)
-}
-
-function normalisePlan(raw, fallbackLanguage, question) {
-  const kind = ALLOWED_KINDS.has(raw?.kind) ? raw.kind : 'patient_records'
-  const language = ALLOWED_LANGS.has(raw?.language) ? raw.language : fallbackLanguage
-  const domains = Array.isArray(raw?.domains)
-    ? [...new Set(raw.domains.filter((d) => ALLOWED_DOMAINS.has(d)))]
-    : []
-  const labKeys = Array.isArray(raw?.labKeys)
-    ? [...new Set(raw.labKeys.filter((k) => typeof k === 'string'))]
-    : []
-  const medicationTerms = Array.isArray(raw?.medicationTerms)
-    ? raw.medicationTerms.filter((m) => typeof m === 'string' && m.trim()).slice(0, 8)
-    : []
-  const needsVectorSearch =
-    kind !== 'general_education' &&
-    kind !== 'clarification_needed' &&
-    (raw?.needsVectorSearch !== false || domains.length === 0)
-  return {
-    kind,
-    language,
-    domains,
-    labKeys,
-    medicationTerms,
-    compareHistory: Boolean(raw?.compareHistory),
-    needsVectorSearch,
-    searchQuery:
-      typeof raw?.searchQuery === 'string' && raw.searchQuery.trim()
-        ? raw.searchQuery.trim().slice(0, 240)
-        : question,
-    clarificationQuestion:
-      typeof raw?.clarificationQuestion === 'string' && raw.clarificationQuestion.trim()
-        ? raw.clarificationQuestion.trim().slice(0, 300)
-        : null,
-    urgentWarning: Boolean(raw?.urgentWarning),
-  }
 }
 
 function validateAnswer({ raw, sources, plan, question, history }) {
@@ -108,20 +138,16 @@ function validateAnswer({ raw, sources, plan, question, history }) {
     ),
   ]
 
-  const answerType =
-    ['records', 'general', 'mixed', 'clarification', 'not_found'].includes(raw?.answerType)
-      ? raw.answerType
-      : raw?.found === false
-        ? 'not_found'
-        : plan.kind === 'general_education'
-          ? 'general'
-          : plan.kind === 'mixed'
-            ? 'mixed'
-            : plan.kind === 'clarification_needed'
-              ? 'clarification'
-              : 'records'
+  const answerType = ['records', 'general', 'mixed', 'clarification', 'not_found'].includes(
+    raw?.answerType,
+  )
+    ? raw.answerType
+    : raw?.found === false
+      ? 'not_found'
+      : plan.kind === 'general_education'
+        ? 'general'
+        : 'records'
 
-  // Patient-specific factual claims must cite retrieved evidence and not invent numbers.
   if (answerType === 'records' && raw?.found !== false && sources.length > 0) {
     if (citedSourceIds.length === 0) {
       return {
@@ -193,11 +219,13 @@ function buildCitations(sources, citedSourceIds) {
 
 export function createAssistantService({ ai, vectors, logger }) {
   const pending = new Set()
-  const chains = new Map() // patientId -> promise: one indexing run at a time per patient
+  const chains = new Map()
 
-  const loadDocs = async (patientId) => readable(await MedicalDocument.find({ patientId }))
+  // Strictly exclude soft-deleted documents from both answers and vector indexing.
+  const loadDocs = async (patientId) =>
+    readable(await MedicalDocument.find({ patientId, deletedAt: null }))
 
-  // ---- indexing (pgvector with hash-based embedding cache) ----------------------------------
+  // ---- indexing (pgvector with SHA-1 embedding cache) ---------------------------------------
 
   async function reindexNow(patientId) {
     const docs = await loadDocs(patientId)
@@ -222,7 +250,6 @@ export function createAssistantService({ ai, vectors, logger }) {
     )
   }
 
-  /** Brings the search index in line with the documents. Runs in the background; never throws. */
   function scheduleReindex(patientId) {
     const run = (chains.get(patientId) ?? Promise.resolve())
       .then(() => reindexNow(patientId))
@@ -240,14 +267,21 @@ export function createAssistantService({ ai, vectors, logger }) {
   // ---- semantic vector retrieval ------------------------------------------------------------
 
   async function retrievePassages(query, patientId) {
+    const tEmbed = Date.now()
     try {
       const [embedding] = await ai.embed([query], 'RETRIEVAL_QUERY')
+      const embedMs = Date.now() - tEmbed
+      const tSearch = Date.now()
       const hits = await vectors.search(patientId, embedding, TOP_K)
-      return hits.filter((h) => h.similarity >= MIN_SIMILARITY)
+      const searchMs = Date.now() - tSearch
+      return {
+        passages: hits.filter((h) => h.similarity >= MIN_SIMILARITY),
+        embedMs,
+        searchMs,
+      }
     } catch (err) {
-      // Embedding/vector failure should degrade to structured records rather than failing outright.
       logger?.warn({ err: err.message }, 'vector retrieval skipped')
-      return []
+      return { passages: [], embedMs: Date.now() - tEmbed, searchMs: 0 }
     }
   }
 
@@ -258,49 +292,46 @@ export function createAssistantService({ ai, vectors, logger }) {
       'AI_UNAVAILABLE',
     )
 
-  // ---- unified Gemini-powered assistant pipeline --------------------------------------------
+  // ---- fast single-pass dynamic Gemini assistant pipeline -----------------------------------
 
   async function ask(patientId, question, { history: rawHistory = [], language: reqLang } = {}) {
-    const [docs, profile, conflicts, processing] = await Promise.all([
+    const totalStart = Date.now()
+    const history = normaliseHistory(rawHistory)
+    const fallbackLang = ALLOWED_LANGS.has(reqLang) ? reqLang : 'en'
+    const plan = planRetrieval(question, history, fallbackLang)
+
+    // Run independent DB loads AND conditional pgvector search in parallel!
+    const dbStart = Date.now()
+    const [docs, profile, conflicts, processing, vectorResult] = await Promise.all([
       loadDocs(patientId),
       PatientProfile.findOne({ patientId }),
       Conflict.find({ patientId }),
-      MedicalDocument.exists({ patientId, status: 'processing' }),
+      MedicalDocument.exists({ patientId, status: 'processing', deletedAt: null }),
+      plan.needsVectorSearch
+        ? retrievePassages(plan.searchQuery, patientId)
+        : Promise.resolve({ passages: [], embedMs: 0, searchMs: 0 }),
     ])
-    const hasProcessing = Boolean(processing)
+    const dbMs = Date.now() - dbStart
+
     const preferredLanguage = ALLOWED_LANGS.has(reqLang)
       ? reqLang
       : ALLOWED_LANGS.has(profile?.preferredLanguage)
         ? profile.preferredLanguage
         : 'en'
-    const history = normaliseHistory(rawHistory)
+    plan.language = detectLanguage(question, preferredLanguage)
+
+    const hasProcessing = Boolean(processing)
     const catalog = buildRecordCatalog({ docs, profile, conflicts, hasProcessing })
-
-    // Step 1: Understand the patient's question semantically via Gemini.
-    let plan
-    try {
-      const rawPlan = await ai.understand({
-        system: UNDERSTAND_SYSTEM_PROMPT,
-        prompt: buildUnderstandPrompt({ question, history, catalog, preferredLanguage }),
-      })
-      plan = normalisePlan(rawPlan, preferredLanguage, question)
-    } catch (err) {
-      logger?.warn({ err: err.message, code: err.code }, 'question understanding failed')
-      throw unavailableError()
-    }
-
-    // Step 2: Retrieve targeted structured records + conditional pgvector passages.
-    const passages =
-      plan.needsVectorSearch && docs.length > 0
-        ? await retrievePassages(plan.searchQuery, patientId)
+    const activePassages =
+      docs.length > 0
+        ? vectorResult.passages.filter((p) => docs.some((d) => d._id === p.documentId))
         : []
 
     const sources =
       plan.kind === 'general_education'
         ? []
-        : buildEvidence({ plan, docs, profile, conflicts, hasProcessing, passages })
+        : buildEvidence({ plan, docs, profile, conflicts, hasProcessing, passages: activePassages })
 
-    // Step 3: Generate contextual answer via Gemini + validate grounding & citations.
     const basePrompt = buildAnswerPrompt({
       question,
       plan,
@@ -311,6 +342,8 @@ export function createAssistantService({ ai, vectors, logger }) {
       hasProcessing,
     })
 
+    // Single dynamic Gemini call (saves an entire round-trip compared to sequential understand -> answer).
+    const llmStart = Date.now()
     let verdict = null
     let hint = ''
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -331,11 +364,29 @@ export function createAssistantService({ ai, vectors, logger }) {
       }
       hint = `\n\nCORRECTION NEEDED: ${check.reason}`
     }
+    const llmMs = Date.now() - llmStart
+    const totalMs = Date.now() - totalStart
 
     if (!verdict) {
-      logger?.warn('answer validation failed after retry')
+      logger?.warn({ llmMs, totalMs }, 'answer validation failed after retry')
       throw unavailableError()
     }
+
+    // Safe performance telemetry — no medical content, no prompts, no API keys.
+    logger?.info(
+      {
+        assistantTiming: {
+          dbMs,
+          embedMs: vectorResult.embedMs,
+          vectorSearchMs: vectorResult.searchMs,
+          llmMs,
+          totalMs,
+          sourcesCount: sources.length,
+          passagesCount: activePassages.length,
+        },
+      },
+      'assistant response completed',
+    )
 
     const citations = buildCitations(sources, verdict.citedSourceIds)
     const usedSources = sources.filter((s) => verdict.citedSourceIds.includes(s.id))
@@ -374,13 +425,18 @@ export function createAssistantService({ ai, vectors, logger }) {
       uncertaintyNote: verdict.uncertaintyNote,
       suggestions: verdict.followUps,
       topic: { type: responseType },
+      timing: {
+        totalMs,
+        retrievalMs: dbMs + vectorResult.embedMs + vectorResult.searchMs,
+        llmMs,
+      },
     }
   }
 
   // ---- document explainer (structured read for the Explain tab) -----------------------------
 
   async function explainDocument(patientId, documentId) {
-    const doc = await MedicalDocument.findOne({ _id: documentId, patientId })
+    const doc = await MedicalDocument.findOne({ _id: documentId, patientId, deletedAt: null })
     if (!doc || ['processing', 'failed'].includes(doc.status)) throw notFound('Document not found.')
     const profile = await PatientProfile.findOne({ patientId })
     return {

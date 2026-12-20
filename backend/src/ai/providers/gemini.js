@@ -223,11 +223,11 @@ export function createGeminiProvider({ apiKey, model, tasks = {}, logger }) {
             config: {
               systemInstruction: system,
               temperature: 0.2,
-              maxOutputTokens: 1000,
+              maxOutputTokens: 750,
               responseMimeType: 'application/json',
             },
           }),
-        30_000,
+        20_000,
       )
       try {
         return parseJsonText(response.text)

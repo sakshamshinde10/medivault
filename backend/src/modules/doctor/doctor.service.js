@@ -1,8 +1,7 @@
-import { enrichReview, reviewMedicine as reviewAgainstCatalogue } from '../medicines/review.js'
 import { randomInt } from 'node:crypto'
 import mongoose from 'mongoose'
 import { conflict, notFound, validationFailed } from '../../lib/errors.js'
-import { User } from '../auth/user.model.js'
+import { User, ensurePatientCode } from '../auth/user.model.js'
 import { MedicalDocument } from '../documents/document.model.js'
 import { Conflict } from '../health/conflict.model.js'
 import {
@@ -16,6 +15,8 @@ import {
 } from '../health/derive.js'
 import { PatientProfile } from '../profile/profile.model.js'
 import { Share } from '../sharing/share.model.js'
+import { enrichReview, reviewMedicine as reviewAgainstCatalogue } from '../medicines/review.js'
+import { runSmartMedicineReview, suggestLaboratoryTests } from './clinicalAi.js'
 import {
   ClinicalDocument,
   Consultation,
@@ -44,24 +45,39 @@ const ageOf = (dob, now) => {
   return age
 }
 
-const medicineJson = ({ id, name, strength, form, dose, frequency, duration, instructions }) => ({
-  id,
-  name,
-  strength,
-  form,
-  dose,
-  frequency,
-  duration,
-  instructions,
+const medicineJson = (m) => ({
+  id: m.id,
+  name: m.name,
+  genericName: m.genericName ?? '',
+  brandName: m.brandName ?? '',
+  strength: m.strength ?? '',
+  form: m.form ?? '',
+  dose: m.dose ?? '',
+  route: m.route ?? '',
+  frequency: m.frequency ?? '',
+  duration: m.duration ?? '',
+  quantity: m.quantity ?? '',
+  instructions: m.instructions ?? '',
 })
 
-export function createDoctorService({ shares, external = null, now = () => new Date() }) {
+const labTestJson = (t) => ({
+  id: t.id,
+  testName: t.testName,
+  category: t.category ?? '',
+  reason: t.reason ?? '',
+  clinicalIndication: t.clinicalIndication ?? '',
+  instructions: t.instructions ?? '',
+  fastingRequired: Boolean(t.fastingRequired),
+  priority: t.priority === 'urgent' ? 'urgent' : 'routine',
+})
+
+export function createDoctorService({ shares, external = null, ai = null, now = () => new Date() }) {
   const today = () => now().toISOString().slice(0, 10)
   const code = (prefix) =>
     `${prefix}-${today().replaceAll('-', '')}-${String(randomInt(10000)).padStart(4, '0')}`
 
-  const audit = (doctorId, share, type, extra = {}) =>
-    recordAudit(doctorId, share, type, { ...extra, at: now() })
+  const audit = (doctorId, target, type, extra = {}) =>
+    recordAudit(doctorId, target, type, { ...extra, at: now() })
 
   /** The doctor's own record, or "not found": another doctor's id is indistinguishable from none. */
   async function own(Model, doctorId, id) {
@@ -70,19 +86,48 @@ export function createDoctorService({ shares, external = null, now = () => new D
     return rec
   }
 
-  /** Permission check for a write to an existing record: the share behind it must still be active. */
-  const live = (doctorId, rec) => shares.access(doctorId, rec.shareId)
+  /**
+   * Permission check for writes to an existing record. If the record was created under a share,
+   * that share must still be active. Direct consultations (no share) only verify the doctor.
+   */
+  async function live(doctorId, rec) {
+    if (rec.shareId) return shares.access(doctorId, rec.shareId)
+    const doctor = await shares.doctorOf(doctorId)
+    return { share: null, doctor }
+  }
 
-  const identity = ({ share, doctor }) => ({
+  const identity = ({ share, doctor, patient }) => ({
     doctorId: doctor.id,
     doctorName: doctor.name,
-    patientId: share.patientId,
-    patientName: share.patientName,
-    shareId: share._id,
+    patientId: share ? share.patientId : patient._id,
+    patientName: share ? share.patientName : patient.name,
+    patientCode: patient?.patientCode ?? null,
+    shareId: share ? share._id : null,
   })
 
+  async function resolveDirectTarget(doctorId, { shareId, patientCode }) {
+    if (shareId) {
+      const ctx = await shares.access(doctorId, shareId)
+      const patient = await User.findById(ctx.share.patientId).select('name patientCode')
+      return { share: ctx.share, doctor: ctx.doctor, patient }
+    }
+    const clean = String(patientCode ?? '').trim().toUpperCase()
+    if (!clean) {
+      throw validationFailed({ patientCode: 'Enter a valid MediVault Patient ID or open a share.' })
+    }
+    const patient = await User.findOne({ role: 'patient', patientCode: clean }).select('name patientCode')
+    if (!patient) throw notFound('No patient found with that MediVault Patient ID.', 'PATIENT_NOT_FOUND')
+    const doctor = await shares.doctorOf(doctorId)
+    return { share: null, doctor, patient }
+  }
+
   async function permittedDocs(share, ids) {
-    // Patient ownership AND membership in the share: a doctor can never reference anything else.
+    if (!ids?.length) return []
+    if (!share) {
+      throw validationFailed({
+        referencedDocumentIds: 'Patient records can only be linked inside an authorised share session.',
+      })
+    }
     const wanted = [...new Set(ids)]
     if (wanted.some((id) => !share.documentIds.includes(id))) {
       throw validationFailed({ referencedDocumentIds: 'A document is not part of this share.' })
@@ -98,19 +143,29 @@ export function createDoctorService({ shares, external = null, now = () => new D
 
   const consultationJson = (c) => ({
     id: c._id,
-    shareId: c.shareId,
+    shareId: c.shareId ?? null,
     patientId: c.patientId,
     patientName: c.patientName,
+    patientCode: c.patientCode ?? null,
     doctorName: c.doctorName,
     status: c.status,
     visitDate: c.visitDate,
-    complaint: c.complaint,
-    observations: c.observations,
-    assessment: c.assessment,
-    plan: c.plan,
-    referencedDocumentIds: c.referencedDocumentIds,
+    complaint: c.complaint ?? '',
+    symptoms: c.symptoms ?? '',
+    symptomDuration: c.symptomDuration ?? '',
+    medicalHistory: c.medicalHistory ?? '',
+    knownAllergies: c.knownAllergies ?? '',
+    currentMedications: c.currentMedications ?? '',
+    observations: c.observations ?? '',
+    examinationNotes: c.examinationNotes ?? '',
+    diagnosis: c.diagnosis ?? '',
+    assessment: c.assessment ?? '',
+    plan: c.plan ?? '',
+    followUpDate: c.followUpDate ?? '',
+    additionalNotes: c.additionalNotes ?? '',
+    referencedDocumentIds: c.referencedDocumentIds ?? [],
     finalisedAt: iso(c.finalisedAt),
-    amendments: c.amendments.map((a) => ({
+    amendments: (c.amendments ?? []).map((a) => ({
       id: a.id,
       text: a.text,
       reason: a.reason,
@@ -123,18 +178,22 @@ export function createDoctorService({ shares, external = null, now = () => new D
   const prescriptionJson = (r) => ({
     id: r._id,
     number: r.number,
-    shareId: r.shareId,
+    version: r.version ?? 1,
+    shareId: r.shareId ?? null,
     patientId: r.patientId,
     patientName: r.patientName,
+    patientCode: r.patientCode ?? null,
     patientAge: r.patientAge,
     patientGender: r.patientGender,
     doctorName: r.doctorName,
     registrationNumber: r.registrationNumber,
     consultationId: r.consultationId,
     status: r.status,
-    diagnosis: r.diagnosis,
-    medicines: r.medicines.map(medicineJson),
-    advice: r.advice,
+    diagnosis: r.diagnosis ?? '',
+    medicines: (r.medicines ?? []).map(medicineJson),
+    laboratoryTests: (r.laboratoryTests ?? []).map(labTestJson),
+    advice: r.advice ?? '',
+    followUpDate: r.followUpDate ?? '',
     finalisedAt: iso(r.finalisedAt),
     signedAt: iso(r.signedAt),
     signedBy: r.signedBy,
@@ -236,7 +295,6 @@ export function createDoctorService({ shares, external = null, now = () => new D
       clinicName: extra?.clinicName ?? '',
       clinicAddress: extra?.clinicAddress ?? '',
       phone: extra?.phone ?? '',
-      // No registry lookup exists in this build, so this is a labelled demonstration status.
       verification: {
         status: user.registrationNumber ? 'demoVerified' : 'unverified',
         synthetic: true,
@@ -254,15 +312,73 @@ export function createDoctorService({ shares, external = null, now = () => new D
     return profile(doctorId)
   }
 
+  // ---- patient identification (identity ONLY — never exposes records without share) -----
+
+  async function identifyPatient(doctorId, rawCode) {
+    const clean = String(rawCode ?? '').trim().toUpperCase()
+    if (!/^MV-PAT-[A-Z2-9]{8}$/.test(clean)) {
+      throw notFound('Enter a valid MediVault Patient ID (MV-PAT-XXXXXXXX).', 'INVALID_PATIENT_ID')
+    }
+    let user = await User.findOne({ role: 'patient', patientCode: clean }).select(
+      'name patientCode',
+    )
+    if (!user) throw notFound('No patient found with that MediVault Patient ID.', 'PATIENT_NOT_FOUND')
+    user = await ensurePatientCode(user)
+    const activeShare = await Share.findOne({
+      patientId: user._id,
+      'grants.doctorId': doctorId,
+      revokedAt: null,
+      expiresAt: mongoose.trusted({ $gt: now() }),
+    }).select('_id expiresAt')
+    const consultCount = await Consultation.countDocuments({ doctorId, patientId: user._id })
+    return {
+      id: user._id,
+      patientCode: user.patientCode,
+      name: user.name,
+      hasAuthorisedAccess: Boolean(activeShare),
+      consultationCount: consultCount,
+      note: activeShare
+        ? 'You have an active share from this patient. Scan the QR code or enter the share code to open their records.'
+        : 'No previous medical records are available for this patient. You can start a new consultation.',
+    }
+  }
+
+  async function searchPatients(doctorId, query) {
+    const q = String(query ?? '').trim().toUpperCase()
+    if (q.length < 4) return []
+    const exact = /^MV-PAT-[A-Z2-9]{8}$/.test(q)
+    if (!exact) return [] // require full permanent Patient ID to prevent enumeration
+    try {
+      return [await identifyPatient(doctorId, q)]
+    } catch {
+      return []
+    }
+  }
+
   // ---- patients & dashboard --------------------------------------------------------------
 
   async function patients(doctorId) {
-    const granted = await Share.find({ 'grants.doctorId': doctorId }).sort({ expiresAt: -1 })
+    const [granted, consultPatients] = await Promise.all([
+      Share.find({ 'grants.doctorId': doctorId }).sort({ expiresAt: -1 }),
+      Consultation.aggregate([
+        { $match: { doctorId } },
+        {
+          $group: {
+            _id: '$patientId',
+            patientName: { $last: '$patientName' },
+            patientCode: { $last: '$patientCode' },
+            n: { $sum: 1 },
+            last: { $max: '$visitDate' },
+          },
+        },
+      ]),
+    ])
     const byPatient = new Map()
     for (const s of granted) {
       const entry = byPatient.get(s.patientId) ?? {
         patientId: s.patientId,
         patientName: s.patientName,
+        patientCode: null,
         shares: [],
       }
       entry.shares.push({
@@ -273,17 +389,32 @@ export function createDoctorService({ shares, external = null, now = () => new D
       })
       byPatient.set(s.patientId, entry)
     }
-    const counts = await Consultation.aggregate([
-      { $match: { doctorId } },
-      { $group: { _id: '$patientId', n: { $sum: 1 }, last: { $max: '$visitDate' } } },
-    ])
-    const stats = new Map(counts.map((c) => [c._id, c]))
+    const stats = new Map(consultPatients.map((c) => [c._id, c]))
+    for (const c of consultPatients) {
+      if (!byPatient.has(c._id)) {
+        byPatient.set(c._id, {
+          patientId: c._id,
+          patientName: c.patientName,
+          patientCode: c.patientCode ?? null,
+          shares: [],
+        })
+      } else if (!byPatient.get(c._id).patientCode && c.patientCode) {
+        byPatient.get(c._id).patientCode = c.patientCode
+      }
+    }
+    const ids = [...byPatient.keys()]
+    if (ids.length > 0) {
+      const users = await User.find({ _id: inIds(ids) }).select('patientCode')
+      for (const u of users) {
+        if (byPatient.has(u._id) && u.patientCode) byPatient.get(u._id).patientCode = u.patientCode
+      }
+    }
     return [...byPatient.values()].map((p) => {
       const active = p.shares.find((s) => s.status === 'active')
       return {
         ...p,
         activeShareId: active?.id ?? null,
-        status: active ? 'active' : (p.shares[0]?.status ?? 'expired'),
+        status: active ? 'active' : p.shares[0]?.status ?? 'consulted',
         consultationCount: stats.get(p.patientId)?.n ?? 0,
         lastVisit: stats.get(p.patientId)?.last ?? null,
       }
@@ -292,29 +423,56 @@ export function createDoctorService({ shares, external = null, now = () => new D
 
   async function dashboard(doctorId) {
     const t = today()
-    const [me, granted, consults, drafts, fups, recent, openLabs, patientIds] = await Promise.all([
+    const [
+      me,
+      granted,
+      todaysConsults,
+      recentConsults,
+      totalConsultations,
+      totalPrescriptionsIssued,
+      drafts,
+      fups,
+      recent,
+      openLabs,
+      patientIds,
+      allPatients,
+    ] = await Promise.all([
       profile(doctorId),
       Share.find({ 'grants.doctorId': doctorId }),
       Consultation.find({ doctorId, visitDate: t }).sort({ createdAt: -1 }),
+      Consultation.find({ doctorId }).sort({ visitDate: -1, createdAt: -1 }).limit(5),
+      Consultation.countDocuments({ doctorId }),
+      Prescription.countDocuments({ doctorId, status: inIds(['signed', 'superseded']) }),
       Prescription.countDocuments({ doctorId, status: 'draft' }),
       FollowUp.find({ doctorId, status: 'scheduled' }).sort({ dueDate: 1 }),
       DoctorAudit.find({ doctorId }).sort({ at: -1 }).limit(8),
       LabOrder.countDocuments({ doctorId, status: inIds(['draft', 'issued']) }),
       DoctorAudit.distinct('patientId', { doctorId, type: 'recordOpened' }),
+      patients(doctorId),
     ])
     const upcoming = fups.filter((f) => f.dueDate >= t)
     return {
-      doctor: { name: me.name, verification: me.verification, specialty: me.specialty },
+      doctor: {
+        name: me.name,
+        registrationNumber: me.registrationNumber,
+        specialty: me.specialty,
+        clinicName: me.clinicName,
+        verification: me.verification,
+      },
       counts: {
         activeShares: granted.filter((s) => shares.statusOf(s) === 'active').length,
-        todaysConsultations: consults.length,
+        todaysConsultations: todaysConsults.length,
+        totalConsultations,
+        totalPrescriptionsIssued,
         patientsAccessed: patientIds.length,
         pendingDraftPrescriptions: drafts,
         upcomingFollowUps: upcoming.length,
         overdueFollowUps: fups.length - upcoming.length,
         openLabOrders: openLabs,
       },
-      todaysConsultations: consults.map(consultationJson),
+      recentConsultations: recentConsults.map(consultationJson),
+      recentlyAccessedPatients: allPatients.slice(0, 5),
+      todaysConsultations: todaysConsults.map(consultationJson),
       upcomingFollowUps: upcoming.slice(0, 5).map(followUpJson),
       recentActivity: recent.map(auditJson),
     }
@@ -322,7 +480,6 @@ export function createDoctorService({ shares, external = null, now = () => new D
 
   // ---- patient overview (permission-scoped) ----------------------------------------------
 
-  /** Reference ranges come only from the report itself. None is ever invented. */
   function labHistory(docs) {
     return LAB_KEYS.map((key) => {
       const readings = docs
@@ -365,7 +522,7 @@ export function createDoctorService({ shares, external = null, now = () => new D
 
   async function overview(doctorId, shareId) {
     const { share } = await shares.access(doctorId, shareId)
-    const [docs, conflicts, profileDoc, mine] = await Promise.all([
+    const [docs, conflicts, profileDoc, mine, patientUser] = await Promise.all([
       MedicalDocument.find({ patientId: share.patientId, _id: inIds(share.documentIds) }),
       Conflict.find({ patientId: share.patientId, status: 'open' }),
       share.includeProfile ? PatientProfile.findOne({ patientId: share.patientId }) : null,
@@ -374,6 +531,7 @@ export function createDoctorService({ shares, external = null, now = () => new D
         patientId: share.patientId,
         status: inIds(['signed', 'cancelled', 'superseded']),
       }).sort({ createdAt: -1 }),
+      User.findById(share.patientId).select('patientCode'),
     ])
     const ok = readable(docs).sort((a, b) => b.date.localeCompare(a.date))
 
@@ -386,6 +544,7 @@ export function createDoctorService({ shares, external = null, now = () => new D
         id: share._id,
         patientId: share.patientId,
         patientName: share.patientName,
+        patientCode: patientUser?.patientCode ?? null,
         status: shares.statusOf(share),
         expiresAt: iso(share.expiresAt),
         includeTimeline: share.includeTimeline,
@@ -397,6 +556,7 @@ export function createDoctorService({ shares, external = null, now = () => new D
             age: ageOf(profileDoc.dateOfBirth, now()),
             gender: profileDoc.gender,
             bloodGroup: profileDoc.bloodGroup,
+            patientCode: patientUser?.patientCode ?? null,
           }
         : null,
       documents: ok.map((d) => ({
@@ -466,10 +626,7 @@ export function createDoctorService({ shares, external = null, now = () => new D
     }
   }
 
-  /**
-   * Decision support for one medicine against what this share lets the doctor see. The check is
-   * deterministic; it never changes the prescription and never says a medicine is "safe".
-   */
+  /** Deterministic medicine review (legacy endpoint preserved). */
   async function medicineReview(doctorId, shareId, { medicine, diagnosis, others }) {
     const o = await overview(doctorId, shareId)
     const review = reviewAgainstCatalogue({
@@ -490,6 +647,52 @@ export function createDoctorService({ shares, external = null, now = () => new D
     })
   }
 
+  /** Smart Prescription AI review (catalogue + optional external + Gemini). */
+  async function smartMedicineReview(
+    doctorId,
+    { shareId, medicine, medicineDetails, diagnosis, others, patientContext },
+  ) {
+    let patient = {
+      age: null,
+      gender: null,
+      allergies: [],
+      conditions: [],
+      medications: [],
+    }
+    if (shareId) {
+      const o = await overview(doctorId, shareId)
+      patient = {
+        age: o.patient?.age ?? null,
+        gender: o.patient?.gender ?? null,
+        allergies: o.allergies.map((a) => a.name),
+        conditions: o.conditions.map((c) => c.name),
+        medications: o.medications.map((m) => m.name),
+      }
+    } else if (patientContext) {
+      patient = {
+        age: patientContext.age ?? null,
+        gender: patientContext.gender ?? null,
+        allergies: patientContext.allergies ?? [],
+        conditions: patientContext.conditions ?? [],
+        medications: patientContext.medications ?? [],
+      }
+    }
+    return runSmartMedicineReview({
+      ai,
+      external,
+      medicine,
+      medicineDetails,
+      diagnosis,
+      others: others ?? [],
+      patient,
+    })
+  }
+
+  /** AI-assisted laboratory test suggestions based on diagnosis/clinical context. */
+  async function labTestSuggestions(_doctorId, body) {
+    return suggestLaboratoryTests({ ai, ...body })
+  }
+
   // ---- consultations ---------------------------------------------------------------------
 
   const scope = (doctorId, { shareId, patientId } = {}) => ({
@@ -506,8 +709,13 @@ export function createDoctorService({ shares, external = null, now = () => new D
   }
 
   async function createConsultation(doctorId, shareId, body) {
-    const ctx = await shares.access(doctorId, shareId)
+    const ctx = await resolveDirectTarget(doctorId, {
+      shareId: shareId ?? body.shareId,
+      patientCode: body.patientCode,
+    })
     const { referencedDocumentIds = [], visitDate, ...notes } = body
+    delete notes.patientCode
+    delete notes.shareId
     await permittedDocs(ctx.share, referencedDocumentIds)
     const c = await Consultation.create({
       ...identity(ctx),
@@ -515,7 +723,7 @@ export function createDoctorService({ shares, external = null, now = () => new D
       referencedDocumentIds,
       visitDate: visitDate ?? today(),
     })
-    await audit(doctorId, ctx.share, 'consultationCreated', { refId: c._id })
+    await audit(doctorId, { patientId: c.patientId, patientName: c.patientName, shareId: c.shareId }, 'consultationCreated', { refId: c._id })
     return consultationJson(c)
   }
 
@@ -541,27 +749,36 @@ export function createDoctorService({ shares, external = null, now = () => new D
 
   async function finaliseConsultation(doctorId, id) {
     const c = await own(Consultation, doctorId, id)
-    const { share } = await live(doctorId, c)
+    await live(doctorId, c)
     if (c.status !== 'draft') throw conflict('These notes are already finalised.', 'IMMUTABLE')
-    if (![c.complaint, c.observations, c.assessment, c.plan].some((t) => t.trim())) {
-      throw validationFailed({ complaint: 'Write at least one note before finalising.' })
+    const filled = [
+      c.complaint,
+      c.symptoms,
+      c.observations,
+      c.examinationNotes,
+      c.diagnosis,
+      c.assessment,
+      c.plan,
+    ].some((t) => String(t ?? '').trim())
+    if (!filled) {
+      throw validationFailed({ complaint: 'Write at least one clinical note before finalising.' })
     }
     c.status = 'finalised'
     c.finalisedAt = now()
     await c.save()
-    await audit(doctorId, share, 'consultationFinalised', { refId: c._id })
+    await audit(doctorId, { patientId: c.patientId, patientName: c.patientName, shareId: c.shareId }, 'consultationFinalised', { refId: c._id })
     return consultationJson(c)
   }
 
   async function amendConsultation(doctorId, id, { text, reason }) {
     const c = await own(Consultation, doctorId, id)
-    const { share } = await live(doctorId, c)
+    await live(doctorId, c)
     if (c.status !== 'finalised') {
       throw conflict('Only finalised notes take amendments. Edit the draft instead.', 'NOT_FINAL')
     }
     c.amendments.push({ id: `am_${newId()}`, text, reason, at: now() })
     await c.save()
-    await audit(doctorId, share, 'consultationAmended', { refId: c._id })
+    await audit(doctorId, { patientId: c.patientId, patientName: c.patientName, shareId: c.shareId }, 'consultationAmended', { refId: c._id })
     return consultationJson(c)
   }
 
@@ -570,7 +787,7 @@ export function createDoctorService({ shares, external = null, now = () => new D
   const withIds = (items = []) => items.map((m) => ({ ...m, id: m.id ?? `i_${newId()}` }))
 
   async function patientMeta(share) {
-    if (!share.includeProfile) return { patientAge: null, patientGender: null }
+    if (!share?.includeProfile) return { patientAge: null, patientGender: null }
     const p = await PatientProfile.findOne({ patientId: share.patientId })
     return { patientAge: ageOf(p?.dateOfBirth, now()), patientGender: p?.gender ?? null }
   }
@@ -581,21 +798,41 @@ export function createDoctorService({ shares, external = null, now = () => new D
   }
 
   async function createPrescription(doctorId, shareId, body) {
-    const ctx = await shares.access(doctorId, shareId)
+    let ctx
+    if (body.consultationId && !shareId && !body.patientCode) {
+      const c = await own(Consultation, doctorId, body.consultationId)
+      const { share, doctor } = await live(doctorId, c)
+      const patient = await User.findById(c.patientId).select('name patientCode')
+      ctx = { share, doctor, patient }
+    } else {
+      ctx = await resolveDirectTarget(doctorId, {
+        shareId: shareId ?? body.shareId,
+        patientCode: body.patientCode,
+      })
+    }
     if (body.consultationId) {
-      const c = await Consultation.findOne({ _id: body.consultationId, doctorId, shareId })
+      const c = await Consultation.findOne({
+        _id: body.consultationId,
+        doctorId,
+        patientId: ctx.share ? ctx.share.patientId : ctx.patient._id,
+      })
       if (!c) throw validationFailed({ consultationId: 'Consultation not found.' })
     }
     const user = await User.findById(doctorId)
+    const { medicines, laboratoryTests, ...rest } = body
+    delete rest.patientCode
+    delete rest.shareId
     const rx = await Prescription.create({
       ...identity(ctx),
-      ...body,
-      medicines: withIds(body.medicines),
+      ...rest,
+      medicines: withIds(medicines ?? []),
+      laboratoryTests: withIds(laboratoryTests ?? []),
       number: code('RX'),
+      version: 1,
       registrationNumber: user?.registrationNumber ?? '',
       ...(await patientMeta(ctx.share)),
     })
-    await audit(doctorId, ctx.share, 'prescriptionDrafted', { refId: rx._id, label: rx.number })
+    await audit(doctorId, { patientId: rx.patientId, patientName: rx.patientName, shareId: rx.shareId }, 'prescriptionDrafted', { refId: rx._id, label: rx.number })
     return prescriptionJson(rx)
   }
 
@@ -612,19 +849,25 @@ export function createDoctorService({ shares, external = null, now = () => new D
         'IMMUTABLE',
       )
     }
-    const { medicines, ...rest } = body
+    const { medicines, laboratoryTests, ...rest } = body
     Object.assign(rx, rest)
     if (medicines) rx.medicines = withIds(medicines)
+    if (laboratoryTests) rx.laboratoryTests = withIds(laboratoryTests)
     await rx.save()
     return prescriptionJson(rx)
   }
 
   async function finalisePrescription(doctorId, id) {
-    const rx = await own(Prescription, doctorId, id) // only the issuing doctor can find it
-    const { share } = await live(doctorId, rx)
+    const rx = await own(Prescription, doctorId, id)
+    await live(doctorId, rx)
     if (rx.status !== 'draft') throw conflict('Only a draft can be finalised.', 'BAD_STATE')
-    if (rx.medicines.length === 0)
-      throw validationFailed({ medicines: 'Add at least one medicine.' })
+    const hasMeds = rx.medicines.length > 0
+    const hasTests = (rx.laboratoryTests?.length ?? 0) > 0
+    if (!hasMeds && !hasTests) {
+      throw validationFailed({
+        medicines: 'Add at least one medicine or laboratory test before finalising.',
+      })
+    }
     const bad = rx.medicines.findIndex((m) => !m.name || !m.dose || !m.frequency || !m.duration)
     if (bad >= 0) {
       throw validationFailed({
@@ -634,13 +877,13 @@ export function createDoctorService({ shares, external = null, now = () => new D
     rx.status = 'finalised'
     rx.finalisedAt = now()
     await rx.save()
-    await audit(doctorId, share, 'prescriptionFinalised', { refId: rx._id, label: rx.number })
+    await audit(doctorId, { patientId: rx.patientId, patientName: rx.patientName, shareId: rx.shareId }, 'prescriptionFinalised', { refId: rx._id, label: rx.number })
     return prescriptionJson(rx)
   }
 
   async function signPrescription(doctorId, id) {
     const rx = await own(Prescription, doctorId, id)
-    const { share, doctor } = await live(doctorId, rx)
+    const { doctor } = await live(doctorId, rx)
     if (rx.status !== 'finalised') {
       throw conflict('Finalise the prescription before signing.', 'BAD_STATE')
     }
@@ -654,20 +897,19 @@ export function createDoctorService({ shares, external = null, now = () => new D
         old.status = 'superseded'
         old.supersededById = rx._id
         await old.save()
-        await audit(doctorId, share, 'prescriptionSuperseded', {
+        await audit(doctorId, { patientId: old.patientId, patientName: old.patientName, shareId: old.shareId }, 'prescriptionSuperseded', {
           refId: old._id,
           label: old.number,
         })
       }
     }
-    await audit(doctorId, share, 'prescriptionSigned', { refId: rx._id, label: rx.number })
+    await audit(doctorId, { patientId: rx.patientId, patientName: rx.patientName, shareId: rx.shareId }, 'prescriptionSigned', { refId: rx._id, label: rx.number })
     return prescriptionJson(rx)
   }
 
   async function cancelPrescription(doctorId, id, { reason }) {
     const rx = await own(Prescription, doctorId, id)
-    // Cancelling is a safety action, so it stays possible after the patient stops sharing.
-    const share = await shares.granted(doctorId, rx.shareId)
+    if (rx.shareId) await shares.granted(doctorId, rx.shareId)
     if (['cancelled', 'superseded'].includes(rx.status)) {
       throw conflict('This prescription is already closed.', 'BAD_STATE')
     }
@@ -675,13 +917,13 @@ export function createDoctorService({ shares, external = null, now = () => new D
     rx.cancelledAt = now()
     rx.cancelReason = reason
     await rx.save()
-    await audit(doctorId, share, 'prescriptionCancelled', { refId: rx._id, label: rx.number })
+    await audit(doctorId, { patientId: rx.patientId, patientName: rx.patientName, shareId: rx.shareId }, 'prescriptionCancelled', { refId: rx._id, label: rx.number })
     return prescriptionJson(rx)
   }
 
   async function revisePrescription(doctorId, id) {
     const old = await own(Prescription, doctorId, id)
-    const { share } = await live(doctorId, old)
+    await live(doctorId, old)
     if (old.status !== 'signed') {
       throw conflict('Only a signed prescription can be revised.', 'BAD_STATE')
     }
@@ -690,48 +932,200 @@ export function createDoctorService({ shares, external = null, now = () => new D
       doctorName: old.doctorName,
       patientId: old.patientId,
       patientName: old.patientName,
+      patientCode: old.patientCode ?? null,
       shareId: old.shareId,
       number: code('RX'),
+      version: (old.version ?? 1) + 1,
       registrationNumber: old.registrationNumber,
       patientAge: old.patientAge,
       patientGender: old.patientGender,
       consultationId: old.consultationId,
       diagnosis: old.diagnosis,
       advice: old.advice,
+      followUpDate: old.followUpDate ?? '',
       medicines: old.medicines.map((m) => ({ ...m.toObject(), id: `i_${newId()}` })),
+      laboratoryTests: (old.laboratoryTests ?? []).map((t) => ({ ...t.toObject(), id: `i_${newId()}` })),
       supersedesId: old._id,
     })
-    await audit(doctorId, share, 'prescriptionDrafted', { refId: copy._id, label: copy.number })
+    await audit(doctorId, { patientId: copy.patientId, patientName: copy.patientName, shareId: copy.shareId }, 'prescriptionDrafted', { refId: copy._id, label: copy.number })
     return prescriptionJson(copy)
   }
 
-  /** Signed prescriptions for the patient's own records. Drafts and finalised copies never leave. */
+  // ---- patient-side synchronisation (signed / finalised only, doctorEntered provenance) -
+
   async function patientPrescriptions(patientId) {
-    const list = await Prescription.find({
+    const [list, consults] = await Promise.all([
+      Prescription.find({
+        patientId,
+        status: inIds(['signed', 'cancelled', 'superseded']),
+        signedAt: mongoose.trusted({ $ne: null }),
+      }).sort({ signedAt: -1 }),
+      Consultation.find({ patientId, status: 'finalised' }).select(
+        'visitDate complaint diagnosis assessment plan followUpDate',
+      ),
+    ])
+    const doctorIds = [...new Set(list.map((r) => r.doctorId))]
+    const docProfiles =
+      doctorIds.length > 0
+        ? await DoctorProfile.find({ doctorId: inIds(doctorIds) }).select(
+            'doctorId specialty qualifications clinicName clinicAddress phone',
+          )
+        : []
+    const docProfileMap = new Map(docProfiles.map((p) => [p.doctorId, p]))
+    const consultMap = new Map(consults.map((c) => [c._id, c]))
+    return list.map((r) => {
+      const c = r.consultationId ? consultMap.get(r.consultationId) : null
+      const dp = docProfileMap.get(r.doctorId)
+      return {
+        id: r._id,
+        number: r.number,
+        version: r.version ?? 1,
+        status: r.status,
+        source: 'doctorEntered',
+        doctorName: r.doctorName,
+        specialty: dp?.specialty ?? '',
+        qualifications: dp?.qualifications ?? '',
+        clinicName: dp?.clinicName ?? '',
+        clinicAddress: dp?.clinicAddress ?? '',
+        registrationNumber: r.registrationNumber,
+        signedAt: iso(r.signedAt),
+        diagnosis: r.diagnosis,
+        advice: r.advice,
+        followUpDate: r.followUpDate ?? '',
+        cancelReason: r.status === 'cancelled' ? r.cancelReason : null,
+        medicines: (r.medicines ?? []).map(medicineJson),
+        laboratoryTests: (r.laboratoryTests ?? []).map(labTestJson),
+        consultation: c
+          ? {
+              id: c._id,
+              visitDate: c.visitDate,
+              complaint: c.complaint ?? '',
+              diagnosis: c.diagnosis ?? '',
+              assessment: c.assessment ?? '',
+              plan: c.plan ?? '',
+              followUpDate: c.followUpDate ?? '',
+            }
+          : null,
+      }
+    })
+  }
+
+  /** Finalised consultations visible to the patient (private drafts & internal notes excluded). */
+  async function patientConsultations(patientId) {
+    const list = await Consultation.find({
       patientId,
-      status: inIds(['signed', 'cancelled', 'superseded']),
-      signedAt: mongoose.trusted({ $ne: null }),
-    }).sort({ signedAt: -1 })
-    return list.map((r) => ({
-      id: r._id,
-      number: r.number,
-      status: r.status,
-      doctorName: r.doctorName,
-      registrationNumber: r.registrationNumber,
-      signedAt: iso(r.signedAt),
-      diagnosis: r.diagnosis,
-      advice: r.advice,
-      cancelReason: r.status === 'cancelled' ? r.cancelReason : null,
-      medicines: r.medicines.map(medicineJson),
+      status: 'finalised',
+    }).sort({ visitDate: -1, finalisedAt: -1 })
+    return list.map((c) => ({
+      id: c._id,
+      source: 'doctorEntered',
+      doctorName: c.doctorName,
+      visitDate: c.visitDate,
+      complaint: c.complaint ?? '',
+      diagnosis: c.diagnosis ?? '',
+      assessment: c.assessment ?? '',
+      plan: c.plan ?? '',
+      followUpDate: c.followUpDate ?? '',
+      finalisedAt: iso(c.finalisedAt),
+      amendments: (c.amendments ?? []).map((a) => ({
+        id: a.id,
+        text: a.text,
+        reason: a.reason,
+        at: iso(a.at),
+      })),
     }))
   }
 
-  /** The data a prescription PDF is built from, for its own doctor or for the patient it is for. */
+  /** Laboratory tests requested inside signed prescriptions (plus legacy issued lab orders). */
+  async function patientLabTests(patientId) {
+    const [signedRx, legacyOrders] = await Promise.all([
+      Prescription.find({
+        patientId,
+        status: 'signed',
+        signedAt: mongoose.trusted({ $ne: null }),
+      }).sort({ signedAt: -1 }),
+      LabOrder.find({
+        patientId,
+        status: inIds(['issued', 'completed']),
+      }).sort({ issuedAt: -1 }),
+    ])
+    const fromRx = signedRx.flatMap((rx) =>
+      (rx.laboratoryTests ?? []).map((t) => ({
+        id: `${rx._id}:${t.id}`,
+        prescriptionId: rx._id,
+        prescriptionNumber: rx.number,
+        doctorName: rx.doctorName,
+        requestedAt: iso(rx.signedAt),
+        testName: t.testName,
+        category: t.category ?? '',
+        reason: t.reason ?? '',
+        instructions: t.instructions ?? '',
+        fastingRequired: Boolean(t.fastingRequired),
+        priority: t.priority === 'urgent' ? 'urgent' : 'routine',
+        status: 'requested',
+        source: 'doctorEntered',
+      })),
+    )
+    const fromOrders = legacyOrders.flatMap((o) =>
+      (o.tests ?? []).map((t) => ({
+        id: `${o._id}:${t.id}`,
+        prescriptionId: null,
+        prescriptionNumber: o.number,
+        doctorName: o.doctorName,
+        requestedAt: iso(o.issuedAt),
+        testName: t.name,
+        category: '',
+        reason: o.clinicalNote ?? '',
+        instructions: t.note ?? '',
+        fastingRequired: false,
+        priority: o.urgency === 'urgent' ? 'urgent' : 'routine',
+        status: o.status,
+        source: 'doctorEntered',
+      })),
+    )
+    return [...fromRx, ...fromOrders].sort((a, b) =>
+      (b.requestedAt ?? '').localeCompare(a.requestedAt ?? ''),
+    )
+  }
+
+  async function patientNotifications(patientId) {
+    const [rx, consults] = await Promise.all([
+      Prescription.find({
+        patientId,
+        status: 'signed',
+        signedAt: mongoose.trusted({ $ne: null }),
+      })
+        .sort({ signedAt: -1 })
+        .limit(5),
+      Consultation.find({ patientId, status: 'finalised' })
+        .sort({ finalisedAt: -1 })
+        .limit(5),
+    ])
+    const items = [
+      ...rx.map((r) => ({
+        id: `rx:${r._id}`,
+        type: (r.laboratoryTests?.length ?? 0) > 0 && r.medicines.length === 0 ? 'labTests' : 'prescription',
+        title: r.number,
+        doctorName: r.doctorName,
+        at: iso(r.signedAt),
+        labTestCount: r.laboratoryTests?.length ?? 0,
+        medicineCount: r.medicines?.length ?? 0,
+      })),
+      ...consults.map((c) => ({
+        id: `cns:${c._id}`,
+        type: 'consultation',
+        title: c.diagnosis || c.complaint || 'Consultation',
+        doctorName: c.doctorName,
+        at: iso(c.finalisedAt ?? c.createdAt),
+      })),
+    ]
+    return items.sort((a, b) => (b.at ?? '').localeCompare(a.at ?? '')).slice(0, 10)
+  }
+
   async function prescriptionForPdf({ doctorId, patientId }, id) {
     const rx = doctorId
       ? await own(Prescription, doctorId, id)
       : await Prescription.findOne({ _id: id, patientId })
-    // A patient only ever gets a signed prescription; the doctor may also print a draft.
     if (!rx || (!doctorId && !['signed', 'cancelled', 'superseded'].includes(rx.status))) {
       throw notFound('Prescription not found.')
     }
@@ -742,18 +1136,24 @@ export function createDoctorService({ shares, external = null, now = () => new D
       status: rx.status,
       doctorName: rx.doctorName,
       registrationNumber: rx.registrationNumber,
+      specialty: prof?.specialty ?? '',
+      qualifications: prof?.qualifications ?? '',
       clinicName: prof?.clinicName ?? '',
+      clinicAddress: prof?.clinicAddress ?? '',
       patientName: rx.patientName,
+      patientCode: rx.patientCode ?? null,
       signedAt: rx.signedAt,
       signedBy: rx.signedBy,
       diagnosis: rx.diagnosis,
       advice: rx.advice,
+      followUpDate: rx.followUpDate ?? '',
       cancelReason: rx.status === 'cancelled' ? rx.cancelReason : null,
-      medicines: rx.medicines.map(medicineJson),
+      medicines: (rx.medicines ?? []).map(medicineJson),
+      laboratoryTests: (rx.laboratoryTests ?? []).map(labTestJson),
     }
   }
 
-  // ---- lab orders ------------------------------------------------------------------------
+  // ---- legacy lab orders, follow-ups, clinical documents, audit -------------------------
 
   async function listLabOrders(doctorId, filter) {
     const list = await LabOrder.find(scope(doctorId, filter)).sort({ createdAt: -1 }).limit(200)
@@ -839,8 +1239,6 @@ export function createDoctorService({ shares, external = null, now = () => new D
     return labOrderJson(o)
   }
 
-  // ---- follow-ups ------------------------------------------------------------------------
-
   async function listFollowUps(doctorId, filter) {
     const list = await FollowUp.find(scope(doctorId, filter)).sort({ dueDate: 1 }).limit(300)
     return list.map(followUpJson)
@@ -869,8 +1267,6 @@ export function createDoctorService({ shares, external = null, now = () => new D
     )
     return followUpJson(f)
   }
-
-  // ---- clinical documents ----------------------------------------------------------------
 
   async function listClinicalDocs(doctorId, filter) {
     const list = await ClinicalDocument.find(scope(doctorId, filter))
@@ -921,8 +1317,6 @@ export function createDoctorService({ shares, external = null, now = () => new D
     return clinicalDocJson(d)
   }
 
-  // ---- audit -----------------------------------------------------------------------------
-
   async function auditTrail(doctorId, { patientId, type } = {}) {
     const q = { doctorId, ...(patientId ? { patientId } : {}), ...(type ? { type } : {}) }
     return (await DoctorAudit.find(q).sort({ at: -1 }).limit(500)).map(auditJson)
@@ -931,6 +1325,8 @@ export function createDoctorService({ shares, external = null, now = () => new D
   return {
     profile,
     updateProfile,
+    identifyPatient,
+    searchPatients,
     patients,
     dashboard,
     overview,
@@ -949,6 +1345,9 @@ export function createDoctorService({ shares, external = null, now = () => new D
     cancelPrescription,
     revisePrescription,
     patientPrescriptions,
+    patientConsultations,
+    patientLabTests,
+    patientNotifications,
     listLabOrders,
     createLabOrder,
     getLabOrder,
@@ -966,6 +1365,8 @@ export function createDoctorService({ shares, external = null, now = () => new D
     cancelClinicalDoc,
     auditTrail,
     medicineReview,
+    smartMedicineReview,
+    labTestSuggestions,
     prescriptionForPdf,
   }
 }

@@ -1,13 +1,24 @@
-import { AlertCircle, FileText, X } from 'lucide-react'
+import { useState } from 'react'
+import { AlertCircle, FileText, Trash2, X } from 'lucide-react'
+import { useDispatch } from 'react-redux'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { toastAdded } from '@/app/store/uiSlice'
+import { IconChip } from '@/components/shared/surfaces'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { formatDate } from '@/lib/date/format'
 import { documentTypeIcon, documentTypeTone } from '../documentTypes'
-import { IconChip } from '@/components/shared/surfaces'
 import { displayStatus, formatFileSize } from '../documentStatus'
+import { useDeleteDocumentMutation, useRetryDocumentMutation } from '../documentsApi'
 import { DocStatus } from './DocStatus'
-import { useRetryDocumentMutation } from '../documentsApi'
 
 const Shell = ({ icon, tone = 'navy', children, action }) => (
   <li className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 px-5 py-4 transition-colors hover:bg-subtle/50 sm:grid-cols-[auto_1fr_auto_auto] md:px-6">
@@ -72,11 +83,67 @@ export function UploadingItem({ item, onDismiss }) {
   )
 }
 
-/** One uploaded document: name, type, date, size, a plain status and the one thing to do next. */
+/** Confirmation dialog shared by the Documents list and the Review page. */
+export function DeleteDocumentDialog({ open, onOpenChange, document: doc, onDeleted }) {
+  const dispatch = useDispatch()
+  const [removeDoc, { isLoading }] = useDeleteDocumentMutation()
+
+  const handleDelete = async () => {
+    if (!doc) return
+    try {
+      await removeDoc(doc.id).unwrap()
+      dispatch(
+        toastAdded({
+          tone: 'success',
+          title: `"${doc.title}" was removed from your records.`,
+        }),
+      )
+      onOpenChange(false)
+      onDeleted?.()
+    } catch (err) {
+      dispatch(
+        toastAdded({
+          tone: 'error',
+          title: err?.data?.message || 'Could not remove this document. Please try again.',
+        }),
+      )
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Remove uploaded document?</DialogTitle>
+          <DialogDescription>
+            This will remove <strong className="text-ink">{doc?.title}</strong> from your active
+            Documents list, Health Timeline, and AI assistant search index.
+          </DialogDescription>
+        </DialogHeader>
+        <p className="text-small text-muted">
+          The original file and its search embeddings are deleted from active storage. An audit
+          record of this deletion is retained. Doctor-issued prescriptions are not affected.
+        </p>
+        <DialogFooter>
+          <Button variant="secondary" disabled={isLoading} onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button variant="danger" loading={isLoading} onClick={handleDelete}>
+            <Trash2 aria-hidden="true" />
+            Remove document
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** One uploaded document: name, type, date, size, status, review/view action and safe Remove action. */
 export function DocumentListItem({ document: doc }) {
   const { t, i18n } = useTranslation('documents')
   const { t: th } = useTranslation('health')
   const [retry, { isLoading: retrying }] = useRetryDocumentMutation()
+  const [confirmOpen, setConfirmOpen] = useState(false)
   const status = displayStatus(doc)
   const Icon = documentTypeIcon[doc.type] ?? FileText
   const to = `/app/documents/${doc.id}`
@@ -93,39 +160,49 @@ export function DocumentListItem({ document: doc }) {
   }[status]
 
   return (
-    <Shell
-      icon={Icon}
-      tone={documentTypeTone[doc.type]}
-      action={
-        status === 'failed' ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={retrying}
-            className="col-start-2 justify-self-start sm:col-start-auto"
-            onClick={() => retry(doc.id)}
-          >
-            {t('actions.retry')}
-          </Button>
-        ) : (
-          <Button
-            asChild
-            variant={action.primary ? 'primary' : 'secondary'}
-            size="sm"
-            className="col-start-2 justify-self-start sm:col-start-auto"
-          >
-            <Link to={to} aria-label={`${action.label}: ${doc.title}`}>
-              {action.label}
-            </Link>
-          </Button>
-        )
-      }
-    >
-      <span className="min-w-0">
-        <span className="block truncate text-h4 text-ink">{doc.title}</span>
-        <span className="block truncate text-small text-muted">{meta.join(' · ')}</span>
-      </span>
-      <DocStatus status={status} className="col-start-2 justify-self-start sm:col-start-auto" />
-    </Shell>
+    <>
+      <Shell
+        icon={Icon}
+        tone={documentTypeTone[doc.type]}
+        action={
+          <div className="col-start-2 flex items-center gap-2 justify-self-start sm:col-start-auto">
+            {status === 'failed' ? (
+              <Button variant="secondary" size="sm" loading={retrying} onClick={() => retry(doc.id)}>
+                {t('actions.retry')}
+              </Button>
+            ) : (
+              <Button asChild variant={action.primary ? 'primary' : 'secondary'} size="sm">
+                <Link to={to} aria-label={`${action.label}: ${doc.title}`}>
+                  {action.label}
+                </Link>
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-conflict-fg hover:bg-conflict-bg hover:text-conflict-fg"
+              aria-label={`Remove ${doc.title}`}
+              onClick={() => setConfirmOpen(true)}
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+              <span className="hidden md:inline">Remove</span>
+            </Button>
+          </div>
+        }
+      >
+        <span className="min-w-0">
+          <span className="block truncate text-h4 text-ink">{doc.title}</span>
+          <span className="block truncate text-small text-muted">{meta.join(' · ')}</span>
+        </span>
+        <DocStatus status={status} className="col-start-2 justify-self-start sm:col-start-auto" />
+      </Shell>
+
+      <DeleteDocumentDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        document={doc}
+      />
+    </>
   )
 }

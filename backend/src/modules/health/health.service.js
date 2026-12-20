@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { explain, buildFacts, explainable } from '../../ai/explain/explain.js'
 import { AppError, badRequest, conflict as conflictError, notFound } from '../../lib/errors.js'
 import { User } from '../auth/user.model.js'
+import { Prescription } from '../doctor/doctor.model.js'
 import { MedicalDocument, deriveStatus } from '../documents/document.model.js'
 import { PatientProfile, profileJson } from '../profile/profile.model.js'
 import { Conflict, conflictJson } from './conflict.model.js'
@@ -41,7 +42,7 @@ export const parseAllergy = (entry, i) => {
 }
 
 export function createHealthService({ writer, now = () => new Date() }) {
-  const load = (patientId) => MedicalDocument.find({ patientId })
+  const load = (patientId) => MedicalDocument.find({ patientId, deletedAt: null })
 
   /**
    * Recomputes conflicts from the documents. A decision the patient already made is kept while the
@@ -124,10 +125,40 @@ export function createHealthService({ writer, now = () => new Date() }) {
   }
 
   async function timeline(patientId) {
-    const [all, conflicts] = await Promise.all([load(patientId), Conflict.find({ patientId })])
+    const [all, conflicts, signedRx] = await Promise.all([
+      load(patientId),
+      Conflict.find({ patientId }),
+      Prescription.find({
+        patientId,
+        status: 'signed',
+      }).sort({ signedAt: -1 }),
+    ])
     const docs = readable(all)
+    const rxEvents = signedRx.map((r) => ({
+      id: `rx_${r._id}`,
+      documentId: null,
+      prescriptionId: r._id,
+      date: (r.signedAt ?? r.createdAt).toISOString().slice(0, 10),
+      type: 'doctorPrescription',
+      title: `Prescription ${r.number} · ${r.doctorName}`,
+      facility: r.diagnosis || 'Issued by doctor',
+      status: 'confirmed',
+      source: 'doctorEntered',
+      highlights: [
+        ...(r.medicines ?? []).slice(0, 2).map((m) => ({
+          key: 'medication',
+          value: m.name,
+          unit: m.dose || m.strength || null,
+        })),
+        ...(r.laboratoryTests ?? []).slice(0, 1).map((t) => ({
+          key: 'labTest',
+          value: t.testName,
+          unit: null,
+        })),
+      ].slice(0, 3),
+    }))
     return {
-      events: timelineEvents(docs),
+      events: [...timelineEvents(docs), ...rxEvents].sort((a, b) => b.date.localeCompare(a.date)),
       gaps: findGaps(docs, now()),
       conflicts: conflicts.map(conflictJson),
     }
@@ -150,7 +181,7 @@ export function createHealthService({ writer, now = () => new Date() }) {
     ])
     const docs = readable(all)
     return {
-      patient: { name: user.name, email: user.email },
+      patient: { name: user.name, email: user.email, patientCode: user.patientCode ?? null },
       profile: profile ? profileJson(profile) : null,
       generatedAt: now().toISOString(),
       allergies: (profile?.allergies ?? []).map(parseAllergy),

@@ -1,52 +1,28 @@
-import { useRef, useState } from 'react'
-import {
-  CalendarClock,
-  FileSignature,
-  FlaskConical,
-  History,
-  KeyRound,
-  Pill,
-  Stethoscope,
-  UserCheck,
-} from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useRef } from 'react'
+import { ArrowRight, Pill, Stethoscope, Users } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ApiErrorNotice } from '@/components/clinic/ApiErrorNotice'
 import { PageHeader } from '@/components/clinic/PageHeader'
 import { ErrorState } from '@/components/feedback/ErrorState'
-import { Button } from '@/components/ui/button'
+import {
+  MedicalDateBadge,
+  PrimaryDiagnosisBadge,
+} from '@/components/medical/MedicalHighlights'
+import { ClinicStatusBadge } from '@/components/shared/ClinicStatus'
+import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { PatientPickerDialog } from '@/features/doctor/components/PatientPickerDialog'
-import { VerificationBadge } from '@/features/doctor/components/VerificationBadge'
+import { PatientLookupCard } from '@/features/doctor/components/PatientLookupCard'
 import { RedeemForm } from '@/features/doctor/components/RedeemForm'
-import { ActivityList } from '@/features/doctor/components/ActivityList'
+import { VerificationBadge } from '@/features/doctor/components/VerificationBadge'
 import { useGetDoctorDashboardQuery } from '@/features/doctor/doctorApi'
-import { ClinicStatusBadge } from '@/components/shared/ClinicStatus'
-import { formatDate } from '@/lib/date/format'
-import { useGsapContext } from '@/lib/animations/useGsapContext'
 import { gsap, motion } from '@/lib/animations/gsapConfig'
-
-const STATS = [
-  { key: 'activeShares', icon: KeyRound, to: '/doctor/patients' },
-  { key: 'todaysConsultations', icon: Stethoscope, to: '/doctor/consultations' },
-  { key: 'patientsAccessed', icon: UserCheck, to: '/doctor/audit' },
-  { key: 'pendingDraftPrescriptions', icon: Pill, to: '/doctor/prescriptions?status=draft' },
-  { key: 'upcomingFollowUps', icon: CalendarClock, to: '/doctor/follow-ups' },
-  { key: 'openLabOrders', icon: FlaskConical, to: '/doctor/lab-orders' },
-]
-
-const focusOpenForm = () => {
-  const input = document.getElementById('redeem-code')
-  input?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  input?.focus({ preventScroll: true })
-}
+import { useGsapContext } from '@/lib/animations/useGsapContext'
 
 export default function DoctorDashboardPage() {
-  const { t, i18n } = useTranslation('clinic')
-  const navigate = useNavigate()
+  const { t } = useTranslation('clinic')
   const scope = useRef(null)
-  const [picker, setPicker] = useState(null)
   const { data, isLoading, isError, error, refetch } = useGetDoctorDashboardQuery(undefined, {
     refetchOnMountOrArgChange: true,
   })
@@ -61,38 +37,6 @@ export default function DoctorDashboardPage() {
     })
   }, [Boolean(data)])
 
-  const actions = [
-    { key: 'open', icon: KeyRound, run: focusOpenForm },
-    {
-      key: 'consult',
-      icon: Stethoscope,
-      run: () =>
-        setPicker({
-          title: t('dashboard.actions.consult'),
-          go: (id) => navigate(`/doctor/shares/${id}/consultations/new`),
-        }),
-    },
-    {
-      key: 'prescribe',
-      icon: Pill,
-      run: () =>
-        setPicker({
-          title: t('dashboard.actions.prescribe'),
-          go: (id) => navigate(`/doctor/prescriptions/new?share=${id}`),
-        }),
-    },
-    {
-      key: 'labOrder',
-      icon: FlaskConical,
-      run: () =>
-        setPicker({
-          title: t('dashboard.actions.labOrder'),
-          go: (id) => navigate(`/doctor/lab-orders?new=${id}`),
-        }),
-    },
-    { key: 'history', icon: History, run: () => navigate('/doctor/consultations') },
-  ]
-
   if (isError) {
     return (
       <div className="space-y-4">
@@ -104,87 +48,117 @@ export default function DoctorDashboardPage() {
     )
   }
 
+  const regText = [data?.doctor?.specialty, data?.doctor?.clinicName, data?.doctor?.registrationNumber]
+    .filter(Boolean)
+    .join(' · ')
+
   return (
-    <div ref={scope}>
+    <div ref={scope} className="space-y-8">
       <PageHeader
         title={
           isLoading
             ? t('dashboard.welcomeBare')
             : t('dashboard.welcome', { name: data.doctor.name })
         }
-        subtitle={t('dashboard.subtitle')}
+        subtitle={regText || t('dashboard.subtitle')}
         actions={data && <VerificationBadge verification={data.doctor.verification} />}
       />
 
-      <div className="mt-6 max-w-3xl">
+      {/* Primary Action: Access Patient Records */}
+      <div className="grid gap-6 lg:grid-cols-2">
         <RedeemForm />
+        <PatientLookupCard />
       </div>
 
-      <section aria-labelledby="quick-actions" className="mt-8">
-        <h2 id="quick-actions" className="text-eyebrow text-muted">
-          {t('dashboard.quickActions')}
-        </h2>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
-          {actions.map(({ key, icon: Icon, run }) => (
-            <Button
-              key={key}
-              variant="secondary"
-              className="h-auto min-h-10 justify-start py-2 text-left whitespace-normal"
-              onClick={run}
-            >
-              <Icon aria-hidden="true" />
-              {t(`dashboard.actions.${key}`)}
-            </Button>
-          ))}
-        </div>
+      {/* Focused Summary Counters (no bloat) */}
+      <section aria-label="Summary" className="grid gap-4 sm:grid-cols-2">
+        <Link
+          to="/doctor/consultations"
+          data-stat
+          className="flex items-center justify-between rounded-xl border border-line bg-surface p-5 shadow-card transition-colors hover:border-teal-600"
+        >
+          <div>
+            <p className="text-small font-semibold text-muted">Total Consultations</p>
+            {isLoading ? (
+              <Skeleton className="mt-2 h-8 w-16" />
+            ) : (
+              <p className="mt-1 text-figure text-3xl font-bold text-ink">
+                {data.counts.totalConsultations ?? data.counts.todaysConsultations ?? 0}
+              </p>
+            )}
+          </div>
+          <span className="grid size-11 place-items-center rounded-lg bg-teal-50 text-teal-700">
+            <Stethoscope className="size-5" aria-hidden="true" />
+          </span>
+        </Link>
+
+        <Link
+          to="/doctor/prescriptions"
+          data-stat
+          className="flex items-center justify-between rounded-xl border border-line bg-surface p-5 shadow-card transition-colors hover:border-teal-600"
+        >
+          <div>
+            <p className="text-small font-semibold text-muted">Prescriptions Issued</p>
+            {isLoading ? (
+              <Skeleton className="mt-2 h-8 w-16" />
+            ) : (
+              <p className="mt-1 text-figure text-3xl font-bold text-ink">
+                {data.counts.totalPrescriptionsIssued ?? 0}
+              </p>
+            )}
+          </div>
+          <span className="grid size-11 place-items-center rounded-lg bg-navy-900/5 text-navy-900">
+            <Pill className="size-5" aria-hidden="true" />
+          </span>
+        </Link>
       </section>
 
-      <section aria-labelledby="today-heading" className="mt-8">
-        <h2 id="today-heading" className="sr-only">
-          {t('dashboard.today')}
-        </h2>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-          {STATS.map(({ key, icon: Icon, to }) => (
-            <Link
-              key={key}
-              to={to}
-              data-stat
-              className="rounded-xl border border-line bg-surface p-4 shadow-card transition-colors hover:border-teal-600 md:p-5"
-            >
-              <Icon className="size-4 text-teal-700" aria-hidden="true" />
-              {isLoading ? (
-                <Skeleton className="mt-2 h-9 w-12" />
-              ) : (
-                <p className="mt-2 text-figure text-ink">{data.counts[key]}</p>
-              )}
-              <p className="text-small text-muted">{t(`dashboard.stats.${key}`)}</p>
-              {key === 'upcomingFollowUps' && data?.counts.overdueFollowUps > 0 && (
-                <p className="mt-1 text-caption font-semibold text-warning-fg">
-                  {t('dashboard.overdue', { count: data.counts.overdueFollowUps })}
-                </p>
-              )}
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <div className="mt-8 grid gap-6 lg:grid-cols-2">
+      {/* Recent Consultations & Recently Accessed Patients */}
+      <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardContent>
-            <h2 className="text-h4">{t('dashboard.todaysConsultations')}</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-h4">Recent Consultations</h2>
+              <Link
+                to="/doctor/consultations"
+                className="inline-flex items-center gap-1 text-small font-semibold text-teal-700 hover:underline"
+              >
+                View all
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            </div>
             {isLoading ? (
-              <Skeleton className="mt-3 h-16 w-full" />
-            ) : data.todaysConsultations.length === 0 ? (
-              <p className="mt-3 text-body text-muted">{t('dashboard.noConsultations')}</p>
+              <Skeleton className="mt-3 h-20 w-full" />
+            ) : (data.recentConsultations ?? []).length === 0 ? (
+              <p className="mt-3 text-body text-muted">
+                No consultations recorded yet. Look up a patient by ID or scan a QR code to begin.
+              </p>
             ) : (
               <ul className="mt-3 divide-y divide-line">
-                {data.todaysConsultations.map((c) => (
+                {data.recentConsultations.map((c) => (
                   <li key={c.id}>
                     <Link
                       to={`/doctor/consultations/${c.id}`}
-                      className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-2.5 hover:text-teal-700"
+                      className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-3 hover:text-teal-700"
                     >
-                      <span className="text-body font-semibold">{c.patientName}</span>
+                      <div className="min-w-0 space-y-1">
+                        <p className="truncate text-body font-bold text-navy-900">
+                          {c.patientName}
+                          {c.patientCode && (
+                            <span className="ml-2 rounded border border-navy-900/15 bg-navy-900/5 px-1.5 py-0.5 font-mono text-caption font-semibold text-navy-900">
+                              {c.patientCode}
+                            </span>
+                          )}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <MedicalDateBadge label="Visit" date={c.visitDate} />
+                          {c.diagnosis ? (
+                            <PrimaryDiagnosisBadge diagnosis={c.diagnosis} label="Dx" />
+                          ) : c.complaint ? (
+                            <span className="truncate text-small text-muted">{c.complaint}</span>
+                          ) : null}
+                        </div>
+                      </div>
                       <ClinicStatusBadge status={c.status} />
                     </Link>
                   </li>
@@ -196,57 +170,59 @@ export default function DoctorDashboardPage() {
 
         <Card>
           <CardContent>
-            <h2 className="text-h4">{t('dashboard.upcomingFollowUps')}</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-h4">Recent Patients</h2>
+              <Link
+                to="/doctor/patients"
+                className="inline-flex items-center gap-1 text-small font-semibold text-teal-700 hover:underline"
+              >
+                View all
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            </div>
             {isLoading ? (
-              <Skeleton className="mt-3 h-16 w-full" />
-            ) : data.upcomingFollowUps.length === 0 ? (
-              <p className="mt-3 text-body text-muted">{t('dashboard.noFollowUps')}</p>
+              <Skeleton className="mt-3 h-20 w-full" />
+            ) : (data.recentlyAccessedPatients ?? []).length === 0 ? (
+              <p className="mt-3 flex items-center gap-2 text-body text-muted">
+                <Users className="size-4 shrink-0" aria-hidden="true" />
+                No patients accessed yet.
+              </p>
             ) : (
               <ul className="mt-3 divide-y divide-line">
-                {data.upcomingFollowUps.map((f) => (
-                  <li key={f.id} className="py-2.5">
-                    <p className="text-body font-semibold">{f.patientName}</p>
-                    <p className="text-small text-muted">
-                      {formatDate(f.dueDate, i18n.language)} · {f.reason}
-                    </p>
+                {data.recentlyAccessedPatients.map((p) => (
+                  <li
+                    key={p.patientId}
+                    className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-3"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <p className="truncate text-body font-bold text-navy-900">
+                        {p.patientName}
+                        {p.patientCode && (
+                          <span className="ml-2 rounded border border-navy-900/15 bg-navy-900/5 px-1.5 py-0.5 font-mono text-caption font-semibold text-navy-900">
+                            {p.patientCode}
+                          </span>
+                        )}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 text-small text-muted">
+                        {p.lastVisit ? (
+                          <MedicalDateBadge label="Last visit" date={p.lastVisit} showRelative />
+                        ) : (
+                          <span>{p.consultationCount} consultations</span>
+                        )}
+                      </div>
+                    </div>
+                    {p.status !== 'consulted' ? (
+                      <StatusBadge status={p.status} />
+                    ) : (
+                      <span className="text-caption font-semibold text-muted">Consulted</span>
+                    )}
                   </li>
                 ))}
               </ul>
             )}
           </CardContent>
         </Card>
-
-        <Card className="lg:col-span-2">
-          <CardContent>
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-h4">{t('dashboard.recentActivity')}</h2>
-              <Link
-                to="/doctor/audit"
-                className="text-small font-semibold text-teal-700 hover:underline"
-              >
-                {t('dashboard.viewAll')}
-              </Link>
-            </div>
-            {isLoading ? (
-              <Skeleton className="mt-3 h-24 w-full" />
-            ) : (
-              <ActivityList items={data.recentActivity} />
-            )}
-          </CardContent>
-        </Card>
       </div>
-
-      <p className="mt-6 flex items-center gap-2 text-caption text-muted">
-        <FileSignature className="size-3.5" aria-hidden="true" />
-        {t('dashboard.footnote')}
-      </p>
-
-      <PatientPickerDialog
-        open={Boolean(picker)}
-        onOpenChange={(o) => !o && setPicker(null)}
-        title={picker?.title}
-        onPick={(id) => picker?.go(id)}
-      />
     </div>
   )
 }

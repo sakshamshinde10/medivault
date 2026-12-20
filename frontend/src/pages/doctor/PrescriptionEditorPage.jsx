@@ -5,16 +5,19 @@ import {
   ArrowLeft,
   Ban,
   FilePen,
+  FlaskConical,
   Plus,
   Printer,
   Save,
   ShieldAlert,
+  Sparkles,
   Trash2,
 } from 'lucide-react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ApiErrorNotice } from '@/components/clinic/ApiErrorNotice'
+import { PatientIdentityHeader } from '@/components/medical/MedicalHighlights'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import { ClinicStatusBadge } from '@/components/shared/ClinicStatus'
 import { Button } from '@/components/ui/button'
@@ -29,10 +32,16 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { PatientPickerDialog } from '@/features/doctor/components/PatientPickerDialog'
+import { PatientLookupCard } from '@/features/doctor/components/PatientLookupCard'
 import { accessOutcome } from '@/features/doctor/accessOutcome'
-import { useGetDoctorProfileQuery, useGetOverviewQuery } from '@/features/doctor/doctorApi'
+import {
+  useGetDoctorProfileQuery,
+  useGetOverviewQuery,
+  useLazyIdentifyPatientQuery,
+  useSuggestLabTestsMutation,
+} from '@/features/doctor/doctorApi'
 import { useNotify } from '@/features/doctor/hooks/useNotify'
+import { useGetConsultationQuery } from '@/features/consultations/consultationsApi'
 import { Field, Textarea } from '@/features/profile/components/fields'
 import { MedicineReview, MedicineSuggestions } from '@/features/prescriptions/MedicineReview'
 import { PrescriptionSheet } from '@/features/prescriptions/PrescriptionSheet'
@@ -46,13 +55,14 @@ import {
   useUpdatePrescriptionMutation,
 } from '@/features/prescriptions/prescriptionsApi'
 import {
+  MEDICINE_FORMS,
+  MEDICINE_ROUTES,
+  blankLabTest,
   blankMedicine,
   cancelSchema,
   prescriptionDraftSchema,
   prescriptionFinalSchema,
 } from '@/lib/validation/clinic'
-
-const MED_FIELDS = ['name', 'strength', 'form', 'dose', 'frequency', 'duration']
 
 export default function PrescriptionEditorPage() {
   const { id } = useParams()
@@ -67,8 +77,17 @@ export default function PrescriptionEditorPage() {
 
   const existing = useGetPrescriptionQuery(id, { skip: !id })
   const rx = existing.data
-  const shareId = id ? rx?.shareId : search.get('share')
   const consultationId = search.get('consultation') ?? rx?.consultationId ?? undefined
+  const consultationQuery = useGetConsultationQuery(consultationId, { skip: !consultationId })
+  const consultation = consultationQuery.data
+  const shareId = id ? rx?.shareId : (search.get('share') ?? consultation?.shareId ?? null)
+  const patientCode = search.get('patientCode') ?? rx?.patientCode ?? consultation?.patientCode ?? null
+  const [identify, identified] = useLazyIdentifyPatientQuery()
+
+  useEffect(() => {
+    if (!shareId && patientCode && !rx && !consultation) identify(patientCode)
+  }, [shareId, patientCode, rx, consultation, identify])
+
   const overview = useGetOverviewQuery(shareId, { skip: !shareId, pollingInterval: 15000 })
   const { data: doctor } = useGetDoctorProfileQuery()
 
@@ -78,12 +97,20 @@ export default function PrescriptionEditorPage() {
   const [sign, c4] = useSignPrescriptionMutation()
   const [cancel, c5] = useCancelPrescriptionMutation()
   const [revise, c6] = useRevisePrescriptionMutation()
+  const [suggestLabs, labSuggestState] = useSuggestLabTestsMutation()
+
   const busy = [c1, c2, c3, c4, c5, c6].some((s) => s.isLoading)
   const error = [c1, c2, c3, c4, c6].map((s) => s.error).find(Boolean)
 
   const form = useForm({
     resolver: zodResolver(prescriptionDraftSchema),
-    defaultValues: { diagnosis: '', advice: '', medicines: [blankMedicine()] },
+    defaultValues: {
+      diagnosis: '',
+      advice: '',
+      followUpDate: '',
+      medicines: [],
+      laboratoryTests: [],
+    },
   })
   const {
     register,
@@ -93,21 +120,32 @@ export default function PrescriptionEditorPage() {
     setError,
     formState: { errors, isDirty },
   } = form
-  const { fields, append, remove } = useFieldArray({ control, name: 'medicines' })
+  const medArray = useFieldArray({ control, name: 'medicines' })
+  const labArray = useFieldArray({ control, name: 'laboratoryTests' })
 
   useEffect(() => {
     if (rx) {
       reset({
-        diagnosis: rx.diagnosis,
-        advice: rx.advice,
-        medicines: rx.medicines.length ? rx.medicines : [blankMedicine()],
+        diagnosis: rx.diagnosis ?? '',
+        advice: rx.advice ?? '',
+        followUpDate: rx.followUpDate ?? '',
+        medicines: rx.medicines ?? [],
+        laboratoryTests: rx.laboratoryTests ?? [],
+      })
+    } else if (consultation && !isDirty) {
+      reset({
+        diagnosis: consultation.diagnosis ?? '',
+        advice: '',
+        followUpDate: consultation.followUpDate ?? '',
+        medicines: [],
+        laboratoryTests: [],
       })
     }
-  }, [rx, reset])
+  }, [rx, consultation, reset, isDirty])
 
   const live = useWatch({ control }) ?? {}
   const editable = !rx || rx.status === 'draft'
-  const blocked = accessOutcome(overview.error)
+  const blocked = shareId ? accessOutcome(overview.error) : null
   const allergies = useMemo(() => overview.data?.allergies ?? [], [overview.data])
   const matches = useMemo(
     () =>
@@ -120,7 +158,14 @@ export default function PrescriptionEditorPage() {
   )
 
   const persist = async (values) => {
-    if (!rx) return create({ shareId, consultationId, ...values }).unwrap()
+    if (!rx) {
+      return create({
+        ...(shareId ? { shareId } : {}),
+        ...(patientCode ? { patientCode } : {}),
+        ...(consultationId ? { consultationId } : {}),
+        ...values,
+      }).unwrap()
+    }
     return isDirty ? update({ id: rx.id, ...values }).unwrap() : rx
   }
 
@@ -134,7 +179,6 @@ export default function PrescriptionEditorPage() {
     }
   })
 
-  // Finalising needs every medicine fully specified; drafts stay lenient so work is never lost.
   const doFinalise = handleSubmit(async (values) => {
     const check = prescriptionFinalSchema.safeParse(values)
     if (!check.success) {
@@ -184,15 +228,27 @@ export default function PrescriptionEditorPage() {
     }
   }
 
-  // New prescription with no patient chosen yet.
-  if (!id && !shareId) {
+  const handleSuggestLabs = () => {
+    suggestLabs({
+      diagnosis: live.diagnosis || consultation?.diagnosis,
+      complaint: consultation?.complaint,
+      symptoms: consultation?.symptoms,
+      assessment: consultation?.assessment,
+      patientAge: rx?.patientAge ?? overview.data?.patient?.age ?? null,
+      patientGender: rx?.patientGender ?? overview.data?.patient?.gender ?? null,
+    })
+  }
+
+  if (!id && !shareId && !consultationId && !patientCode) {
     return (
-      <PatientPickerDialog
-        open
-        onOpenChange={(o) => !o && navigate('/doctor/prescriptions')}
-        title={t('prescriptions.new')}
-        onPick={(s) => navigate(`/doctor/prescriptions/new?share=${s}`, { replace: true })}
-      />
+      <Dialog open onOpenChange={(o) => !o && navigate('/doctor/prescriptions')}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t('prescriptions.new')}</DialogTitle>
+          </DialogHeader>
+          <PatientLookupCard compact />
+        </DialogContent>
+      </Dialog>
     )
   }
   if (id && existing.isLoading) return <Skeleton className="h-96 w-full" aria-busy="true" />
@@ -204,18 +260,26 @@ export default function PrescriptionEditorPage() {
     )
   }
 
-  const patientName = rx?.patientName ?? overview.data?.share.patientName
+  const patientName =
+    rx?.patientName ??
+    overview.data?.share.patientName ??
+    consultation?.patientName ??
+    identified.data?.name ??
+    'Patient'
   const sheet = {
     ...(rx ?? {
       status: 'draft',
       number: t('prescriptions.numberPending'),
       doctorName: doctor?.name,
       patientName,
+      patientCode,
       createdAt: new Date().toISOString(),
     }),
     diagnosis: editable ? live.diagnosis : rx.diagnosis,
     advice: editable ? live.advice : rx.advice,
-    medicines: editable ? (live.medicines ?? []) : rx.medicines,
+    followUpDate: editable ? live.followUpDate : rx.followUpDate,
+    medicines: editable ? (live.medicines ?? []) : (rx.medicines ?? []),
+    laboratoryTests: editable ? (live.laboratoryTests ?? []) : (rx.laboratoryTests ?? []),
     patientAge: rx?.patientAge ?? overview.data?.patient?.age,
     patientGender: rx?.patientGender ?? overview.data?.patient?.gender,
   }
@@ -234,30 +298,55 @@ export default function PrescriptionEditorPage() {
   return (
     <div>
       <Link
-        to={shareId ? `/doctor/shares/${shareId}` : '/doctor/prescriptions'}
+        to={
+          consultationId
+            ? `/doctor/consultations/${consultationId}`
+            : shareId
+              ? `/doctor/shares/${shareId}`
+              : '/doctor/prescriptions'
+        }
         className="inline-flex min-h-11 items-center gap-1.5 text-small font-semibold text-teal-700 hover:underline print:hidden"
       >
         <ArrowLeft className="size-4" aria-hidden="true" />
-        {t('consultations.backToRecord')}
+        {consultationId ? 'Back to Consultation' : t('consultations.backToRecord')}
       </Link>
 
       <header className="mt-1 flex flex-wrap items-start justify-between gap-3 print:hidden">
         <div>
           <h1 className="text-h1">{rx ? rx.number : t('prescriptions.newTitle')}</h1>
-          <p className="mt-1 text-body-lg text-muted">{patientName}</p>
+          <p className="mt-1 text-body-lg text-muted">
+            {patientName}
+            {patientCode && <span className="ml-2 font-mono text-small">{patientCode}</span>}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ClinicStatusBadge status={rx?.status ?? 'draft'} />
-          <Button variant="secondary" onClick={() => window.print()} disabled={view !== 'preview'}>
+          <Button variant="secondary" onClick={() => window.print()}>
             <Printer aria-hidden="true" />
             {t('actions.printPdf')}
           </Button>
         </div>
       </header>
 
+      <div className="mt-4 print:hidden">
+        <PatientIdentityHeader
+          name={patientName}
+          patientCode={patientCode}
+          age={rx?.patientAge ?? overview.data?.patient?.age}
+          gender={rx?.patientGender ?? overview.data?.patient?.gender}
+          bloodGroup={overview.data?.patient?.bloodGroup}
+          dateLabel={rx?.signedAt ? 'Issued on' : 'Prescription date'}
+          date={rx?.signedAt ?? rx?.createdAt ?? new Date().toISOString()}
+          primaryDiagnosis={editable ? live.diagnosis : rx?.diagnosis}
+          allergies={allergies}
+          currentMedications={overview.data?.medications ?? []}
+        />
+      </div>
+
       <p className="mt-3 flex items-start gap-2 rounded-md border border-info-line bg-info-bg p-3 text-small text-info-fg print:hidden">
         <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        {t('prescriptions.noAi')}
+        You can prescribe medicines only, laboratory tests only, or both. Every item requires your
+        explicit approval.
       </p>
       {blocked && (
         <p
@@ -294,9 +383,9 @@ export default function PrescriptionEditorPage() {
           noValidate
           onSubmit={saveDraft}
           aria-label={t('prescriptions.formLabel')}
-          className={`space-y-5 print:hidden ${view === 'edit' ? '' : 'hidden xl:block'}`}
+          className={`space-y-6 print:hidden ${view === 'edit' ? '' : 'hidden xl:block'}`}
         >
-          <fieldset disabled={!editable || blocked} className="space-y-5">
+          <fieldset disabled={!editable || blocked} className="space-y-6">
             {matches.length > 0 && (
               <p
                 role="alert"
@@ -306,116 +395,334 @@ export default function PrescriptionEditorPage() {
                 {t('prescriptions.allergyMatch', { names: matches.map((a) => a.name).join(', ') })}
               </p>
             )}
-            {allergies.length > 0 && (
-              <p className="text-small text-muted">
-                {t('prescriptions.recordedAllergies', {
-                  names: allergies.map((a) => a.name).join(', '),
-                })}
-              </p>
-            )}
 
-            <Field
-              id="rx-diagnosis"
-              label={t('prescriptions.diagnosis')}
-              error={errors.diagnosis && t(errors.diagnosis.message)}
-            >
-              <Input
+            <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
+              <Field
                 id="rx-diagnosis"
-                invalid={Boolean(errors.diagnosis)}
-                {...register('diagnosis')}
-              />
-            </Field>
+                label={t('prescriptions.diagnosis')}
+                error={errors.diagnosis && t(errors.diagnosis.message)}
+              >
+                <Input
+                  id="rx-diagnosis"
+                  invalid={Boolean(errors.diagnosis)}
+                  {...register('diagnosis')}
+                />
+              </Field>
+              <Field id="rx-follow-up" label="Follow-up Date">
+                <Input id="rx-follow-up" type="date" {...register('followUpDate')} />
+              </Field>
+            </div>
 
-            <div>
-              <h2 className="text-h4">{t('prescriptions.medicines')}</h2>
+            {/* Medicines Section */}
+            <section>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-h4">{t('prescriptions.medicines')}</h2>
+                {editable && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => medArray.append(blankMedicine())}
+                  >
+                    <Plus aria-hidden="true" />
+                    {t('prescriptions.addMedicine')}
+                  </Button>
+                )}
+              </div>
               {errors.medicines?.message && (
                 <p role="alert" className="mt-1 text-small text-conflict-fg">
                   {t(errors.medicines.message)}
                 </p>
               )}
-              <ul className="mt-3 space-y-4">
-                {fields.map((f, i) => (
-                  <li key={f.id} className="rounded-lg border border-line bg-surface p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-small font-semibold text-muted">
-                        {t('prescriptions.medicineN', { n: i + 1 })}
-                      </p>
-                      {editable && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => remove(i)}
-                          disabled={fields.length === 1}
-                          aria-label={t('prescriptions.removeN', { n: i + 1 })}
-                        >
-                          <Trash2 aria-hidden="true" />
-                          {t('actions.remove')}
-                        </Button>
-                      )}
-                    </div>
-                    <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                      {MED_FIELDS.map((name) => (
+              {medArray.fields.length === 0 ? (
+                <p className="mt-2 rounded-lg border border-dashed border-line-strong p-4 text-small text-muted">
+                  No medicines added. Leave empty if this prescription is for laboratory tests only.
+                </p>
+              ) : (
+                <ul className="mt-3 space-y-4">
+                  {medArray.fields.map((f, i) => (
+                    <li key={f.id} className="rounded-lg border border-line bg-surface p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-small font-semibold text-muted">
+                          {t('prescriptions.medicineN', { n: i + 1 })}
+                        </p>
+                        {editable && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => medArray.remove(i)}
+                            aria-label={t('prescriptions.removeN', { n: i + 1 })}
+                          >
+                            <Trash2 aria-hidden="true" />
+                            {t('actions.remove')}
+                          </Button>
+                        )}
+                      </div>
+                      <div className="mt-2 grid gap-3 sm:grid-cols-2">
                         <Field
-                          key={name}
-                          id={`med-${i}-${name}`}
-                          label={t(`prescriptions.fields.${name}`)}
-                          error={medError(i, name)}
-                          className={name === 'name' ? 'sm:col-span-2' : undefined}
+                          id={`med-${i}-name`}
+                          label={t('prescriptions.fields.name')}
+                          error={medError(i, 'name')}
+                          className="sm:col-span-2"
                         >
                           <Input
-                            id={`med-${i}-${name}`}
-                            invalid={Boolean(medError(i, name))}
-                            list={name === 'name' ? `med-suggest-${i}` : undefined}
-                            autoComplete={name === 'name' ? 'off' : undefined}
-                            {...register(`medicines.${i}.${name}`)}
+                            id={`med-${i}-name`}
+                            invalid={Boolean(medError(i, 'name'))}
+                            list={`med-suggest-${i}`}
+                            autoComplete="off"
+                            {...register(`medicines.${i}.name`)}
                           />
                         </Field>
-                      ))}
-                      <Field
-                        id={`med-${i}-instructions`}
-                        label={t('prescriptions.fields.instructions')}
-                        className="sm:col-span-2"
-                        error={medError(i, 'instructions')}
-                      >
-                        <Input
+                        <Field id={`med-${i}-generic`} label="Generic Name">
+                          <Input id={`med-${i}-generic`} {...register(`medicines.${i}.genericName`)} />
+                        </Field>
+                        <Field id={`med-${i}-brand`} label="Brand Name">
+                          <Input id={`med-${i}-brand`} {...register(`medicines.${i}.brandName`)} />
+                        </Field>
+                        <Field id={`med-${i}-strength`} label={t('prescriptions.fields.strength')}>
+                          <Input id={`med-${i}-strength`} placeholder="e.g. 500 mg" {...register(`medicines.${i}.strength`)} />
+                        </Field>
+                        <Field id={`med-${i}-form`} label={t('prescriptions.fields.form')}>
+                          <Input id={`med-${i}-form`} list={`med-forms-${i}`} {...register(`medicines.${i}.form`)} />
+                          <datalist id={`med-forms-${i}`}>
+                            {MEDICINE_FORMS.map((opt) => (
+                              <option key={opt} value={opt} />
+                            ))}
+                          </datalist>
+                        </Field>
+                        <Field
+                          id={`med-${i}-dose`}
+                          label={t('prescriptions.fields.dose')}
+                          error={medError(i, 'dose')}
+                        >
+                          <Input
+                            id={`med-${i}-dose`}
+                            invalid={Boolean(medError(i, 'dose'))}
+                            placeholder="e.g. 1 tablet"
+                            {...register(`medicines.${i}.dose`)}
+                          />
+                        </Field>
+                        <Field id={`med-${i}-route`} label="Route">
+                          <Input id={`med-${i}-route`} list={`med-routes-${i}`} placeholder="e.g. Oral" {...register(`medicines.${i}.route`)} />
+                          <datalist id={`med-routes-${i}`}>
+                            {MEDICINE_ROUTES.map((opt) => (
+                              <option key={opt} value={opt} />
+                            ))}
+                          </datalist>
+                        </Field>
+                        <Field
+                          id={`med-${i}-frequency`}
+                          label={t('prescriptions.fields.frequency')}
+                          error={medError(i, 'frequency')}
+                        >
+                          <Input
+                            id={`med-${i}-frequency`}
+                            invalid={Boolean(medError(i, 'frequency'))}
+                            placeholder="e.g. twice daily"
+                            {...register(`medicines.${i}.frequency`)}
+                          />
+                        </Field>
+                        <Field
+                          id={`med-${i}-duration`}
+                          label={t('prescriptions.fields.duration')}
+                          error={medError(i, 'duration')}
+                        >
+                          <Input
+                            id={`med-${i}-duration`}
+                            invalid={Boolean(medError(i, 'duration'))}
+                            placeholder="e.g. 5 days"
+                            {...register(`medicines.${i}.duration`)}
+                          />
+                        </Field>
+                        <Field id={`med-${i}-quantity`} label="Quantity (optional)">
+                          <Input id={`med-${i}-quantity`} placeholder="e.g. 10 tablets" {...register(`medicines.${i}.quantity`)} />
+                        </Field>
+                        <Field
                           id={`med-${i}-instructions`}
-                          {...register(`medicines.${i}.instructions`)}
-                        />
-                      </Field>
-                      {editable && (
-                        <>
-                          <MedicineSuggestions
-                            id={`med-suggest-${i}`}
-                            query={live.medicines?.[i]?.name}
+                          label={t('prescriptions.fields.instructions')}
+                          className="sm:col-span-2"
+                        >
+                          <Input
+                            id={`med-${i}-instructions`}
+                            placeholder="e.g. after food"
+                            {...register(`medicines.${i}.instructions`)}
                           />
-                          <MedicineReview
-                            shareId={shareId}
-                            name={live.medicines?.[i]?.name}
-                            diagnosis={live.diagnosis}
-                            others={(live.medicines ?? [])
-                              .filter((_, j) => j !== i)
-                              .map((m) => m?.name)
-                              .filter(Boolean)}
-                          />
-                        </>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              {editable && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="mt-3"
-                  onClick={() => append(blankMedicine())}
-                >
-                  <Plus aria-hidden="true" />
-                  {t('prescriptions.addMedicine')}
-                </Button>
+                        </Field>
+                        {editable && (
+                          <>
+                            <MedicineSuggestions
+                              id={`med-suggest-${i}`}
+                              query={live.medicines?.[i]?.name}
+                            />
+                            <MedicineReview
+                              shareId={shareId}
+                              name={live.medicines?.[i]?.name}
+                              medicineDetails={live.medicines?.[i]}
+                              diagnosis={live.diagnosis}
+                              others={(live.medicines ?? [])
+                                .filter((_, j) => j !== i)
+                                .map((m) => m?.name)
+                                .filter(Boolean)}
+                            />
+                          </>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               )}
-            </div>
+            </section>
+
+            {/* Integrated Laboratory Tests Section */}
+            <section className="border-t border-line pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-h4">
+                  <FlaskConical className="size-4 text-teal-700" aria-hidden="true" />
+                  Laboratory Tests (optional)
+                </h2>
+                {editable && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      loading={labSuggestState.isLoading}
+                      onClick={handleSuggestLabs}
+                    >
+                      <Sparkles aria-hidden="true" />
+                      AI Suggestions
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => labArray.append(blankLabTest())}
+                    >
+                      <Plus aria-hidden="true" />
+                      Add Test
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {labSuggestState.data && (
+                <div className="mt-3 rounded-lg border border-info-line bg-info-bg/60 p-3.5 text-small">
+                  <p className="font-semibold text-ink">
+                    AI-suggested investigations (approval required — nothing is added automatically)
+                  </p>
+                  {labSuggestState.data.note && (
+                    <p className="mt-1 text-muted">{labSuggestState.data.note}</p>
+                  )}
+                  {labSuggestState.data.suggestions?.length > 0 && (
+                    <ul className="mt-2 space-y-2">
+                      {labSuggestState.data.suggestions.map((s) => (
+                        <li
+                          key={s.testName}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-white p-2.5"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold text-ink">
+                              {s.testName}{' '}
+                              {s.category && (
+                                <span className="font-normal text-muted">· {s.category}</span>
+                              )}
+                            </p>
+                            {s.reason && <p className="text-caption text-muted">{s.reason}</p>}
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() =>
+                              labArray.append({
+                                testName: s.testName,
+                                category: s.category,
+                                reason: s.reason,
+                                clinicalIndication: s.clinicalIndication,
+                                instructions: '',
+                                fastingRequired: s.fastingRequired,
+                                priority: s.priority,
+                              })
+                            }
+                          >
+                            <Plus aria-hidden="true" />
+                            Add
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              {labArray.fields.length === 0 ? (
+                <p className="mt-2 rounded-lg border border-dashed border-line-strong p-4 text-small text-muted">
+                  No laboratory tests requested.
+                </p>
+              ) : (
+                <ul className="mt-3 space-y-3">
+                  {labArray.fields.map((f, i) => (
+                    <li key={f.id} className="rounded-lg border border-line bg-surface p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-small font-semibold text-muted">Test {i + 1}</p>
+                        {editable && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => labArray.remove(i)}
+                          >
+                            <Trash2 aria-hidden="true" />
+                            {t('actions.remove')}
+                          </Button>
+                        )}
+                      </div>
+                      <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                        <Field id={`lab-${i}-name`} label="Test Name" className="sm:col-span-2">
+                          <Input
+                            id={`lab-${i}-name`}
+                            placeholder="e.g. Complete Blood Count (CBC)"
+                            {...register(`laboratoryTests.${i}.testName`)}
+                          />
+                        </Field>
+                        <Field id={`lab-${i}-category`} label="Category">
+                          <Input
+                            id={`lab-${i}-category`}
+                            placeholder="e.g. Hematology"
+                            {...register(`laboratoryTests.${i}.category`)}
+                          />
+                        </Field>
+                        <Field id={`lab-${i}-priority`} label="Priority">
+                          <select
+                            id={`lab-${i}-priority`}
+                            className="h-11 w-full rounded-md border border-line-strong bg-surface px-3 text-sm md:h-10"
+                            {...register(`laboratoryTests.${i}.priority`)}
+                          >
+                            <option value="routine">Routine</option>
+                            <option value="urgent">Urgent</option>
+                          </select>
+                        </Field>
+                        <Field id={`lab-${i}-reason`} label="Reason / Indication" className="sm:col-span-2">
+                          <Input id={`lab-${i}-reason`} {...register(`laboratoryTests.${i}.reason`)} />
+                        </Field>
+                        <Field id={`lab-${i}-inst`} label="Special Instructions" className="sm:col-span-2">
+                          <Input id={`lab-${i}-inst`} {...register(`laboratoryTests.${i}.instructions`)} />
+                        </Field>
+                        <label className="flex items-center gap-2 text-small text-ink sm:col-span-2">
+                          <input
+                            type="checkbox"
+                            className="size-4 accent-teal-700"
+                            {...register(`laboratoryTests.${i}.fastingRequired`)}
+                          />
+                          Fasting required
+                        </label>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
 
             <Field
               id="rx-advice"

@@ -41,60 +41,103 @@ export function renderPrescriptionPdf(rx) {
       .fontSize(13)
       .text(rx.doctorName ?? '', 48, 92)
     doc.font('Helvetica').fontSize(10).fillColor(MUTED)
+    if (rx.qualifications) doc.text(rx.qualifications)
+    if (rx.specialty) doc.text(rx.specialty)
     if (rx.clinicName) doc.text(rx.clinicName)
+    if (rx.clinicAddress) doc.text(rx.clinicAddress)
     doc.text(`Registration no. ${rx.registrationNumber || 'not recorded'}`)
 
     const meta = [
       ['Prescription no.', rx.number],
       ['Date', rx.signedAt ? new Date(rx.signedAt).toISOString().slice(0, 10) : 'Not signed'],
       ['Patient', rx.patientName],
+      ...(rx.patientCode ? [['Patient ID', rx.patientCode]] : []),
     ]
     let y = 92
     for (const [k, v] of meta) {
-      doc.fillColor(MUTED).font('Helvetica').fontSize(9).text(k, 360, y, { width: 80 })
+      doc.fillColor(MUTED).font('Helvetica').fontSize(9).text(k, 340, y, { width: 85 })
       doc
         .fillColor(NAVY)
         .font('Helvetica-Bold')
         .fontSize(10)
-        .text(String(v ?? ''), 440, y - 1, { width: 108 })
-      y += 18
+        .text(String(v ?? ''), 425, y - 1, { width: 123 })
+      y += 17
     }
 
+    const lineY = Math.max(182, y + 10)
     doc
-      .moveTo(48, 170)
-      .lineTo(doc.page.width - 48, 170)
+      .moveTo(48, lineY)
+      .lineTo(doc.page.width - 48, lineY)
       .strokeColor(TEAL)
       .lineWidth(1.5)
       .stroke()
-    doc.fillColor(MUTED).font('Helvetica').fontSize(9).text('DIAGNOSIS', 48, 184)
+    doc.fillColor(MUTED).font('Helvetica').fontSize(9).text('DIAGNOSIS', 48, lineY + 12)
     doc
       .fillColor(NAVY)
       .font('Helvetica-Bold')
       .fontSize(12)
-      .text(rx.diagnosis || '-', 48, 197)
+      .text(rx.diagnosis || '-', 48, lineY + 25)
 
-    doc.moveDown(1.2)
-    doc.fillColor(MUTED).font('Helvetica').fontSize(9).text('MEDICINES')
-    rx.medicines.forEach((m, i) => {
-      doc.moveDown(0.5)
-      const name = [m.name, m.strength, m.form].filter(Boolean).join(' ')
-      doc
-        .fillColor(NAVY)
-        .font('Helvetica-Bold')
-        .fontSize(11)
-        .text(`${i + 1}. ${name}`)
-      doc
-        .fillColor('#222')
-        .font('Helvetica')
-        .fontSize(10)
-        .text(`${m.dose}  |  ${m.frequency}  |  ${m.duration}`, { indent: 14 })
-      if (m.instructions) doc.fillColor(MUTED).text(m.instructions, { indent: 14 })
-    })
+    const meds = rx.medicines ?? []
+    if (meds.length > 0) {
+      doc.moveDown(1.1)
+      doc.fillColor(MUTED).font('Helvetica').fontSize(9).text('MEDICINES')
+      meds.forEach((m, i) => {
+        doc.moveDown(0.5)
+        const name = [m.name, m.strength, m.form].filter(Boolean).join(' ')
+        const extraNames = [
+          m.genericName ? `Generic: ${m.genericName}` : null,
+          m.brandName ? `Brand: ${m.brandName}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+        doc
+          .fillColor(NAVY)
+          .font('Helvetica-Bold')
+          .fontSize(11)
+          .text(`${i + 1}. ${name}`)
+        if (extraNames) doc.fillColor(MUTED).font('Helvetica').fontSize(9).text(extraNames, { indent: 14 })
+        const schedule = [m.dose, m.route, m.frequency, m.duration, m.quantity ? `Qty: ${m.quantity}` : null]
+          .filter(Boolean)
+          .join('  |  ')
+        if (schedule)
+          doc.fillColor('#222').font('Helvetica').fontSize(10).text(schedule, { indent: 14 })
+        if (m.instructions) doc.fillColor(MUTED).text(m.instructions, { indent: 14 })
+      })
+    }
+
+    const labTests = rx.laboratoryTests ?? []
+    if (labTests.length > 0) {
+      doc.moveDown(1.1)
+      doc.fillColor(MUTED).font('Helvetica').fontSize(9).text('LABORATORY INVESTIGATIONS')
+      labTests.forEach((t, i) => {
+        doc.moveDown(0.45)
+        const flags = [
+          t.category || null,
+          t.priority === 'urgent' ? 'URGENT' : null,
+          t.fastingRequired ? 'Fasting required' : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+        doc
+          .fillColor(NAVY)
+          .font('Helvetica-Bold')
+          .fontSize(10.5)
+          .text(`${i + 1}. ${t.testName}${flags ? ` (${flags})` : ''}`)
+        if (t.reason) doc.fillColor('#222').font('Helvetica').fontSize(9.5).text(`Reason: ${t.reason}`, { indent: 14 })
+        if (t.instructions) doc.fillColor(MUTED).font('Helvetica').fontSize(9.5).text(t.instructions, { indent: 14 })
+      })
+    }
 
     if (rx.advice) {
       doc.moveDown(1)
       doc.fillColor(MUTED).font('Helvetica').fontSize(9).text('ADVICE')
       doc.fillColor('#222').fontSize(10).text(rx.advice)
+    }
+    if (rx.followUpDate) {
+      doc.moveDown(0.8)
+      doc.fillColor(MUTED).font('Helvetica').fontSize(9).text('FOLLOW-UP DATE')
+      doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(10).text(rx.followUpDate)
     }
     if (rx.cancelReason) {
       doc.moveDown(1)

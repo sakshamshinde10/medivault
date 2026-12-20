@@ -7,7 +7,6 @@ import { ErrorState } from '@/components/feedback/ErrorState'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DocumentListItem, UploadingItem } from '@/features/documents/components/DocumentListItem'
-import { PatientPrescriptions } from '@/features/prescriptions/PatientPrescriptions'
 import { UploadDropzone } from '@/features/documents/components/UploadDropzone'
 import { useGetDocumentsQuery } from '@/features/documents/documentsApi'
 import { fileRemoved, selectUploadItems } from '@/features/documents/uploadQueueSlice'
@@ -84,8 +83,6 @@ export default function DocumentsPage() {
           )}
         </div>
       </section>
-
-      <PatientPrescriptions />
     </div>
   )
 }

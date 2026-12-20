@@ -14,6 +14,9 @@ export const doctorApi = baseApi.injectEndpoints({
       query: (code) => ({ url: '/doctor/redeem', method: 'POST', body: { code } }),
       invalidatesTags: [LIST, 'Dashboard', 'Patients'],
     }),
+    identifyPatient: build.query({
+      query: (patientId) => `/patients/${encodeURIComponent(patientId)}`,
+    }),
     getDoctorShare: build.query({
       query: (shareId) => `/doctor/shares/${shareId}`,
       providesTags: (_r, _e, shareId) => [{ type: 'DoctorShare', id: shareId }],
@@ -52,6 +55,20 @@ export const doctorApi = baseApi.injectEndpoints({
         body,
       }),
     }),
+    smartMedicineReview: build.mutation({
+      query: (body) => ({
+        url: '/doctor/ai/medicine-review',
+        method: 'POST',
+        body,
+      }),
+    }),
+    suggestLabTests: build.mutation({
+      query: (body) => ({
+        url: '/doctor/ai/lab-test-suggestions',
+        method: 'POST',
+        body,
+      }),
+    }),
     getAudit: build.query({
       query: (params) => ({ url: '/doctor/audit', params }),
       providesTags: ['Audit'],
@@ -62,6 +79,7 @@ export const doctorApi = baseApi.injectEndpoints({
 export const {
   useGetDoctorSharesQuery,
   useRedeemCodeMutation,
+  useLazyIdentifyPatientQuery,
   useGetDoctorShareQuery,
   useGetDoctorDocumentQuery,
   useGetDoctorDashboardQuery,
@@ -72,4 +90,6 @@ export const {
   useGetAuditQuery,
   useSearchMedicinesQuery,
   useReviewMedicineMutation,
+  useSmartMedicineReviewMutation,
+  useSuggestLabTestsMutation,
 } = doctorApi

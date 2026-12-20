@@ -1,19 +1,23 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import {
   AlertTriangle,
   Building2,
+  Check,
+  Copy,
   Printer,
   Scissors,
   Share2,
   ShieldCheck,
   ShieldPlus,
 } from 'lucide-react'
+import { useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/feedback/EmptyState'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { selectUser } from '@/features/auth/authSlice'
 import {
   AllergiesSection,
   ConditionsSection,
@@ -40,9 +44,23 @@ const initials = (name = '') =>
 
 function Identity({ data }) {
   const { t, i18n } = useTranslation('passport')
+  const user = useSelector(selectUser)
+  const [copied, setCopied] = useState(false)
+  const patientCode = data.patient.patientCode ?? user?.patientCode
   const items = [...data.medications.flatMap((m) => m.doses), ...data.conditions]
   const verified = items.filter((i) => i.verified).length
   const pending = items.length - verified
+
+  const copyId = async () => {
+    if (!patientCode) return
+    try {
+      await navigator.clipboard.writeText(patientCode)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1800)
+    } catch {
+      setCopied(false)
+    }
+  }
 
   return (
     <section
@@ -67,7 +85,22 @@ function Identity({ data }) {
         <div className="min-w-0 flex-1 basis-64">
           <p className="text-eyebrow !text-teal-200">{t('printTitle')}</p>
           <p className="mt-1 text-h2 !text-white">{data.patient.name}</p>
-          <p className="mt-1 text-small text-white/70">
+          {patientCode && (
+            <button
+              type="button"
+              onClick={copyId}
+              title="Copy MediVault Patient ID"
+              className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-white/25 bg-white/10 px-2.5 py-1 font-mono text-small font-bold text-white transition-colors hover:bg-white/20"
+            >
+              <span>{patientCode}</span>
+              {copied ? (
+                <Check className="size-3.5 text-teal-200" aria-hidden="true" />
+              ) : (
+                <Copy className="size-3.5 opacity-80" aria-hidden="true" />
+              )}
+            </button>
+          )}
+          <p className="mt-1.5 text-small text-white/70">
             {t('updated', { date: formatDateTime(data.generatedAt, i18n.language) })}
           </p>
           <ul className="mt-3 flex flex-wrap gap-2 text-caption font-semibold">

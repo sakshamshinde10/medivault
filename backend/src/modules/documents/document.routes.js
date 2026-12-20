@@ -29,7 +29,11 @@ export function documentRoutes(config, service) {
     '/',
     validate({ query: listQuery }),
     asyncHandler(async (req, res) => {
-      const filter = { patientId: req.auth.id, ...(req.query.type ? { type: req.query.type } : {}) }
+      const filter = {
+        patientId: req.auth.id,
+        deletedAt: null,
+        ...(req.query.type ? { type: req.query.type } : {}),
+      }
       const docs = await MedicalDocument.find(filter).sort({ date: -1, createdAt: -1 })
       res.json(docs.map(documentSummary))
     }),

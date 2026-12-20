@@ -14,11 +14,10 @@ export const prescriptionsApi = baseApi.injectEndpoints({
       providesTags: (_r, _e, id) => [{ type: 'Prescription', id }],
     }),
     createPrescription: build.mutation({
-      query: ({ shareId, ...body }) => ({
-        url: `/doctor/shares/${shareId}/prescriptions`,
-        method: 'POST',
-        body,
-      }),
+      query: ({ shareId, patientCode, ...body }) =>
+        shareId
+          ? { url: `/doctor/shares/${shareId}/prescriptions`, method: 'POST', body }
+          : { url: '/doctor/prescriptions', method: 'POST', body: { patientCode, ...body } },
       invalidatesTags: tags,
     }),
     updatePrescription: build.mutation({
@@ -45,8 +44,21 @@ export const prescriptionsApi = baseApi.injectEndpoints({
       query: (id) => ({ url: `/doctor/prescriptions/${id}/revise`, method: 'POST' }),
       invalidatesTags: tags,
     }),
+    // Patient-side synchronised records (signed/finalised doctor entries only).
     getPatientPrescriptions: build.query({
       query: () => '/patient/prescriptions',
+      providesTags: ['PatientRx'],
+    }),
+    getPatientConsultations: build.query({
+      query: () => '/patient/consultations',
+      providesTags: ['PatientRx'],
+    }),
+    getPatientLabTests: build.query({
+      query: () => '/patient/laboratory-tests',
+      providesTags: ['PatientRx'],
+    }),
+    getPatientNotifications: build.query({
+      query: () => '/patient/notifications',
       providesTags: ['PatientRx'],
     }),
   }),
@@ -62,4 +74,7 @@ export const {
   useCancelPrescriptionMutation,
   useRevisePrescriptionMutation,
   useGetPatientPrescriptionsQuery,
+  useGetPatientConsultationsQuery,
+  useGetPatientLabTestsQuery,
+  useGetPatientNotificationsQuery,
 } = prescriptionsApi

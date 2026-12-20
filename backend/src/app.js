@@ -155,9 +155,11 @@ export function createApp(config, deps = {}) {
         shares: shareService,
         external:
           deps.external ?? createExternalLookup({ enabled: config.medicine.externalLookup }),
+        ai: textProvider,
         now: clock,
       }),
       viewing,
+      aiLimiter(config),
     ),
   )
   app.use('/api/v1/chat', assistantRoutes(config, assistant, aiLimiter(config)))

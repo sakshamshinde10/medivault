@@ -11,14 +11,16 @@ const MARK = {
 }
 
 /**
- * The prescription as it prints. A draft or unsigned sheet carries a watermark so it can never be
- * mistaken for a signed one; the signature block appears only once the doctor has signed.
+ * High-quality printable prescription layout with separate Medicines and Laboratory Investigations
+ * sections. Draft or unsigned sheets carry a watermark; signature appears only once signed.
  */
 export function PrescriptionSheet({ rx, doctor, patient }) {
   const { t, i18n } = useTranslation('clinic')
   const lang = i18n.language
   const mark = MARK[rx.status]
-  const meds = rx.medicines.filter((m) => m.name?.trim())
+  const meds = (rx.medicines ?? []).filter((m) => m.name?.trim())
+  const tests = (rx.laboratoryTests ?? []).filter((lt) => lt.testName?.trim())
+  const patientCode = rx.patientCode ?? patient?.patientCode
 
   return (
     <article
@@ -56,7 +58,12 @@ export function PrescriptionSheet({ rx, doctor, patient }) {
         </section>
         <section aria-label={t('prescriptions.patient')}>
           <h3 className="text-eyebrow text-muted">{t('prescriptions.patient')}</h3>
-          <p className="mt-1 text-body font-semibold">{rx.patientName ?? patient?.name}</p>
+          <p className="mt-1 text-h4 font-bold text-navy-900">{rx.patientName ?? patient?.name}</p>
+          {patientCode && (
+            <p className="mt-1 inline-block rounded border border-navy-900/20 bg-navy-900/5 px-2 py-0.5 font-mono text-caption font-bold text-navy-900">
+              ID: {patientCode}
+            </p>
+          )}
           {(rx.patientAge ?? patient?.age) != null && (
             <p>{t('overview.age', { age: rx.patientAge ?? patient.age })}</p>
           )}
@@ -72,71 +79,119 @@ export function PrescriptionSheet({ rx, doctor, patient }) {
       </div>
 
       {rx.diagnosis && (
-        <p className="mt-4 text-body">
-          <span className="font-semibold">{t('prescriptions.diagnosis')}: </span>
-          {rx.diagnosis}
-        </p>
+        <div className="mt-4 rounded-lg border border-navy-900/15 bg-tint-navy px-4 py-3">
+          <p className="text-caption font-semibold tracking-wide text-muted uppercase">
+            {t('prescriptions.diagnosis')}
+          </p>
+          <p className="mt-0.5 text-body font-bold text-navy-900">{rx.diagnosis}</p>
+        </div>
       )}
 
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[34rem] border-collapse text-left text-small">
-          <caption className="sr-only">{t('prescriptions.medicines')}</caption>
-          <thead>
-            <tr className="border-b-2 border-navy-900 text-muted">
-              <th scope="col" className="py-2 pr-2 font-semibold">
-                #
-              </th>
-              <th scope="col" className="py-2 pr-2 font-semibold">
-                {t('prescriptions.fields.name')}
-              </th>
-              <th scope="col" className="py-2 pr-2 font-semibold">
-                {t('prescriptions.fields.dose')}
-              </th>
-              <th scope="col" className="py-2 pr-2 font-semibold">
-                {t('prescriptions.fields.frequency')}
-              </th>
-              <th scope="col" className="py-2 pr-2 font-semibold">
-                {t('prescriptions.fields.duration')}
-              </th>
-              <th scope="col" className="py-2 font-semibold">
-                {t('prescriptions.fields.instructions')}
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {meds.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="py-4 text-muted">
-                  {t('prescriptions.noMedicines')}
-                </td>
-              </tr>
-            ) : (
-              meds.map((m, i) => (
-                <tr key={m.id ?? i} className="align-top">
-                  <td className="py-2 pr-2">{i + 1}</td>
-                  <td className="py-2 pr-2 font-semibold">
-                    {m.name}
-                    {(m.strength || m.form) && (
-                      <span className="block font-normal text-muted">
-                        {[m.strength, m.form].filter(Boolean).join(' · ')}
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-2 pr-2">{m.dose}</td>
-                  <td className="py-2 pr-2">{m.frequency}</td>
-                  <td className="py-2 pr-2">{m.duration}</td>
-                  <td className="py-2">{m.instructions}</td>
+      {meds.length > 0 && (
+        <section className="mt-5">
+          <h3 className="text-eyebrow text-teal-800">{t('prescriptions.medicines')}</h3>
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full min-w-[34rem] border-collapse text-left text-small">
+              <thead>
+                <tr className="border-b-2 border-navy-900 text-muted">
+                  <th scope="col" className="py-2 pr-2 font-semibold">
+                    #
+                  </th>
+                  <th scope="col" className="py-2 pr-2 font-semibold">
+                    {t('prescriptions.fields.name')}
+                  </th>
+                  <th scope="col" className="py-2 pr-2 font-semibold">
+                    {t('prescriptions.fields.dose')}
+                  </th>
+                  <th scope="col" className="py-2 pr-2 font-semibold">
+                    {t('prescriptions.fields.frequency')}
+                  </th>
+                  <th scope="col" className="py-2 pr-2 font-semibold">
+                    {t('prescriptions.fields.duration')}
+                  </th>
+                  <th scope="col" className="py-2 font-semibold">
+                    {t('prescriptions.fields.instructions')}
+                  </th>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {meds.map((m, i) => (
+                  <tr key={m.id ?? i} className="align-top">
+                    <td className="py-2 pr-2">{i + 1}</td>
+                    <td className="py-2 pr-2 font-semibold">
+                      {m.name}
+                      {(m.strength || m.form || m.route) && (
+                        <span className="block font-normal text-muted">
+                          {[m.strength, m.form, m.route].filter(Boolean).join(' · ')}
+                        </span>
+                      )}
+                      {(m.genericName || m.brandName) && (
+                        <span className="block text-caption font-normal text-muted">
+                          {[
+                            m.genericName ? `Generic: ${m.genericName}` : null,
+                            m.brandName ? `Brand: ${m.brandName}` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2 pr-2">
+                      {m.dose}
+                      {m.quantity && (
+                        <span className="block text-caption text-muted">Qty: {m.quantity}</span>
+                      )}
+                    </td>
+                    <td className="py-2 pr-2">{m.frequency}</td>
+                    <td className="py-2 pr-2">{m.duration}</td>
+                    <td className="py-2">{m.instructions}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {tests.length > 0 && (
+        <section className="mt-5">
+          <h3 className="text-eyebrow text-teal-800">Laboratory Investigations</h3>
+          <ul className="mt-2 divide-y divide-line border-t border-b border-line text-small">
+            {tests.map((lt, i) => (
+              <li key={lt.id ?? i} className="py-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-ink">
+                    {i + 1}. {lt.testName}
+                  </span>
+                  <span className="flex flex-wrap gap-1.5 text-caption font-semibold">
+                    {lt.category && <span className="text-muted">{lt.category}</span>}
+                    {lt.fastingRequired && <span className="text-warning-fg">Fasting</span>}
+                    {lt.priority === 'urgent' && <span className="text-conflict-fg">Urgent</span>}
+                  </span>
+                </div>
+                {lt.reason && <p className="text-muted">Reason: {lt.reason}</p>}
+                {lt.instructions && <p className="text-muted">{lt.instructions}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {meds.length === 0 && tests.length === 0 && (
+        <p className="mt-4 text-small text-muted">{t('prescriptions.noMedicines')}</p>
+      )}
 
       {rx.advice && (
         <p className="mt-4 text-body">
           <span className="font-semibold">{t('prescriptions.advice')}: </span>
           {rx.advice}
+        </p>
+      )}
+
+      {rx.followUpDate && (
+        <p className="mt-3 text-body">
+          <span className="font-semibold">Follow-up Date: </span>
+          {formatDate(rx.followUpDate, lang)}
         </p>
       )}
 

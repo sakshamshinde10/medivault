@@ -1,7 +1,7 @@
 import { baseApi } from '@/app/store/baseApi'
 import { CLINICAL_TAGS } from '@/features/doctor/doctorApi'
 
-const tags = ['Consultation', ...CLINICAL_TAGS]
+const tags = ['Consultation', 'Patients', ...CLINICAL_TAGS]
 
 export const consultationsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
@@ -14,11 +14,10 @@ export const consultationsApi = baseApi.injectEndpoints({
       providesTags: (_r, _e, id) => [{ type: 'Consultation', id }],
     }),
     createConsultation: build.mutation({
-      query: ({ shareId, ...body }) => ({
-        url: `/doctor/shares/${shareId}/consultations`,
-        method: 'POST',
-        body,
-      }),
+      query: ({ shareId, patientCode, ...body }) =>
+        shareId
+          ? { url: `/doctor/shares/${shareId}/consultations`, method: 'POST', body }
+          : { url: '/doctor/consultations', method: 'POST', body: { patientCode, ...body } },
       invalidatesTags: tags,
     }),
     updateConsultation: build.mutation({

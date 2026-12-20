@@ -261,7 +261,7 @@ export function createShareService({ now = () => new Date(), audit = async () =>
     if (!share.documentIds.includes(documentId) || !session.documentIds.includes(documentId)) {
       throw forbidden('This document is not part of the share.')
     }
-    const doc = await MedicalDocument.findOne({ _id: documentId, patientId: share.patientId })
+    const doc = await MedicalDocument.findOne({ _id: documentId, patientId: share.patientId, deletedAt: null })
     if (!doc || ['processing', 'failed'].includes(doc.status)) throw notFound('Document not found.')
     await log(share.patientId, share._id, 'viewedDocument', doctor.name, {
       documentTitle: doc.title,

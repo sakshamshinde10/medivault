@@ -44,15 +44,36 @@ const documentSchema = new mongoose.Schema(
     warnings: { type: [String], default: [] },
     model: { type: String, default: null },
     processedAt: { type: Date, default: null },
+    // Soft deletion keeps retention/audit metadata while immediately hiding the document.
+    deletedAt: { type: Date, default: null, index: true },
+    deletedBy: { type: String, default: null },
+    originalSha256: { type: String, default: null },
   },
   { timestamps: true, toJSON: cleanJson },
 )
 
-// A patient cannot store the exact same file twice.
+// A patient cannot store the exact same active file twice.
 documentSchema.index({ patientId: 1, sha256: 1 }, { unique: true })
 documentSchema.index({ patientId: 1, date: -1 })
 
 export const MedicalDocument = mongoose.model('MedicalDocument', documentSchema)
+
+/** Append-only audit log for patient document lifecycle events (upload, deletion, restore). */
+const documentAuditSchema = new mongoose.Schema(
+  {
+    _id: { type: String, default: prefixedId('daud') },
+    patientId: { type: String, required: true, index: true },
+    documentId: { type: String, required: true },
+    action: { type: String, enum: ['uploaded', 'deleted'], required: true },
+    title: { type: String, default: null },
+    sha256: { type: String, default: null },
+    at: { type: Date, default: Date.now },
+  },
+  { toJSON: cleanJson },
+)
+documentAuditSchema.index({ patientId: 1, at: -1 })
+export const DocumentAudit =
+  mongoose.models.DocumentAudit ?? mongoose.model('DocumentAudit', documentAuditSchema)
 
 /** Fields the patient sees. Storage details and the AI model name stay on the server. */
 export const documentJson = (doc) => ({

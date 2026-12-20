@@ -1,13 +1,18 @@
 import { useRef, useState } from 'react'
-import { AlertCircle, ArrowLeft, CheckCircle2, FileQuestion, Loader2 } from 'lucide-react'
+import { AlertCircle, ArrowLeft, CheckCircle2, FileQuestion, Loader2, Trash2 } from 'lucide-react'
 import { useDispatch } from 'react-redux'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toastAdded } from '@/app/store/uiSlice'
 import { EmptyState } from '@/components/feedback/EmptyState'
 import { ErrorState } from '@/components/feedback/ErrorState'
+import {
+  MedicalDateBadge,
+  SourceInformationBadge,
+} from '@/components/medical/MedicalHighlights'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { DeleteDocumentDialog } from '@/features/documents/components/DocumentListItem'
 import { DocStatus } from '@/features/documents/components/DocStatus'
 import { ReviewField } from '@/features/documents/components/ReviewField'
 import { SourcePanel } from '@/features/documents/components/SourcePanel'
@@ -21,7 +26,6 @@ import { displayStatus } from '@/features/documents/documentStatus'
 import { groupFields } from '@/features/documents/reviewGroups'
 import { staggerIn } from '@/lib/animations/entrance'
 import { useGsapContext } from '@/lib/animations/useGsapContext'
-import { formatDate } from '@/lib/date/format'
 
 function Processing({ documentId }) {
   const { t } = useTranslation('documents')
@@ -89,15 +93,17 @@ function Success() {
 
 export default function DocumentReviewPage() {
   const { documentId } = useParams()
-  const { t, i18n } = useTranslation('documents')
+  const { t } = useTranslation('documents')
   const { t: th } = useTranslation('health')
   const dispatch = useDispatch()
+  const navigate = useNavigate()
   const { data: doc, isLoading, isError, error, refetch } = useGetDocumentQuery(documentId)
   const [updateField] = useUpdateFieldMutation()
   const [confirmDocument, { isLoading: confirming }] = useConfirmDocumentMutation()
   const [activeLine, setActiveLine] = useState(-1)
   const [detail, setDetail] = useState(false)
   const [justConfirmed, setJustConfirmed] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const ref = useRef(null)
   const ready = Boolean(doc) && doc.status !== 'processing'
   useGsapContext(ref, () => staggerIn(ref.current, '[data-group]'), [ready])
@@ -153,23 +159,43 @@ export default function DocumentReviewPage() {
 
       {doc && (
         <>
-          <header className="mt-2">
-            <h1 className="text-h1">{t('review.heading')}</h1>
-            <p className="mt-1 max-w-2xl text-body-lg text-muted">{t('review.subtitle')}</p>
-            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-              <p className="min-w-0 text-body font-semibold text-ink">
-                {doc.fileName ?? doc.title}
-              </p>
-              <p className="text-small text-muted">
-                {[
-                  doc.type && th(`eventType.${doc.type}`),
-                  doc.date && formatDate(doc.date, i18n.language),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
-              <DocStatus status={status} />
+          <header className="mt-2 flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h1 className="text-h1">{t('review.heading')}</h1>
+              <p className="mt-1 max-w-2xl text-body-lg text-muted">{t('review.subtitle')}</p>
+              <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+                <p className="min-w-0 text-body font-bold text-navy-900">
+                  {doc.fileName ?? doc.title}
+                </p>
+                {doc.type && (
+                  <span className="rounded-md border border-line bg-subtle px-2 py-0.5 text-caption font-medium text-ink">
+                    {th(`eventType.${doc.type}`)}
+                  </span>
+                )}
+                {doc.date && (
+                  <MedicalDateBadge
+                    label="Document date"
+                    date={doc.date}
+                    uncertain={Boolean(doc.warnings?.includes('DATE_FROM_UPLOAD'))}
+                    tone={doc.warnings?.includes('DATE_FROM_UPLOAD') ? 'amber' : 'navy'}
+                  />
+                )}
+                <SourceInformationBadge
+                  source={status === 'confirmed' ? 'patientConfirmed' : 'aiExtracted'}
+                />
+                <DocStatus status={status} />
+              </div>
             </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="text-conflict-fg hover:bg-conflict-bg hover:text-conflict-fg"
+              onClick={() => setDeleteOpen(true)}
+            >
+              <Trash2 aria-hidden="true" />
+              Remove document
+            </Button>
           </header>
 
           {status === 'processing' ? (
@@ -273,6 +299,13 @@ export default function DocumentReviewPage() {
           )}
         </>
       )}
+
+      <DeleteDocumentDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        document={doc}
+        onDeleted={() => navigate('/app/documents', { replace: true })}
+      />
     </div>
   )
 }

@@ -10,6 +10,13 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import {
+  DiagnosisCard,
+  MedicalCauseSection,
+  MedicalDateBadge,
+  SourceInformationBadge,
+} from '@/components/medical/MedicalHighlights'
+import { getTermContext } from '@/components/medical/medicalGlossary'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { SectionCard } from '@/components/shared/surfaces'
 import { formatDate, formatNumber } from '@/lib/date/format'
@@ -52,7 +59,7 @@ export function AllergiesSection({ items }) {
 }
 
 export function MedicationsSection({ items }) {
-  const { t, i18n } = useTranslation('passport')
+  const { t } = useTranslation('passport')
   return (
     <SectionCard
       id="p-meds"
@@ -87,9 +94,14 @@ export function MedicationsSection({ items }) {
                     <p className="text-figure text-[1.375rem] leading-tight font-bold text-ink">
                       {d.value}
                     </p>
-                    <p className="mt-1 text-small text-muted">
-                      {d.title} · {formatDate(d.date, i18n.language)}
-                    </p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                      <MedicalDateBadge label="Date" date={d.date} />
+                      <SourceInformationBadge
+                        source={d.verified ? 'patientConfirmed' : 'aiExtracted'}
+                        documentId={d.documentId}
+                        documentTitle={d.title}
+                      />
+                    </div>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <Verification verified={d.verified} />
                       {m.currentDocumentId === d.documentId && (
@@ -119,6 +131,7 @@ export function MedicationsSection({ items }) {
 
 export function ConditionsSection({ items }) {
   const { t, i18n } = useTranslation('passport')
+  const lang = i18n.language
   return (
     <SectionCard
       id="p-conditions"
@@ -130,22 +143,43 @@ export function ConditionsSection({ items }) {
       {items.length === 0 ? (
         <Empty>{t('conditions.none')}</Empty>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {items.map((c) => (
-            <li
-              key={`${c.documentId}-${c.name}`}
-              className="rounded-lg border border-line px-4 py-3"
-            >
-              <p className="text-body font-semibold text-ink">{c.name}</p>
-              <p className="text-small text-muted">
-                {c.title} · {formatDate(c.date, i18n.language)}
-              </p>
-              <div className="mt-2">
-                <Verification verified={c.verified} />
-              </div>
-            </li>
-          ))}
-        </ul>
+        <div className="space-y-4">
+          <div className="grid gap-3 md:grid-cols-2">
+            {items.map((c) => {
+              const ctx = getTermContext(c.name)
+              return (
+                <DiagnosisCard
+                  key={`${c.documentId}-${c.name}`}
+                  diagnosis={c.name}
+                  simpleExplanation={ctx?.simpleExplanation}
+                  date={c.date}
+                  dateLabel="Recorded on"
+                  source={c.verified ? 'patientConfirmed' : 'aiExtracted'}
+                  documentId={c.documentId}
+                  documentTitle={c.title}
+                />
+              )
+            })}
+          </div>
+          {(() => {
+            const firstWithContext = items.find((c) => getTermContext(c.name))
+            if (!firstWithContext) return null
+            const ctx = getTermContext(firstWithContext.name)
+            return (
+              <MedicalCauseSection
+                condition={firstWithContext.name}
+                commonCauses={ctx.commonCauses}
+                contributingFactors={ctx.contributingFactors}
+                recordFindings={[
+                  `Your records mention ${firstWithContext.name}${firstWithContext.date ? ` (dated ${formatDate(firstWithContext.date, lang)})` : ''}.`,
+                ]}
+                missingInfo={[
+                  'The underlying cause has not been established in your uploaded records.',
+                ]}
+              />
+            )
+          })()}
+        </div>
       )}
     </SectionCard>
   )

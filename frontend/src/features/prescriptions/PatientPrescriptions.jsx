@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Download, Pill } from 'lucide-react'
+import { Download, FlaskConical, Pill } from 'lucide-react'
 import { useSelector } from 'react-redux'
 import { useTranslation } from 'react-i18next'
 import { apiUrl } from '@/app/store/baseQuery'
@@ -24,8 +24,8 @@ async function savePdf(token, rx) {
 }
 
 /**
- * Signed prescriptions in the patient's own records. They are stored apart from uploaded documents
- * and, by themselves, give the issuing doctor no wider access than the patient already chose.
+ * Signed prescriptions (and integrated lab test requests) in the patient's own records.
+ * Clearly labelled as doctor-recorded and separate from patient-confirmed records.
  */
 export function PatientPrescriptions() {
   const { t, i18n } = useTranslation('clinic')
@@ -56,25 +56,63 @@ export function PatientPrescriptions() {
                 <p className="text-small text-muted">
                   {rx.number} · {formatDate(rx.signedAt, i18n.language)}
                   {rx.diagnosis && ` · ${rx.diagnosis}`}
+                  {' · '}
+                  <span className="font-semibold text-teal-800">Doctor-recorded</span>
                 </p>
               </div>
               <ClinicStatusBadge status={rx.status} />
             </div>
-            <ul className="mt-3 divide-y divide-line text-small">
-              {rx.medicines.map((m) => (
-                <li key={m.id} className="py-2">
-                  <span className="font-semibold text-ink">
-                    {[m.name, m.strength].filter(Boolean).join(' ')}
-                  </span>
-                  <span className="text-muted">
-                    {' '}
-                    — {[m.dose, m.frequency, m.duration].filter(Boolean).join(' · ')}
-                  </span>
-                  {m.instructions && <span className="block text-muted">{m.instructions}</span>}
-                </li>
-              ))}
-            </ul>
+
+            {rx.medicines?.length > 0 && (
+              <ul className="mt-3 divide-y divide-line text-small">
+                {rx.medicines.map((m) => (
+                  <li key={m.id} className="py-2">
+                    <span className="font-semibold text-ink">
+                      {[m.name, m.strength].filter(Boolean).join(' ')}
+                    </span>
+                    <span className="text-muted">
+                      {' '}
+                      — {[m.dose, m.route, m.frequency, m.duration].filter(Boolean).join(' · ')}
+                    </span>
+                    {m.instructions && <span className="block text-muted">{m.instructions}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {rx.laboratoryTests?.length > 0 && (
+              <div className="mt-3 rounded-lg border border-line bg-subtle/50 p-3">
+                <p className="flex items-center gap-1.5 text-small font-semibold text-ink">
+                  <FlaskConical className="size-3.5 text-teal-700" aria-hidden="true" />
+                  Requested Laboratory Tests
+                </p>
+                <ul className="mt-1.5 space-y-1 text-small">
+                  {rx.laboratoryTests.map((lt) => (
+                    <li key={lt.id}>
+                      <span className="font-semibold text-ink">{lt.testName}</span>
+                      {lt.fastingRequired && (
+                        <span className="ml-1.5 text-caption font-semibold text-warning-fg">
+                          Fasting
+                        </span>
+                      )}
+                      {lt.priority === 'urgent' && (
+                        <span className="ml-1.5 text-caption font-semibold text-conflict-fg">
+                          Urgent
+                        </span>
+                      )}
+                      {lt.reason && <span className="block text-muted">{lt.reason}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             {rx.advice && <p className="mt-2 text-body text-small">{rx.advice}</p>}
+            {rx.followUpDate && (
+              <p className="mt-1 text-small text-muted">
+                Follow-up: {formatDate(rx.followUpDate, i18n.language)}
+              </p>
+            )}
             <Button
               variant="secondary"
               size="sm"

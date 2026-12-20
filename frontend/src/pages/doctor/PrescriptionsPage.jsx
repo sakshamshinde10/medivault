@@ -1,22 +1,25 @@
 import { useState } from 'react'
 import { Pill } from 'lucide-react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { PageHeader } from '@/components/clinic/PageHeader'
 import { QueryBoundary } from '@/components/clinic/QueryBoundary'
 import { EmptyState } from '@/components/feedback/EmptyState'
+import {
+  MedicalDateBadge,
+  PrimaryDiagnosisBadge,
+} from '@/components/medical/MedicalHighlights'
 import { ClinicStatusBadge } from '@/components/shared/ClinicStatus'
 import { Button } from '@/components/ui/button'
-import { PatientPickerDialog } from '@/features/doctor/components/PatientPickerDialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { PatientLookupCard } from '@/features/doctor/components/PatientLookupCard'
 import { useGetPrescriptionsQuery } from '@/features/prescriptions/prescriptionsApi'
-import { formatDate } from '@/lib/date/format'
 import { cn } from '@/lib/utils/cn'
 
 const FILTERS = ['all', 'draft', 'finalised', 'signed', 'cancelled', 'superseded']
 
 export default function PrescriptionsPage() {
-  const { t, i18n } = useTranslation('clinic')
-  const navigate = useNavigate()
+  const { t } = useTranslation('clinic')
   const [params, setParams] = useSearchParams()
   const [picker, setPicker] = useState(false)
   const status = FILTERS.includes(params.get('status')) ? params.get('status') : 'all'
@@ -77,14 +80,36 @@ export default function PrescriptionsPage() {
                     to={`/doctor/prescriptions/${r.id}`}
                     className="flex flex-wrap items-center gap-3 px-5 py-4 hover:bg-subtle"
                   >
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-body font-semibold text-ink">
-                        {r.number} · {r.patientName}
+                    <span className="min-w-0 flex-1 space-y-1.5">
+                      <span className="flex flex-wrap items-center gap-2 text-body font-bold text-navy-900">
+                        <span className="font-mono text-small font-semibold text-teal-800">
+                          {r.number}
+                        </span>
+                        <span>{r.patientName}</span>
+                        {r.patientCode && (
+                          <span className="rounded border border-navy-900/15 bg-navy-900/5 px-1.5 py-0.5 font-mono text-caption font-semibold text-navy-900">
+                            {r.patientCode}
+                          </span>
+                        )}
                       </span>
-                      <span className="block truncate text-small text-muted">
-                        {r.diagnosis || t('prescriptions.noDiagnosis')} ·{' '}
-                        {t('prescriptions.medicineCount', { count: r.medicines.length })} ·{' '}
-                        {formatDate(r.signedAt ?? r.createdAt, i18n.language)}
+                      <span className="flex flex-wrap items-center gap-2">
+                        <MedicalDateBadge
+                          label={r.signedAt ? 'Issued' : 'Created'}
+                          date={r.signedAt ?? r.createdAt}
+                        />
+                        {r.diagnosis ? (
+                          <PrimaryDiagnosisBadge diagnosis={r.diagnosis} label="Dx" />
+                        ) : (
+                          <span className="text-small text-muted">
+                            {t('prescriptions.noDiagnosis')}
+                          </span>
+                        )}
+                        <span className="text-small text-muted">
+                          {t('prescriptions.medicineCount', { count: r.medicines.length })}
+                          {r.laboratoryTests?.length > 0
+                            ? ` · ${r.laboratoryTests.length} lab test(s)`
+                            : ''}
+                        </span>
                       </span>
                     </span>
                     <ClinicStatusBadge status={r.status} />
@@ -95,12 +120,14 @@ export default function PrescriptionsPage() {
           )}
         </QueryBoundary>
       </div>
-      <PatientPickerDialog
-        open={picker}
-        onOpenChange={setPicker}
-        title={t('prescriptions.new')}
-        onPick={(id) => navigate(`/doctor/prescriptions/new?share=${id}`)}
-      />
+      <Dialog open={picker} onOpenChange={setPicker}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t('prescriptions.new')}</DialogTitle>
+          </DialogHeader>
+          <PatientLookupCard compact />
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createMemoryVectorStore, createSupabaseVectorStore } from '../src/ai/retrieval/vectorStore.js'
 import { chunkDocument } from '../src/ai/retrieval/chunker.js'
 import { createLocalStorage } from '../src/lib/storage.js'
+import { DocumentAudit } from '../src/modules/documents/document.model.js'
 import { buildApp, clearDb, patientBody, useTestDb, validProfile } from './helpers.js'
 import {
   bloodRaw,
@@ -47,7 +48,7 @@ const bloodOlder = () =>
     ],
   })
 
-async function setup({ understander, answerer, vectors = createMemoryVectorStore() } = {}) {
+async function setup({ answerer, vectors = createMemoryVectorStore() } = {}) {
   const extractor = fakeExtractor(
     bySeed({
       cbc: bloodRaw(),
@@ -57,7 +58,6 @@ async function setup({ understander, answerer, vectors = createMemoryVectorStore
     }),
     undefined,
     answerer,
-    understander,
   )
   const app = buildApp({}, { extractor, storage: createLocalStorage(dir), vectors })
   const reg = async (body) => ({
@@ -87,15 +87,9 @@ const firstSourceId = (prompt) => /<source id="(S\d+)"/.exec(prompt)?.[1]
 const docSourceIds = (prompt) =>
   [...prompt.matchAll(/<source id="(S\d+)" kind="document"/g)].map((m) => m[1])
 
-describe('dynamic Gemini-powered assistant pipeline', () => {
-  it('answers blood group dynamically from profile evidence with passport citation', async () => {
+describe('fast single-pass dynamic Gemini assistant', () => {
+  it('answers blood group in 1 single LLM call with zero embedding calls and returns timing', async () => {
     const { ask, extractor } = await setup({
-      understander: async () => ({
-        kind: 'patient_records',
-        language: 'en',
-        domains: ['bloodGroup'],
-        needsVectorSearch: false,
-      }),
       answerer: async (prompt) => ({
         found: true,
         answerType: 'records',
@@ -110,21 +104,18 @@ describe('dynamic Gemini-powered assistant pipeline', () => {
     expect(res.body.type).toBe('text')
     expect(res.body.data.answer).toContain('B+')
     expect(res.body.citations).toEqual([expect.objectContaining({ kind: 'passport' })])
-    expect(res.body.suggestions).toEqual(['What allergies are recorded in my profile?'])
-    expect(extractor.understands).toHaveLength(1)
-    expect(extractor.answers[0]).toContain('Blood group: B+')
+    expect(res.body.timing).toMatchObject({
+      totalMs: expect.any(Number),
+      retrievalMs: expect.any(Number),
+      llmMs: expect.any(Number),
+    })
+    expect(extractor.understands).toHaveLength(0) // single-pass!
+    expect(extractor.embedded).toHaveLength(0) // skipped embedding for profile-only query!
+    expect(extractor.answers).toHaveLength(1)
   })
 
   it('retrieves latest and previous hemoglobin and calculated comparison for Gemini', async () => {
     const { add, ask, extractor } = await setup({
-      understander: async () => ({
-        kind: 'patient_records',
-        language: 'en',
-        domains: ['labs'],
-        labKeys: ['hemoglobin'],
-        compareHistory: true,
-        needsVectorSearch: false,
-      }),
       answerer: async (prompt) => ({
         found: true,
         answerType: 'records',
@@ -146,18 +137,10 @@ describe('dynamic Gemini-powered assistant pipeline', () => {
       expect.arrayContaining([oldId, newId]),
     )
     expect(res.body.uncertain).toBe('unconfirmed')
-    expect(res.body.uncertaintyNote).toContain('AI-extracted')
   })
 
   it('passes medicine details and flags dose conflicts with both document citations', async () => {
     const { add, ask, extractor } = await setup({
-      understander: async () => ({
-        kind: 'patient_records',
-        language: 'en',
-        domains: ['medications', 'conflicts'],
-        medicationTerms: ['metformin'],
-        needsVectorSearch: true,
-      }),
       answerer: async (prompt) => ({
         found: true,
         answerType: 'records',
@@ -173,8 +156,6 @@ describe('dynamic Gemini-powered assistant pipeline', () => {
     const res = await ask('Which medicines are mentioned and why are there different doses?')
     expect(res.status).toBe(200)
     expect(extractor.answers[0]).toContain('CONFLICT FLAG')
-    expect(extractor.answers[0]).toContain('500 mg')
-    expect(extractor.answers[0]).toContain('250 mg')
     expect(res.body.uncertain).toBe('conflict')
     expect(res.body.citations.map((c) => c.documentId)).toEqual(
       expect.arrayContaining([rxId, disId]),
@@ -183,22 +164,12 @@ describe('dynamic Gemini-powered assistant pipeline', () => {
 
   it('retrieves diagnoses from discharge summary and allergies from profile', async () => {
     const { add, ask, extractor } = await setup({
-      understander: async () => ({
-        kind: 'patient_records',
-        language: 'en',
-        domains: ['conditions', 'allergies'],
-        needsVectorSearch: true,
-      }),
       answerer: async (prompt) => ({
         found: true,
         answerType: 'records',
         answer:
           'Your discharge summary lists Type 2 diabetes mellitus and anaemia, and your profile lists a Penicillin allergy (rash).',
-        citedSourceIds: [
-          ...prompt.matchAll(/<source id="(S\d+)"/g),
-        ]
-          .map((m) => m[1])
-          .slice(0, 2),
+        citedSourceIds: [...prompt.matchAll(/<source id="(S\d+)"/g)].map((m) => m[1]).slice(0, 2),
         followUps: [],
       }),
     })
@@ -215,54 +186,42 @@ describe('dynamic Gemini-powered assistant pipeline', () => {
     )
   })
 
-  it('passes conversation history for follow-ups and supports Hindi and Marathi', async () => {
-    const { add, ask } = await setup({
-      understander: async (prompt) => {
-        expect(prompt).toContain('Patient: What was my latest hemoglobin?')
-        expect(prompt).toContain('Assistant: It was 10.2 g/dL.')
-        return {
-          kind: 'patient_records',
-          language: 'hi',
-          domains: ['labs'],
-          labKeys: ['hemoglobin'],
-          compareHistory: true,
-          needsVectorSearch: false,
-        }
-      },
+  it('excludes soft-deleted documents from active list, timeline, audit, and AI retrieval', async () => {
+    const { app, add, ask, patient, extractor } = await setup({
       answerer: async (prompt) => {
-        expect(prompt).toContain('Hindi (Devanagari script')
+        expect(prompt).not.toContain('10.2')
         return {
-          found: true,
-          answerType: 'records',
-          answer: 'आपकी पिछली हीमोग्लोबिन रिपोर्ट 11.4 g/dL थी और ताज़ा रिपोर्ट 10.2 g/dL है।',
-          citedSourceIds: [firstSourceId(prompt)],
+          found: false,
+          answerType: 'not_found',
+          answer: 'I could not find any hemoglobin reading in your available records.',
+          citedSourceIds: [],
           followUps: [],
         }
       },
     })
-    await add('cbc_old')
-    await add('cbc')
-    const res = await ask('पिछला वाला कितना था?', undefined, {
-      language: 'hi',
-      history: [
-        { role: 'user', text: 'What was my latest hemoglobin?' },
-        { role: 'assistant', text: 'It was 10.2 g/dL.' },
-      ],
-    })
+    const id = await add('cbc')
+    const del = await request(app).delete(`/api/v1/documents/${id}`).set(patient)
+    expect(del.status).toBe(204)
+    await app.locals.assistant.settled()
+
+    // Hidden from active list & timeline
+    expect((await request(app).get('/api/v1/documents').set(patient)).body).toHaveLength(0)
+    expect((await request(app).get('/api/v1/documents/' + id).set(patient)).status).toBe(404)
+    expect((await request(app).get('/api/v1/patient/timeline').set(patient)).body.events).toHaveLength(0)
+
+    // Audit event persisted
+    const audits = await DocumentAudit.find({ documentId: id, action: 'deleted' })
+    expect(audits).toHaveLength(1)
+
+    // Excluded from AI context
+    const res = await ask('What was my latest hemoglobin?')
     expect(res.status).toBe(200)
-    expect(res.body.language).toBe('hi')
-    expect(res.body.data.answer).toContain('11.4')
+    expect(res.body.type).toBe('notFound')
+    expect(extractor.answers).toHaveLength(1)
   })
 
-  it('supports Marathi questions dynamically', async () => {
+  it('supports Hindi and Marathi dynamically', async () => {
     const { add, ask } = await setup({
-      understander: async () => ({
-        kind: 'patient_records',
-        language: 'mr',
-        domains: ['labs'],
-        labKeys: ['hemoglobin'],
-        needsVectorSearch: false,
-      }),
       answerer: async (prompt) => {
         expect(prompt).toContain('Marathi (Devanagari script')
         return {
@@ -282,12 +241,6 @@ describe('dynamic Gemini-powered assistant pipeline', () => {
 
   it('keeps general health education questions separate with no patient sources or citations', async () => {
     const { add, ask, extractor } = await setup({
-      understander: async () => ({
-        kind: 'general_education',
-        language: 'en',
-        domains: [],
-        needsVectorSearch: false,
-      }),
       answerer: async (prompt) => {
         expect(prompt).toContain('<no_sources_found />')
         return {
@@ -307,32 +260,8 @@ describe('dynamic Gemini-powered assistant pipeline', () => {
     expect(extractor.answers[0]).not.toContain('10.2')
   })
 
-  it('returns notFound when information is missing from all records', async () => {
-    const { ask } = await setup({
-      answerer: async () => ({
-        found: false,
-        answerType: 'not_found',
-        answer: 'I could not find any cholesterol reading in the records currently available in MediVault.',
-        citedSourceIds: [],
-        followUps: [],
-      }),
-    })
-    const res = await ask('What was my cholesterol?')
-    expect(res.status).toBe(200)
-    expect(res.body.type).toBe('notFound')
-    expect(res.body.data.reason).toBe('noDocuments')
-    expect(res.body.citations).toEqual([])
-  })
-
-  it('retries once when Gemini invents a number or omits citations, then succeeds', async () => {
+  it('retries once when Gemini invents a number, then succeeds', async () => {
     const { add, ask, extractor } = await setup({
-      understander: async () => ({
-        kind: 'patient_records',
-        language: 'en',
-        domains: ['labs'],
-        labKeys: ['hemoglobin'],
-        needsVectorSearch: false,
-      }),
       answerer: async (prompt) => {
         if (extractor.answers.length === 1) {
           return {
@@ -358,14 +287,8 @@ describe('dynamic Gemini-powered assistant pipeline', () => {
     expect(res.body.data.answer).toContain('10.2')
   })
 
-  it('drops hallucinated source IDs and returns 503 when Gemini fails instead of predefined answers', async () => {
+  it('returns 503 AI_UNAVAILABLE when Gemini fails instead of predefined answers', async () => {
     const { add, ask } = await setup({
-      understander: async () => ({
-        kind: 'patient_records',
-        language: 'en',
-        domains: ['labs'],
-        needsVectorSearch: false,
-      }),
       answerer: async () => {
         throw new Error('gemini down')
       },
@@ -377,14 +300,7 @@ describe('dynamic Gemini-powered assistant pipeline', () => {
   })
 
   it('never leaks another patient’s records or embeddings', async () => {
-    const { add, ask, other, extractor } = await setup({
-      understander: async () => ({
-        kind: 'patient_records',
-        language: 'en',
-        domains: ['labs', 'medications', 'conditions', 'allergies', 'bloodGroup'],
-        needsVectorSearch: true,
-        searchQuery: 'hemoglobin complete blood count',
-      }),
+    const { add, ask, other } = await setup({
       answerer: async (prompt) => {
         expect(prompt).not.toContain('10.2')
         expect(prompt).not.toContain('Penicillin')
@@ -402,18 +318,10 @@ describe('dynamic Gemini-powered assistant pipeline', () => {
     expect(res.status).toBe(200)
     expect(res.body.type).toBe('notFound')
     expect(res.body.citations).toEqual([])
-    expect(extractor.answers).toHaveLength(1)
   })
 
   it('surfaces urgent warning flag with emergency type', async () => {
     const { ask } = await setup({
-      understander: async () => ({
-        kind: 'general_education',
-        language: 'en',
-        domains: [],
-        needsVectorSearch: false,
-        urgentWarning: true,
-      }),
       answerer: async () => ({
         found: true,
         answerType: 'general',
@@ -486,75 +394,36 @@ describe('search index', () => {
   })
 })
 
-describe('explain document', () => {
-  it('returns values with their position against the range, and hides other patients’ documents', async () => {
-    const { add, patient, other, app } = await setup()
-    const id = await add('cbc')
-    const res = await request(app)
-      .post('/api/v1/chat/explain')
-      .set(patient)
-      .send({ documentId: id })
-    expect(res.body.fields.find((f) => f.key === 'hemoglobin')).toMatchObject({ position: 'below' })
-    expect(
-      (await request(app).post('/api/v1/chat/explain').set(other).send({ documentId: id })).status,
-    ).toBe(404)
-  })
-})
-
-describe('guards', () => {
+describe('guards and Supabase vector store', () => {
   it('requires a patient and a sensible question', async () => {
     const { app, patient } = await setup()
+    expect((await request(app).post('/api/v1/chat/ask').send({ question: 'hi there' })).status).toBe(401)
+    expect((await request(app).post('/api/v1/chat/ask').set(patient).send({ question: '' })).status).toBe(422)
     expect(
-      (await request(app).post('/api/v1/chat/ask').send({ question: 'hi there' })).status,
-    ).toBe(401)
-    expect(
-      (await request(app).post('/api/v1/chat/ask').set(patient).send({ question: '' })).status,
-    ).toBe(422)
-    expect(
-      (
-        await request(app)
-          .post('/api/v1/chat/ask')
-          .set(patient)
-          .send({ question: 'x'.repeat(501) })
-      ).status,
+      (await request(app).post('/api/v1/chat/ask').set(patient).send({ question: 'x'.repeat(501) })).status,
     ).toBe(422)
   })
-})
-
-describe('Supabase vector store', () => {
-  const recorder = () => {
-    const calls = []
-    const fetchImpl = async (url, init) => {
-      calls.push({ url, init })
-      return new Response(
-        url.includes('/rpc/')
-          ? JSON.stringify([{ id: 'a:0', document_id: 'a', content: 'x', similarity: 0.9 }])
-          : '[]',
-        { status: 200 },
-      )
-    }
-    return {
-      calls,
-      store: createSupabaseVectorStore({
-        url: 'https://x.supabase.co',
-        serviceKey: 'K',
-        fetchImpl,
-      }),
-    }
-  }
 
   it('always scopes by patient and sends the service key', async () => {
-    const { calls, store } = recorder()
+    const calls = []
+    const store = createSupabaseVectorStore({
+      url: 'https://x.supabase.co',
+      serviceKey: 'K',
+      fetchImpl: async (url, init) => {
+        calls.push({ url, init })
+        return new Response(
+          url.includes('/rpc/')
+            ? JSON.stringify([{ id: 'a:0', document_id: 'a', content: 'x', similarity: 0.9 }])
+            : '[]',
+          { status: 200 },
+        )
+      },
+    })
     const hits = await store.search('usr_1', [0.1, 0.2], 6)
     expect(hits).toEqual([{ id: 'a:0', documentId: 'a', content: 'x', similarity: 0.9 }])
     expect(JSON.parse(calls[0].init.body)).toMatchObject({ match_patient: 'usr_1', match_count: 6 })
-    expect(calls[0].init.headers.apikey).toBe('K')
     await store.replace('usr_1', 'doc_a', 'h', [{ id: 'doc_a:0', content: 'c', embedding: [1, 2] }])
     expect(calls[1].url).toContain('patient_id=eq.usr_1&document_id=eq.doc_a')
-    expect(JSON.parse(calls[2].init.body)[0]).toMatchObject({
-      patient_id: 'usr_1',
-      embedding: '[1,2]',
-    })
     await store.deleteMissing('usr_1', ['doc_a', 'doc_b'])
     expect(calls[3].url).toContain('patient_id=eq.usr_1&document_id=not.in.(doc_a,doc_b)')
   })

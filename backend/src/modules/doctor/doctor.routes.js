@@ -13,6 +13,7 @@ const shareParam = z.object({ shareId: id })
 const text = (max) => z.string().trim().max(max)
 const long = text(4000)
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the format YYYY-MM-DD.')
+const optionalDate = z.union([date, z.literal('')]).optional()
 
 const filterQuery = z.object({ shareId: id.optional(), patientId: id.optional() })
 
@@ -25,14 +26,25 @@ const profileBody = z.object({
 })
 
 const consultationBody = z.object({
+  patientCode: text(30).optional(),
+  shareId: id.optional(),
   visitDate: date.optional(),
   complaint: long.optional(),
+  symptoms: long.optional(),
+  symptomDuration: text(120).optional(),
+  medicalHistory: long.optional(),
+  knownAllergies: long.optional(),
+  currentMedications: long.optional(),
   observations: long.optional(),
+  examinationNotes: long.optional(),
+  diagnosis: text(300).optional(),
   assessment: long.optional(),
   plan: long.optional(),
+  followUpDate: optionalDate,
+  additionalNotes: long.optional(),
   referencedDocumentIds: z.array(id).max(100).optional(),
 })
-const consultationPatch = consultationBody.partial()
+const consultationPatch = consultationBody.omit({ patientCode: true, shareId: true }).partial()
 const amendBody = z.object({
   text: text(2000).min(1, 'Write the correction.'),
   reason: text(300).min(1, 'Say why you are correcting the note.'),
@@ -41,19 +53,53 @@ const amendBody = z.object({
 const medicine = z.object({
   id: id.optional(),
   name: text(120).min(1, 'Enter the medicine name.'),
+  genericName: text(120).optional(),
+  brandName: text(120).optional(),
   strength: text(40).optional(),
   form: text(40).optional(),
   dose: text(60).optional(),
+  route: text(40).optional(),
   frequency: text(80).optional(),
   duration: text(60).optional(),
+  quantity: text(40).optional(),
   instructions: text(240).optional(),
 })
-const prescriptionBody = z.object({
-  consultationId: id.nullish(),
-  diagnosis: text(300).optional(),
-  medicines: z.array(medicine).min(1, 'Add at least one medicine.').max(30),
-  advice: text(1000).optional(),
+
+const laboratoryTestItem = z.object({
+  id: id.optional(),
+  testName: text(120).min(1, 'Enter the test name.'),
+  category: text(60).optional(),
+  reason: text(300).optional(),
+  clinicalIndication: text(300).optional(),
+  instructions: text(300).optional(),
+  fastingRequired: z.boolean().optional(),
+  priority: z.enum(['routine', 'urgent']).optional(),
 })
+
+const prescriptionBody = z
+  .object({
+    patientCode: text(30).optional(),
+    shareId: id.optional(),
+    consultationId: id.nullish(),
+    diagnosis: text(300).optional(),
+    medicines: z.array(medicine).max(30).default([]),
+    laboratoryTests: z.array(laboratoryTestItem).max(30).default([]),
+    advice: text(1000).optional(),
+    followUpDate: optionalDate,
+  })
+  .refine((v) => v.medicines.length > 0 || v.laboratoryTests.length > 0, {
+    path: ['medicines'],
+    message: 'Add at least one medicine or laboratory test.',
+  })
+const prescriptionPatch = z
+  .object({
+    consultationId: id.nullish(),
+    diagnosis: text(300).optional(),
+    medicines: z.array(medicine).max(30).optional(),
+    laboratoryTests: z.array(laboratoryTestItem).max(30).optional(),
+    advice: text(1000).optional(),
+    followUpDate: optionalDate,
+  })
 const cancelBody = z.object({ reason: text(300).min(1, 'Say why you are cancelling.') })
 
 const testItem = z.object({
@@ -88,14 +134,16 @@ const auditQuery = z.object({
   type: z.enum(AUDIT_TYPES).optional(),
 })
 
-export function doctorRoutes(config, svc, context) {
+export function doctorRoutes(config, svc, context, aiLimiter) {
   const router = Router()
   const doctor = [requireAuth(config), requireRole('doctor'), context]
   const patient = [requireAuth(config), requireRole('patient')]
-  const route = (method, path, schemas, handler, { status = 200 } = {}) =>
+  const limit = aiLimiter ? [aiLimiter] : []
+  const route = (method, path, schemas, handler, { status = 200, extra = [] } = {}) =>
     router[method](
       path,
       ...doctor,
+      ...extra,
       validate(schemas),
       asyncHandler(async (req, res) => res.status(status).json(await handler(req))),
     )
@@ -110,6 +158,14 @@ export function doctorRoutes(config, svc, context) {
     res.send(pdf)
   }
 
+  // Patient identification by permanent MediVault Patient ID (identity only — never records).
+  route('get', '/patients/search', { query: z.object({ q: text(40) }) }, (req) =>
+    svc.searchPatients(did(req), req.query.q),
+  )
+  route('get', '/patients/:patientId', { params: z.object({ patientId: id }) }, (req) =>
+    svc.identifyPatient(did(req), req.params.patientId),
+  )
+
   route('get', '/doctor/dashboard', {}, (req) => svc.dashboard(did(req)))
   route('get', '/doctor/profile', {}, (req) => svc.profile(did(req)))
   route('put', '/doctor/profile', { body: profileBody }, (req) =>
@@ -121,7 +177,7 @@ export function doctorRoutes(config, svc, context) {
     svc.overview(did(req), req.params.shareId),
   )
 
-  // Medicine search is a plain lookup with no patient data; the review needs an open session.
+  // Medicine lookup & Smart Prescription AI decision support.
   route('get', '/doctor/medicines', { query: z.object({ q: text(60) }) }, (req) =>
     searchMedicines(req.query.q),
   )
@@ -138,10 +194,68 @@ export function doctorRoutes(config, svc, context) {
     },
     (req) => svc.medicineReview(did(req), req.params.shareId, req.body),
   )
+  route(
+    'post',
+    '/doctor/ai/medicine-review',
+    {
+      body: z.object({
+        shareId: id.optional(),
+        medicine: text(120).min(1),
+        medicineDetails: z
+          .object({
+            genericName: text(120).optional(),
+            brandName: text(120).optional(),
+            strength: text(40).optional(),
+            form: text(40).optional(),
+            dose: text(60).optional(),
+            route: text(40).optional(),
+            frequency: text(80).optional(),
+            duration: text(60).optional(),
+          })
+          .optional(),
+        diagnosis: text(300).optional(),
+        others: z.array(text(120)).max(30).optional(),
+        patientContext: z
+          .object({
+            age: z.number().int().min(0).max(130).nullish(),
+            gender: text(20).nullish(),
+            allergies: z.array(text(100)).max(20).optional(),
+            conditions: z.array(text(100)).max(20).optional(),
+            medications: z.array(text(100)).max(20).optional(),
+          })
+          .optional(),
+      }),
+    },
+    (req) => svc.smartMedicineReview(did(req), req.body),
+    { extra: limit },
+  )
+  route(
+    'post',
+    '/doctor/ai/lab-test-suggestions',
+    {
+      body: z.object({
+        diagnosis: text(300).optional(),
+        complaint: long.optional(),
+        symptoms: long.optional(),
+        assessment: long.optional(),
+        patientAge: z.number().int().min(0).max(130).nullish(),
+        patientGender: text(20).nullish(),
+      }),
+    },
+    (req) => svc.labTestSuggestions(did(req), req.body),
+    { extra: limit },
+  )
 
-  // Consultations
+  // Consultations (supports direct Patient ID creation OR share-scoped creation).
   route('get', '/doctor/consultations', { query: filterQuery }, (req) =>
     svc.listConsultations(did(req), req.query),
+  )
+  route(
+    'post',
+    '/doctor/consultations',
+    { body: consultationBody },
+    (req) => svc.createConsultation(did(req), req.body.shareId ?? null, req.body),
+    { status: 201 },
   )
   route(
     'post',
@@ -166,9 +280,16 @@ export function doctorRoutes(config, svc, context) {
     (req) => svc.amendConsultation(did(req), req.params.id, req.body),
   )
 
-  // Prescriptions
+  // Prescriptions (medicines-only, lab-tests-only, or both).
   route('get', '/doctor/prescriptions', { query: filterQuery }, (req) =>
     svc.listPrescriptions(did(req), req.query),
+  )
+  route(
+    'post',
+    '/doctor/prescriptions',
+    { body: prescriptionBody },
+    (req) => svc.createPrescription(did(req), req.body.shareId ?? null, req.body),
+    { status: 201 },
   )
   route(
     'post',
@@ -183,7 +304,7 @@ export function doctorRoutes(config, svc, context) {
   route(
     'patch',
     '/doctor/prescriptions/:id',
-    { params: idParam, body: prescriptionBody.partial() },
+    { params: idParam, body: prescriptionPatch },
     (req) => svc.updatePrescription(did(req), req.params.id, req.body),
   )
   router.get(
@@ -211,7 +332,7 @@ export function doctorRoutes(config, svc, context) {
     { status: 201 },
   )
 
-  // Lab orders
+  // Legacy lab orders, follow-ups, clinical documents (kept for backward compatibility).
   route('get', '/doctor/lab-orders', { query: filterQuery }, (req) =>
     svc.listLabOrders(did(req), req.query),
   )
@@ -238,7 +359,6 @@ export function doctorRoutes(config, svc, context) {
     svc.cancelLabOrder(did(req), req.params.id),
   )
 
-  // Follow-ups
   route('get', '/doctor/follow-ups', { query: filterQuery }, (req) =>
     svc.listFollowUps(did(req), req.query),
   )
@@ -256,7 +376,6 @@ export function doctorRoutes(config, svc, context) {
     svc.setFollowUp(did(req), req.params.id, 'cancelled'),
   )
 
-  // Clinical documents
   route('get', '/doctor/clinical-documents', { query: filterQuery }, (req) =>
     svc.listClinicalDocs(did(req), req.query),
   )
@@ -283,7 +402,7 @@ export function doctorRoutes(config, svc, context) {
     svc.cancelClinicalDoc(did(req), req.params.id),
   )
 
-  // The patient sees only signed (and later cancelled or superseded) prescriptions.
+  // Patient-side synchronisation (signed / finalised doctor records only).
   router.get(
     '/patient/prescriptions',
     ...patient,
@@ -296,6 +415,21 @@ export function doctorRoutes(config, svc, context) {
     asyncHandler(async (req, res) =>
       sendPdf(res, await svc.prescriptionForPdf({ patientId: req.auth.id }, req.params.id)),
     ),
+  )
+  router.get(
+    '/patient/consultations',
+    ...patient,
+    asyncHandler(async (req, res) => res.json(await svc.patientConsultations(req.auth.id))),
+  )
+  router.get(
+    '/patient/laboratory-tests',
+    ...patient,
+    asyncHandler(async (req, res) => res.json(await svc.patientLabTests(req.auth.id))),
+  )
+  router.get(
+    '/patient/notifications',
+    ...patient,
+    asyncHandler(async (req, res) => res.json(await svc.patientNotifications(req.auth.id))),
   )
   return router
 }
