@@ -42,7 +42,7 @@ function downloadQr(svg, code) {
     ctx.fillRect(0, 0, size, size)
     ctx.drawImage(image, 0, 0, size, size)
     const a = document.createElement('a')
-    a.download = `medivault-share-${code}.png`
+    a.download = `MedPass-share-${code}.png`
     a.href = canvas.toDataURL('image/png')
     a.click()
   }

@@ -19,7 +19,7 @@ function Group({ icon, title, children }) {
   )
 }
 
-/** Permanent MediVault Patient ID card with copy button. Identifies the patient; grants NO record access. */
+/** Permanent MedPass Patient ID card with copy button. Identifies the patient; grants NO record access. */
 export function PatientIdBanner({ patientCode }) {
   const [copied, setCopied] = useState(false)
   if (!patientCode) return null
@@ -36,7 +36,7 @@ export function PatientIdBanner({ patientCode }) {
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-600/25 bg-teal-50/70 px-4 py-3">
       <div>
         <p className="text-caption font-semibold tracking-wide text-teal-800 uppercase">
-          MediVault Patient ID
+          MedPass Patient ID
         </p>
         <p className="font-mono text-base font-bold tracking-wider text-navy-900">{patientCode}</p>
         <p className="text-caption text-muted">

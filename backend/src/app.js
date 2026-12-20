@@ -5,8 +5,7 @@ import express from 'express'
 import helmet from 'helmet'
 import pino from 'pino'
 import pinoHttp from 'pino-http'
-import { createGroqProvider } from './ai/providers/groq.js'
-import { createGeminiProvider, createUnavailableProvider } from './ai/providers/gemini.js'
+import { createAiProviders } from './ai/providers/factory.js'
 import { createMemoryVectorStore, createSupabaseVectorStore } from './ai/retrieval/vectorStore.js'
 import { createJobQueue } from './lib/jobQueue.js'
 import { createSupabaseStorage } from './lib/supabaseStorage.js'
@@ -45,29 +44,10 @@ export function createApp(config, deps = {}) {
     (supaUrl && serviceKey
       ? createSupabaseStorage({ url: supaUrl, serviceKey, bucket })
       : createLocalStorage(config.uploadDir))
-  const extractor =
-    deps.extractor ??
-    (config.geminiApiKey ||
-    config.gemini?.extraction?.apiKey ||
-    config.gemini?.chat?.apiKey ||
-    config.gemini?.embedding?.apiKey
-      ? createGeminiProvider({
-          apiKey: config.geminiApiKey,
-          model: config.geminiModel,
-          tasks: config.gemini,
-          logger,
-        })
-      : createUnavailableProvider())
-  // Text tasks may be routed to Groq, but only by explicit choice and only if it is configured.
-  const textProvider =
-    config.chatProvider === 'groq' && config.groq.apiKey && config.groq.model
-      ? {
-          ...extractor,
-          ...createGroqProvider({ ...config.groq, logger }),
-          embed: extractor.embed,
-          extract: extractor.extract,
-        }
-      : extractor
+  const { extractor, textProvider, usage: aiUsage } = createAiProviders(config, {
+    logger,
+    override: deps.extractor,
+  })
   const health = createHealthService({ writer: textProvider })
   const vectors =
     deps.vectors ??
@@ -171,5 +151,6 @@ export function createApp(config, deps = {}) {
   app.locals.documents = documents
   app.locals.queue = queue
   app.locals.assistant = assistant
+  app.locals.aiUsage = aiUsage
   return app
 }

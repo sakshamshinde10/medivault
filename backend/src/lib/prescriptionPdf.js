@@ -29,7 +29,7 @@ export function renderPrescriptionPdf(rx) {
       }[rx.status] ?? 'DRAFT - NOT A VALID PRESCRIPTION'
 
     doc.rect(0, 0, doc.page.width, 70).fill(NAVY)
-    doc.fillColor('#fff').font('Helvetica-Bold').fontSize(20).text('MediVault', 48, 26)
+    doc.fillColor('#fff').font('Helvetica-Bold').fontSize(20).text('MedPass', 48, 26)
     doc
       .font('Helvetica')
       .fontSize(10)
@@ -172,7 +172,7 @@ export function renderPrescriptionPdf(rx) {
       .font('Helvetica')
       .fontSize(8)
       .text(
-        'Issued through MediVault. Verify the prescription number in the patient account. This document supports, and does not replace, the prescriber’s clinical judgement.',
+        'Issued through MedPass. Verify the prescription number in the patient account. This document supports, and does not replace, the prescriber’s clinical judgement.',
         48,
         doc.page.height - 70,
         { width: doc.page.width - 96 },

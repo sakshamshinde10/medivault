@@ -86,7 +86,7 @@ export function QrScannerDialog({ open, onOpenChange, onCode }) {
             if (hit?.rawValue && !handled.current) {
               const code = parseShareCode(hit.rawValue)
               if (!code) {
-                setErrorKey('NOT_MEDIVAULT')
+                setErrorKey('NOT_MedPass')
               } else {
                 handled.current = true
                 setPhase('verifying')

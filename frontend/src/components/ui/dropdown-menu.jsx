@@ -1,7 +1,10 @@
 import * as MenuPrimitive from '@radix-ui/react-dropdown-menu'
 import { cn } from '@/lib/utils/cn'
 
-export const DropdownMenu = MenuPrimitive.Root
+/** Non-modal by default so opening language/account menus never locks body scroll or shifts layout. */
+export function DropdownMenu({ modal = false, ...props }) {
+  return <MenuPrimitive.Root modal={modal} {...props} />
+}
 export const DropdownMenuTrigger = MenuPrimitive.Trigger
 
 export function DropdownMenuContent({ className, sideOffset = 8, align = 'end', ...props }) {

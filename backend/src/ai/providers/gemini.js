@@ -30,7 +30,9 @@ function parseJsonText(text) {
 export function createGeminiProvider({ apiKey, model, tasks = {}, logger }) {
   // Reuse one client per distinct API key so matching task configs share the same instance.
   const clients = new Map()
-  const keyFor = (task) => tasks[task]?.apiKey || apiKey
+  const keyFor = (task) => tasks[task]?.apiKey || (task === 'agent' ? tasks.chat?.apiKey : null) || apiKey
+  const keySourceFor = (task) =>
+    tasks[task]?.apiKey ? 'dedicated' : task === 'agent' && tasks.chat?.apiKey ? 'chat' : 'default'
   const clientFor = (task) => {
     const key = keyFor(task)
     if (!key) throw new ProcessingError('AI_UNAVAILABLE', `missing key for ${task}`)
@@ -62,6 +64,7 @@ export function createGeminiProvider({ apiKey, model, tasks = {}, logger }) {
         {
           aiTask: task,
           provider: 'gemini',
+          keySource: keySourceFor(task),
           model: selectedModel,
           latencyMs,
           status: statusOf(err) || undefined,
@@ -74,6 +77,7 @@ export function createGeminiProvider({ apiKey, model, tasks = {}, logger }) {
         {
           aiTask: task,
           provider: 'gemini',
+          keySource: keySourceFor(task),
           model: selectedModel,
           latencyMs,
           promptTokens,

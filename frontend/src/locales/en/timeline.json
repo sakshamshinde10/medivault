@@ -1,6 +1,6 @@
 {
   "heading": "Timeline",
-  "subtitle": "Your records by month, newest first. Search or filter to find a record, and open any card to see the original beside what MediVault read. Anything that doesn't line up is flagged for you to decide.",
+  "subtitle": "Your records by month, newest first. Search or filter to find a record, and open any card to see the original beside what MedPass read. Anything that doesn't line up is flagged for you to decide.",
   "saveFailed": "We couldn't save that. Please try again.",
   "toast": {
     "resolved": "Flag resolved. Your note was saved.",
@@ -9,12 +9,12 @@
   },
   "empty": {
     "title": "Your timeline is empty",
-    "body": "Add a document and confirm what MediVault read. It will appear here in date order.",
+    "body": "Add a document and confirm what MedPass read. It will appear here in date order.",
     "action": "Add a document"
   },
   "flags": {
     "title": "Needs your decision",
-    "note": "MediVault can't tell which record is right. You or your doctor decide.",
+    "note": "MedPass can't tell which record is right. You or your doctor decide.",
     "settledTitle": "Settled flags"
   },
   "events": {
@@ -115,8 +115,8 @@
     "sourceLine": "Source: line {{line}} of the original",
     "showInOriginal": "Show in original",
     "notLocated": "Not located in the original text",
-    "whyNotFound": "MediVault couldn't find this exact text in the original.",
-    "whyLowConfidence": "MediVault was not fully sure when reading this value.",
+    "whyNotFound": "MedPass couldn't find this exact text in the original.",
+    "whyLowConfidence": "MedPass was not fully sure when reading this value.",
     "facility": "Hospital or clinic",
     "conflictBody": "Records disagree on this value. Neither has been treated as correct; you or your doctor decide.",
     "reviewSource": "Review this source document",

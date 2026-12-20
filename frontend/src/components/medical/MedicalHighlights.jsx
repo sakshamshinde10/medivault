@@ -257,7 +257,7 @@ export function PatientIdentityHeader({
                 <button
                   type="button"
                   onClick={copyId}
-                  title="Copy MediVault Patient ID"
+                  title="Copy MedPass Patient ID"
                   className={cn(
                     'inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-caption font-bold transition-colors',
                     dark

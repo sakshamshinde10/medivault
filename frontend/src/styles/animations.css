@@ -114,8 +114,38 @@
 .mv-drawer {
   animation: mv-drawer-in 220ms var(--ease-out-soft, ease-out);
 }
+/* Gentle floating motion for hero showcase badges */
+@keyframes mv-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.mv-float {
+  animation: mv-float 6s ease-in-out infinite;
+}
+.mv-float-delayed {
+  animation: mv-float 7s ease-in-out 1.2s infinite;
+}
+.mv-grid-bg {
+  background-image:
+    linear-gradient(to right, rgb(12 37 64 / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(12 37 64 / 0.045) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+.mv-grid-bg-dark {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
 @media (prefers-reduced-motion: reduce) {
-  .mv-drawer {
+  .mv-drawer,
+  .mv-float,
+  .mv-float-delayed {
     animation: none;
   }
 }

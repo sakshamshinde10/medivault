@@ -48,7 +48,7 @@ export function createSessionService({ config, now = () => new Date(), shares, s
     const doctor = await shares.doctorOf(doctorId)
     const code = String(rawCode).trim().toUpperCase()
     if (!CODE_SHAPE.test(code)) {
-      throw notFound('This is not a MediVault share code.', 'INVALID_CODE')
+      throw notFound('This is not a MedPass share code.', 'INVALID_CODE')
     }
     const share = await shares.findByCode(code)
     if (!share) throw notFound('We could not find a share with that code.', 'INVALID_CODE')

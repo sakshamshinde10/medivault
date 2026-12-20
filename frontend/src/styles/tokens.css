@@ -1,5 +1,5 @@
 /*
- * MediVault design tokens.
+ * MedPass design tokens.
  * Single source of truth for colour, radius, elevation, spacing and motion.
  * Components consume these through Tailwind utilities (see @theme inline below).
  */

@@ -21,7 +21,7 @@ export function PrintPassport({ data }) {
       <p className="text-[9pt] tracking-widest uppercase">{t('printTitle')}</p>
       <p className="text-[18pt] font-bold">{data.patient.name}</p>
       {data.patient.patientCode && (
-        <p className="font-mono text-[10pt] font-bold">MediVault ID: {data.patient.patientCode}</p>
+        <p className="font-mono text-[10pt] font-bold">MedPass ID: {data.patient.patientCode}</p>
       )}
       {data.profile && (
         <p className="mt-1 text-[9.5pt]">

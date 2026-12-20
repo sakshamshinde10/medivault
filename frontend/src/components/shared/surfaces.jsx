@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { cn } from '@/lib/utils/cn'
 
 /*
- * MediVault's card vocabulary. Each kind of information has its own treatment:
+ * MedPass's card vocabulary. Each kind of information has its own treatment:
  *   StatCard      a number with context          (overview)
  *   ActionCard    something to do, whole card is the link
  *   SectionCard   a titled group of records      (medicines, labs, ...)

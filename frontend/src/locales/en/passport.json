@@ -3,7 +3,7 @@
   "subtitle": "A one-page summary of your confirmed records, ready to print or show a doctor.",
   "print": "Print or save as PDF",
   "share": "Share with a doctor",
-  "printTitle": "MediVault health passport",
+  "printTitle": "MedPass health passport",
   "generated": "Generated {{date}}",
   "openFlags_one": "{{count}} open flag",
   "openFlags_other": "{{count}} open flags",
@@ -40,7 +40,7 @@
   },
   "empty": {
     "title": "Your passport is empty",
-    "body": "Add and confirm a document and MediVault will build your passport from it.",
+    "body": "Add and confirm a document and MedPass will build your passport from it.",
     "action": "Add a document"
   },
   "disclaimer": "Prepared from documents you uploaded and reviewed. Items marked AI-extracted have not been confirmed by you yet. This is a summary, not an official medical record, and not medical advice.",

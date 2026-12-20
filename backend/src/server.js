@@ -34,7 +34,7 @@ for (const patientId of await MedicalDocument.distinct('patientId')) {
   app.locals.assistant.scheduleReindex(patientId)
 }
 const server = app.listen(config.port, () => {
-  logger.info(`MediVault API listening on http://localhost:${config.port}/api/v1`)
+  logger.info(`MedPass API listening on http://localhost:${config.port}/api/v1`)
 })
 
 async function shutdown(signal) {

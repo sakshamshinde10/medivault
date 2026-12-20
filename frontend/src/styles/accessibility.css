@@ -1,5 +1,5 @@
 /*
- * MediVault Patient Accessibility Themes & Modes
+ * MedPass Patient Accessibility Themes & Modes
  * Strictly scoped via [data-a11y-*="true"] attributes managed by AccessibilitySync.
  * Cleared automatically outside the patient portal so Doctor Panel & public routes stay unaffected.
  */
@@ -22,7 +22,7 @@ html[data-a11y-large-text='true'] button {
   line-height: 1.5;
 }
 
-/* 2. High Contrast — WCAG AA/AAA token overrides preserving MediVault navy/teal identity */
+/* 2. High Contrast — WCAG AA/AAA token overrides preserving MedPass navy/teal identity */
 html[data-a11y-high-contrast='true'] {
   --mv-canvas: #ffffff;
   --mv-surface: #ffffff;

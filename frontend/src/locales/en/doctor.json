@@ -29,7 +29,7 @@
     "until": "Access ends {{date}}",
     "readOnly": "Read-only",
     "documents": "Shared documents",
-    "flagsTitle": "Flagged by MediVault",
+    "flagsTitle": "Flagged by MedPass",
     "flagsIntro": "These came from the patient's timeline. They are not diagnoses.",
     "conflict": "{{subject}}: the records give different values.",
     "gaps": "No documents on file for: {{months}}."

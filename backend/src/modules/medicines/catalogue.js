@@ -5,7 +5,7 @@
  * RxNorm and openFDA label data for supplementary interaction and warning text, behind this same
  * shape. Facts here are general, widely published label information, not patient advice.
  */
-export const CATALOGUE_SOURCE = 'MediVault sample catalogue (general label information)'
+export const CATALOGUE_SOURCE = 'MedPass sample catalogue (general label information)'
 
 const e = (generic, o) => ({
   generic,

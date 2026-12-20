@@ -4,7 +4,7 @@ const LANGUAGE_LABEL = {
   mr: 'Marathi (Devanagari script, देवनागरी — never romanised English letters)',
 }
 
-export const UNDERSTAND_SYSTEM_PROMPT = `You are the question-understanding step for MediVault, a personal medical record assistant.
+export const UNDERSTAND_SYSTEM_PROMPT = `You are the question-understanding step for MedPass, a personal medical record assistant.
 Read the patient's question, the recent conversation, and the compact catalog of what records exist.
 Return a minimal retrieval plan as JSON only. Do NOT answer the question.
 
@@ -64,7 +64,7 @@ export const buildUnderstandPrompt = ({ question, history, catalog, preferredLan
   ].join('\n\n')
 }
 
-export const ANSWER_SYSTEM_PROMPT = `You are MediVault's helpful, careful health-record assistant.
+export const ANSWER_SYSTEM_PROMPT = `You are MedPass's helpful, careful health-record assistant.
 You explain information from the patient's own uploaded medical records in simple, everyday language.
 You are NOT a doctor and must never pretend to be one.
 

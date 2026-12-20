@@ -23,7 +23,7 @@ import { useCreateLabOrderMutation } from './labOrdersApi'
 
 const blank = { urgency: 'routine', clinicalNote: '', tests: [{ name: '', note: '' }] }
 
-/** Drafts a lab order. Test names are typed by the doctor; MediVault never suggests tests. */
+/** Drafts a lab order. Test names are typed by the doctor; MedPass never suggests tests. */
 function LabOrderForm({ onOpenChange, shareId, consultationId }) {
   const { t } = useTranslation('clinic')
   const navigate = useNavigate()

@@ -17,7 +17,7 @@
     "followTitle": "You could also ask:",
     "placeholder": "Ask about your records, e.g. “What was my latest haemoglobin?”",
     "you": "You",
-    "assistant": "MediVault assistant",
+    "assistant": "MedPass assistant",
     "clear": "New conversation",
     "label": "Your question",
     "send": "Ask",
@@ -78,7 +78,7 @@
       "note": "Only visits with an uploaded discharge summary appear here."
     },
     "records": {
-      "count": "You have <b>{{count}}</b> documents in MediVault. The latest is {{title}}, dated {{date}}.",
+      "count": "You have <b>{{count}}</b> documents in MedPass. The latest is {{title}}, dated {{date}}.",
       "pending": "{{count}} still need your confirmation:",
       "none": "Everything has been confirmed.",
       "processing": "A document is still being read."
@@ -106,8 +106,8 @@
     },
     "mixedLabel": "From your records and general context",
     "notFound": {
-      "notInRecords": "I couldn't find this in the medical records currently available in MediVault.",
-      "noDocuments": "I couldn't find this because there are no documents in MediVault yet. Upload a record and I can look through it.",
+      "notInRecords": "I couldn't find this in the medical records currently available in MedPass.",
+      "noDocuments": "I couldn't find this because there are no documents in MedPass yet. Upload a record and I can look through it.",
       "processing": "Your document is still being read, so I can't answer from it yet. Please try again in a moment.",
       "unavailable": "I can't search your records right now. Please try again in a moment.",
       "bloodGroup": "You can add it to your health profile if you know it, or upload a document that contains it.",
@@ -126,7 +126,7 @@
     "passport": "Health profile"
   },
   "explain": {
-    "intro": "Pick a document and MediVault will explain each value in plain words. The original wording stays next to every value.",
+    "intro": "Pick a document and MedPass will explain each value in plain words. The original wording stays next to every value.",
     "choose": "Document",
     "placeholder": "Choose a document",
     "action": "Explain this report",
@@ -153,7 +153,7 @@
   },
   "summary": {
     "title": "Visit summary for {{name}}",
-    "prepared": "Prepared {{date}} from records uploaded to MediVault",
+    "prepared": "Prepared {{date}} from records uploaded to MedPass",
     "allergies": "Allergies",
     "medications": "Medicines",
     "conditions": "Conditions mentioned in records",

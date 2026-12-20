@@ -183,7 +183,7 @@ export default function PatientPrescriptionsPage() {
             title={data.length === 0 ? 'No doctor-issued prescriptions yet' : 'No matching prescriptions'}
             description={
               data.length === 0
-                ? 'When a doctor signs a prescription for your MediVault Patient ID, it will appear here automatically.'
+                ? 'When a doctor signs a prescription for your MedPass Patient ID, it will appear here automatically.'
                 : 'Try clearing or adjusting your search filters.'
             }
           />

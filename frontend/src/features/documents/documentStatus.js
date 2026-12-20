@@ -1,7 +1,7 @@
 /**
  * What the patient sees: processing, ready to review, confirmed or failed.
  * Works on a list item (pendingCount) or a full document (fields).
- * A document is "ready to review" while any value MediVault found is not yet confirmed.
+ * A document is "ready to review" while any value MedPass found is not yet confirmed.
  */
 export function displayStatus(doc) {
   if (doc.status === 'processing' || doc.status === 'failed') return doc.status

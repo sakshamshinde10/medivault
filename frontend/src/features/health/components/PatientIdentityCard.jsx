@@ -42,7 +42,7 @@ function IdField({ label, value, icon: Icon, mono = false, className = '' }) {
 }
 
 /**
- * Original MediVault Digital Patient Identity Card.
+ * Original MedPass Digital Patient Identity Card.
  * Inspired by the clean, scannable hierarchy of modern identity cards — never a replica of any
  * government ID. The optional QR encodes ONLY the non-sensitive patientCode for identification;
  * it never grants access to uploaded medical records.
@@ -53,7 +53,7 @@ export function PatientIdentityCard({ patient, profile, photoUrl }) {
   const p = (key, opts) => t(key, { ns: 'profile', ...opts })
   const [copied, setCopied] = useState(false)
 
-  const fullName = profile?.fullName || patient?.name || 'MediVault Patient'
+  const fullName = profile?.fullName || patient?.name || 'MedPass Patient'
   const patientCode = patient?.patientCode || null
   const age = profile?.dateOfBirth ? ageYears(profile.dateOfBirth) : null
   const dobText = profile?.dateOfBirth
@@ -86,7 +86,7 @@ export function PatientIdentityCard({ patient, profile, photoUrl }) {
       aria-labelledby="mv-id-card-title"
       className="relative overflow-hidden rounded-2xl border border-navy-900/15 bg-surface shadow-raised"
     >
-      {/* Top MediVault Identity Bar */}
+      {/* Top MedPass Identity Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-teal-500 bg-gradient-to-r from-navy-900 via-navy-800 to-navy-900 px-5 py-3 text-white sm:px-6">
         <div className="flex items-center gap-2.5">
           <span
@@ -100,7 +100,7 @@ export function PatientIdentityCard({ patient, profile, photoUrl }) {
               id="mv-id-card-title"
               className="text-small leading-tight font-bold tracking-wide text-white"
             >
-              MediVault Health Identity
+              MedPass Health Identity
             </p>
             <p className="text-[0.6875rem] tracking-wider text-teal-200/90 uppercase">
               Digital Patient Card
@@ -183,12 +183,12 @@ export function PatientIdentityCard({ patient, profile, photoUrl }) {
                 <button
                   type="button"
                   onClick={copyId}
-                  title="Copy MediVault Patient ID"
+                  title="Copy MedPass Patient ID"
                   className="inline-flex items-center gap-2 rounded-lg border border-teal-600/30 bg-teal-50/80 px-3 py-1.5 transition-colors hover:bg-teal-100/70"
                 >
                   <span className="text-left">
                     <span className="block text-[0.625rem] font-semibold tracking-wider text-teal-800 uppercase">
-                      MediVault Patient ID
+                      MedPass Patient ID
                     </span>
                     <span className="block font-mono text-small font-bold tracking-wider text-navy-900">
                       {patientCode}
@@ -232,7 +232,7 @@ export function PatientIdentityCard({ patient, profile, photoUrl }) {
                   level="M"
                   fgColor="#0f1f3d"
                   bgColor="#ffffff"
-                  aria-label={`MediVault Patient ID QR code for ${patientCode}`}
+                  aria-label={`MedPass Patient ID QR code for ${patientCode}`}
                 />
               </div>
               <p className="mt-2 font-mono text-[0.6875rem] font-bold tracking-wider text-navy-900">

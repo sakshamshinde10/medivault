@@ -112,7 +112,7 @@ export default function SettingsPage() {
           </dl>
           {user?.patientCode && (
             <p className="mt-4 font-mono text-small font-semibold text-navy-900">
-              MediVault ID: {user.patientCode}
+              MedPass ID: {user.patientCode}
             </p>
           )}
         </Section>

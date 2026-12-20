@@ -53,7 +53,7 @@ function todayParts() {
 }
 
 /**
- * ChronoSelect — MediVault's single reusable, timezone-safe date picker.
+ * ChronoSelect — MedPass's single reusable, timezone-safe date picker.
  * Supports controlled (`value` + `onChange`) and uncontrolled (`defaultValue`) usage,
  * direct year & month selection, leap-year handling, min/max bounds, clearable option,
  * localized Intl formatting (EN/HI/MR), full keyboard navigation, and mobile responsiveness.

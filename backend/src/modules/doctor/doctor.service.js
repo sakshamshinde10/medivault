@@ -113,10 +113,10 @@ export function createDoctorService({ shares, external = null, ai = null, now = 
     }
     const clean = String(patientCode ?? '').trim().toUpperCase()
     if (!clean) {
-      throw validationFailed({ patientCode: 'Enter a valid MediVault Patient ID or open a share.' })
+      throw validationFailed({ patientCode: 'Enter a valid MedPass Patient ID or open a share.' })
     }
     const patient = await User.findOne({ role: 'patient', patientCode: clean }).select('name patientCode')
-    if (!patient) throw notFound('No patient found with that MediVault Patient ID.', 'PATIENT_NOT_FOUND')
+    if (!patient) throw notFound('No patient found with that MedPass Patient ID.', 'PATIENT_NOT_FOUND')
     const doctor = await shares.doctorOf(doctorId)
     return { share: null, doctor, patient }
   }
@@ -317,12 +317,12 @@ export function createDoctorService({ shares, external = null, ai = null, now = 
   async function identifyPatient(doctorId, rawCode) {
     const clean = String(rawCode ?? '').trim().toUpperCase()
     if (!/^MV-PAT-[A-Z2-9]{8}$/.test(clean)) {
-      throw notFound('Enter a valid MediVault Patient ID (MV-PAT-XXXXXXXX).', 'INVALID_PATIENT_ID')
+      throw notFound('Enter a valid MedPass Patient ID (MV-PAT-XXXXXXXX).', 'INVALID_PATIENT_ID')
     }
     let user = await User.findOne({ role: 'patient', patientCode: clean }).select(
       'name patientCode',
     )
-    if (!user) throw notFound('No patient found with that MediVault Patient ID.', 'PATIENT_NOT_FOUND')
+    if (!user) throw notFound('No patient found with that MedPass Patient ID.', 'PATIENT_NOT_FOUND')
     user = await ensurePatientCode(user)
     const activeShare = await Share.findOne({
       patientId: user._id,

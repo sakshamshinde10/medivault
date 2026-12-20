@@ -101,7 +101,7 @@ function ConflictForm({ conflict, mode, docTitles, busy, onSubmit, onCancel }) {
   )
 }
 
-/** Resolve or dismiss a flag. MediVault never picks a side; the patient decides and says why. */
+/** Resolve or dismiss a flag. MedPass never picks a side; the patient decides and says why. */
 export function ConflictDialog({ conflict, mode, docTitles, busy, onSubmit, onClose }) {
   const { t } = useTranslation('timeline')
   return (

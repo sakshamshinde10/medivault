@@ -1,7 +1,7 @@
 const CODE = /MV-[A-Z0-9]{4}-[A-Z0-9]{4}/i
 
 /**
- * Pulls a MediVault share code out of whatever a scan or paste produced: the bare code or the
+ * Pulls a MedPass share code out of whatever a scan or paste produced: the bare code or the
  * patient's link. Nothing else in the text is ever opened or followed.
  */
 export function parseShareCode(text) {

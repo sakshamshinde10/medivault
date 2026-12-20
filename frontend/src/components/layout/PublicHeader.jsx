@@ -6,16 +6,11 @@ import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '@/components/shared/LanguageSwitcher'
 import { Logo } from '@/components/shared/Logo'
 import { Button } from '@/components/ui/button'
+import { Navigation15 } from '@/components/ui/navigation-15'
 import { selectIsAuthenticated, selectRole } from '@/features/auth/authSlice'
 import { homeForRole } from '@/features/auth/paths'
 import { navLinks } from '@/features/public/content'
 import { cn } from '@/lib/utils/cn'
-
-const linkClass = ({ isActive }) =>
-  cn(
-    'inline-flex h-10 items-center rounded-md px-3 text-sm font-semibold transition-colors',
-    isActive ? 'text-ink' : 'text-body hover:bg-subtle hover:text-ink',
-  )
 
 export function PublicHeader() {
   const { t } = useTranslation('public')
@@ -46,33 +41,38 @@ export function PublicHeader() {
   return (
     <header
       className={cn(
-        'sticky top-0 z-40 border-b bg-canvas/90 backdrop-blur transition-colors duration-200',
-        scrolled || open ? 'border-line' : 'border-transparent',
+        'sticky top-0 z-40 border-b transition-all duration-200',
+        scrolled || open
+          ? 'border-line/90 bg-surface/90 shadow-xs backdrop-blur-md'
+          : 'border-transparent bg-canvas/75 backdrop-blur-sm',
       )}
     >
-      <div className="container-page flex h-16 items-center justify-between gap-4">
+      <div className="container-page flex h-[4.25rem] items-center justify-between gap-6">
         <Logo />
 
-        <nav aria-label={t('nav.label')} className="hidden items-center gap-1 md:flex">
-          {navLinks.map((link) => (
-            <NavLink key={link.to} to={link.to} className={linkClass}>
-              {t(link.key)}
-            </NavLink>
-          ))}
-        </nav>
+        <Navigation15
+          links={navLinks}
+          ariaLabel={t('nav.label')}
+          translate={t}
+          className="hidden md:flex"
+        />
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-2.5 md:flex">
           <LanguageSwitcher />
           {isAuthenticated ? (
-            <Button asChild size="sm">
+            <Button asChild size="sm" className="rounded-full px-4 shadow-xs">
               <Link to={homeForRole(role)}>{ta('session.dashboard')}</Link>
             </Button>
           ) : (
             <>
-              <Button asChild variant="ghost" size="sm">
+              <Button asChild variant="ghost" size="sm" className="rounded-full px-3.5 text-navy-900 hover:bg-subtle">
                 <Link to="/login">{t('nav.signIn')}</Link>
               </Button>
-              <Button asChild size="sm">
+              <Button
+                asChild
+                size="sm"
+                className="rounded-full px-4 shadow-xs transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-raised"
+              >
                 <Link to="/register">{t('nav.getStarted')}</Link>
               </Button>
             </>

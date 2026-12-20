@@ -14,13 +14,13 @@
     "tagline": "A digital health passport that helps you organise, understand and securely share your medical records.",
     "explore": "Explore",
     "account": "Account",
-    "demoNote": "MediVault is a hackathon prototype. All records shown are synthetic and no real patient data is used.",
-    "rights": "© {{year}} MediVault"
+    "demoNote": "MedPass is a hackathon prototype. All records shown are synthetic and no real patient data is used.",
+    "rights": "© {{year}} MedPass"
   },
   "home": {
     "hero": {
       "eyebrow": "Digital health passport",
-      "body": "Upload prescriptions, lab reports and discharge summaries. MediVault reads them, builds your timeline, flags what is missing or conflicting, and lets you share only what a doctor needs, for as long as you choose.",
+      "body": "Upload prescriptions, lab reports and discharge summaries. MedPass reads them, builds your timeline, flags what is missing or conflicting, and lets you share only what a doctor needs, for as long as you choose.",
       "primary": "Create your passport",
       "secondary": "See how it works",
       "trust1": "Your originals are always preserved",
@@ -92,7 +92,7 @@
     "upload": {
       "title": "Upload",
       "body": "Add a photo or PDF of any prescription, report or discharge summary.",
-      "detail": "Drag files in or take a photo on your phone. MediVault accepts PDF, JPEG and PNG up to 15 MB and keeps every original exactly as you uploaded it."
+      "detail": "Drag files in or take a photo on your phone. MedPass accepts PDF, JPEG and PNG up to 15 MB and keeps every original exactly as you uploaded it."
     },
     "review": {
       "title": "Review",
@@ -121,7 +121,7 @@
     },
     "flags": {
       "title": "Missing and conflicting records, flagged",
-      "body": "When a period has no documents or two records disagree, MediVault says so plainly and asks you to review. It never decides which record is right."
+      "body": "When a period has no documents or two records disagree, MedPass says so plainly and asks you to review. It never decides which record is right."
     },
     "plain": {
       "title": "Plain language, originals preserved",
@@ -138,7 +138,7 @@
   },
   "pages": {
     "how": {
-      "title": "How MediVault works",
+      "title": "How MedPass works",
       "intro": "A careful path from a pile of paper to a timeline you can trust, with a human decision at every important step."
     },
     "features": {
@@ -147,11 +147,11 @@
     },
     "security": {
       "title": "Security and privacy",
-      "intro": "Medical records are among the most sensitive information a person has. MediVault is designed so that access is always deliberate, limited and visible."
+      "intro": "Medical records are among the most sensitive information a person has. MedPass is designed so that access is always deliberate, limited and visible."
     },
     "about": {
-      "title": "About MediVault",
-      "intro": "MediVault is a digital health passport built to make medical records usable for the people they belong to, especially in rural and underserved communities."
+      "title": "About MedPass",
+      "intro": "MedPass is a digital health passport built to make medical records usable for the people they belong to, especially in rural and underserved communities."
     }
   },
   "securityPage": {
@@ -182,7 +182,7 @@
       }
     },
     "limits": {
-      "title": "What MediVault does not do",
+      "title": "What MedPass does not do",
       "one": "It does not diagnose, prescribe or give medical advice.",
       "two": "It does not decide which of two conflicting records is correct.",
       "three": "It does not share your records with anyone you have not chosen."
@@ -191,7 +191,7 @@
   "about": {
     "mission": {
       "title": "Why it exists",
-      "body": "Many people carry years of medical history in carrier bags and phone photos. When they reach a new clinic, that history is hard to read, hard to trust and hard to share. MediVault turns it into one organised, understandable and shareable record."
+      "body": "Many people carry years of medical history in carrier bags and phone photos. When they reach a new clinic, that history is hard to read, hard to trust and hard to share. MedPass turns it into one organised, understandable and shareable record."
     },
     "approach": {
       "title": "Our approach",
@@ -210,7 +210,7 @@
     },
     "demo": {
       "title": "About this prototype",
-      "body": "MediVault was built for a hackathon. It uses synthetic sample documents only and is not a medical device. Do not upload real patient records."
+      "body": "MedPass was built for a hackathon. It uses synthetic sample documents only and is not a medical device. Do not upload real patient records."
     }
   }
 }

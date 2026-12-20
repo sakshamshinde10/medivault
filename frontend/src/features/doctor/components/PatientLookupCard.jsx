@@ -6,7 +6,7 @@ import { FieldError, Input, Label } from '@/components/ui/input'
 import { useLazyIdentifyPatientQuery } from '@/features/doctor/doctorApi'
 
 /**
- * Finds a patient by their permanent MediVault Patient ID (MV-PAT-XXXXXXXX) to verify identity
+ * Finds a patient by their permanent MedPass Patient ID (MV-PAT-XXXXXXXX) to verify identity
  * and start a new consultation — even when no previous medical records exist.
  * Does NOT grant access to uploaded documents; those still require a QR/share code.
  */
@@ -20,7 +20,7 @@ export function PatientLookupCard({ compact = false }) {
     e.preventDefault()
     const clean = code.trim().toUpperCase()
     if (!/^MV-PAT-[A-Z2-9]{8}$/.test(clean)) {
-      setValidationError('Enter a valid MediVault Patient ID (MV-PAT-XXXXXXXX).')
+      setValidationError('Enter a valid MedPass Patient ID (MV-PAT-XXXXXXXX).')
       return
     }
     setValidationError(null)
@@ -28,7 +28,7 @@ export function PatientLookupCard({ compact = false }) {
   }
 
   const serverError =
-    error?.data?.message || (error ? 'No patient found with that MediVault Patient ID.' : null)
+    error?.data?.message || (error ? 'No patient found with that MedPass Patient ID.' : null)
 
   return (
     <section
@@ -41,7 +41,7 @@ export function PatientLookupCard({ compact = false }) {
             Start New Consultation by Patient ID
           </h2>
           <p className="mt-1 text-small text-muted">
-            Identify a patient using their permanent MediVault ID. Previous records stay private
+            Identify a patient using their permanent MedPass ID. Previous records stay private
             unless shared with a QR or share code.
           </p>
         </>
@@ -50,7 +50,7 @@ export function PatientLookupCard({ compact = false }) {
       <form noValidate onSubmit={handleSubmit} className={compact ? '' : 'mt-4'}>
         <div className="flex flex-wrap items-start gap-2">
           <div className="min-w-56 flex-1">
-            <Label htmlFor="patient-id-lookup">MediVault Patient ID</Label>
+            <Label htmlFor="patient-id-lookup">MedPass Patient ID</Label>
             <Input
               id="patient-id-lookup"
               value={code}

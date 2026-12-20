@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom'
 
 /**
  * After each route change, moves keyboard/screen-reader focus to the main content region while
- * keeping the browser tab title and favicon permanently branded as MediVault.
+ * keeping the browser tab title and favicon permanently branded as MedPass.
  */
 export function RouteAnnouncer() {
   const { pathname } = useLocation()

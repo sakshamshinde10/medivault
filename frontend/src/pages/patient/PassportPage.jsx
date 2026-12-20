@@ -91,7 +91,7 @@ function Identity({ data }) {
             <button
               type="button"
               onClick={copyId}
-              title="Copy MediVault Patient ID"
+              title="Copy MedPass Patient ID"
               className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-white/25 bg-white/10 px-2.5 py-1 font-mono text-small font-bold tracking-wider text-white transition-colors hover:bg-white/20"
             >
               <span>{patientCode}</span>
@@ -184,7 +184,7 @@ export default function PassportPage() {
               <Identity data={data} />
             </div>
 
-            {/* 2. Prominent Digital MediVault Patient Identity Card */}
+            {/* 2. Prominent Digital MedPass Patient Identity Card */}
             <div data-block>
               <PatientIdentityCard patient={patientWithCode} profile={profile} />
             </div>

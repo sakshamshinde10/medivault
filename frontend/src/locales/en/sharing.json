@@ -8,7 +8,7 @@
   },
   "create": {
     "title": "Create a new share",
-    "intro": "Choose the documents, set how long the access lasts, and MediVault makes a code, a link and a QR code.",
+    "intro": "Choose the documents, set how long the access lasts, and MedPass makes a code, a link and a QR code.",
     "documents": "Documents to share",
     "loading": "Loading your documents…",
     "noDocuments": "You have no documents to share yet. Add one first.",
@@ -47,7 +47,7 @@
     "copyLink": "Copy link",
     "copied": "Copied",
     "qrLabel": "QR code for the share link",
-    "hint": "Show the QR code to the doctor, or send them the code or link. The doctor must sign in to MediVault to open it.",
+    "hint": "Show the QR code to the doctor, or send them the code or link. The doctor must sign in to MedPass to open it.",
     "qrLarger": "Make larger",
     "qrSmaller": "Make smaller",
     "qrDownload": "Save QR"

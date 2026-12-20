@@ -65,7 +65,7 @@ export const documentsApi = baseApi.injectEndpoints({
       },
     }),
 
-    // One tap: confirms every value MediVault found. Optimistic, with rollback if it fails.
+    // One tap: confirms every value MedPass found. Optimistic, with rollback if it fails.
     confirmDocument: build.mutation({
       query: (documentId) => ({ url: `/documents/${documentId}/confirm`, method: 'POST' }),
       async onQueryStarted(documentId, { dispatch, queryFulfilled }) {
