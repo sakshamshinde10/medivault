@@ -4,15 +4,15 @@ import { QRCodeSVG } from 'qrcode.react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils/cn'
 
-// Card height = 88px, gap = 16px => total column height = 88*3 + 16*2 = 296px.
-// Centers: card 1 = 44px, card 2 = 148px, card 3 = 252px.
+// Card height = 112px, gap = 14px => total column height = 112*3 + 14*2 = 364px.
+// Centers: card 1 = 56px, card 2 = 182px, card 3 = 308px.
 const RECORDS = [
-  { id: 'clinic', icon: FileText, path: 'M 0 44 C 46 44, 42 128, 90 128', dur: '2.6s', begin: '0s' },
-  { id: 'lab', icon: FlaskConical, path: 'M 0 148 L 90 148', dur: '2.2s', begin: '0.5s' },
+  { id: 'clinic', icon: FileText, path: 'M 0 56 C 46 56, 42 162, 90 162', dur: '2.6s', begin: '0s' },
+  { id: 'lab', icon: FlaskConical, path: 'M 0 182 L 90 182', dur: '2.2s', begin: '0.5s' },
   {
     id: 'discharge',
     icon: FileText,
-    path: 'M 0 252 C 46 252, 42 168, 90 168',
+    path: 'M 0 308 C 46 308, 42 202, 90 202',
     dur: '2.8s',
     begin: '1s',
   },
@@ -116,9 +116,9 @@ export function VaultFlowDiagram({ className }) {
 
       {/* Spacious, aligned horizontal flow on desktop; seamless connected stack on mobile */}
       <div className="relative z-10 grid items-center gap-0 lg:grid-cols-[minmax(12rem,1.08fr)_5.75rem_auto_5.75rem_minmax(12.5rem,0.98fr)]">
-        {/* Left: 3 fixed-height record cards (exact 296px height to align with SVG arrows) */}
+        {/* Left: 3 fixed-height record cards (exact 364px height to align with SVG arrows) */}
         <ul
-          className="grid gap-3.5 sm:grid-cols-3 lg:grid-cols-1 lg:gap-4"
+          className="grid gap-3.5 sm:grid-cols-3 lg:grid-cols-1"
           aria-label={t('vaultFlow.recordsLabel')}
         >
           {RECORDS.map(({ id, icon: Icon }) => {
@@ -130,13 +130,13 @@ export function VaultFlowDiagram({ className }) {
                   aria-pressed={selected}
                   onClick={() => toggleRecord(id)}
                   className={cn(
-                    'flex w-full cursor-pointer flex-col justify-center rounded-2xl border px-4 py-3.5 text-left transition-all duration-200 focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:outline-none lg:h-[88px]',
+                    'flex w-full cursor-pointer flex-col justify-center rounded-2xl border px-4 py-2.5 text-left transition-all duration-200 focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:outline-none lg:h-[112px]',
                     selected
                       ? 'border-slate-200/90 bg-white shadow-[0_12px_30px_-14px_rgba(7,22,42,0.18)] hover:-translate-y-0.5 hover:border-teal-400/70'
                       : 'border-dashed border-slate-300 bg-white/60 opacity-50 hover:opacity-80',
                   )}
                 >
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex shrink-0 items-center gap-2.5">
                     <span
                       className={cn(
                         'grid size-8 shrink-0 place-items-center rounded-lg transition-colors',
@@ -149,10 +149,10 @@ export function VaultFlowDiagram({ className }) {
                       {t(`vaultFlow.records.${id}.title`)}
                     </p>
                   </div>
-                  <p className="mt-1.5 truncate text-small font-medium text-navy-800/90">
+                  <p className="mt-1.5 shrink-0 truncate text-small font-medium text-navy-800/90">
                     {t(`vaultFlow.records.${id}.source`)}
                   </p>
-                  <p className="truncate text-caption text-muted">
+                  <p className="shrink-0 truncate text-caption text-muted">
                     {t(`vaultFlow.records.${id}.meta`)}
                   </p>
                 </button>
@@ -161,11 +161,11 @@ export function VaultFlowDiagram({ className }) {
           })}
         </ul>
 
-        {/* Curved Dashed Arrows (exact 296px height, pixel-matched to the 3 card centers) */}
-        <div aria-hidden="true" className="hidden h-[296px] w-full items-center lg:flex">
+        {/* Curved Dashed Arrows (exact 364px height, pixel-matched to the 3 card centers) */}
+        <div aria-hidden="true" className="hidden h-[364px] w-full items-center lg:flex">
           <svg
-            viewBox="0 0 96 296"
-            className="h-[296px] w-full overflow-visible"
+            viewBox="0 0 96 364"
+            className="h-[364px] w-full overflow-visible"
             fill="none"
             preserveAspectRatio="xMidYMid meet"
           >
@@ -255,7 +255,7 @@ export function VaultFlowDiagram({ className }) {
         </div>
 
         {/* Connector + ON/OFF Switch */}
-        <div className="relative flex flex-col items-center justify-center py-0 lg:h-[296px] lg:w-full lg:flex-row">
+        <div className="relative flex flex-col items-center justify-center py-0 lg:h-[364px] lg:w-full lg:flex-row">
           {/* Vertical mobile/tablet connector line */}
           <span
             aria-hidden="true"
