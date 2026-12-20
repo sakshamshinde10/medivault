@@ -31,6 +31,7 @@ import {
   FeaturesPage,
   HomePage,
   HowItWorksPage,
+  AuthLayout,
   LoginPage,
   RegisterPage,
   NotFoundPage,
@@ -66,8 +67,13 @@ export const router = createBrowserRouter([
       {
         element: <GuestOnly />,
         children: [
-          { path: 'login', element: <LoginPage /> },
-          { path: 'register', element: <RegisterPage /> },
+          {
+            element: <AuthLayout />,
+            children: [
+              { path: 'login', element: <LoginPage /> },
+              { path: 'register', element: <RegisterPage /> },
+            ],
+          },
         ],
       },
       {

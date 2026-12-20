@@ -38,6 +38,7 @@ export default function DocumentsPage() {
         <div>
           <h1 className="text-h1">{t('list.heading')}</h1>
           <p className="mt-1 max-w-2xl text-body-lg text-muted">{t('list.subtitle')}</p>
+          <p className="mt-2 max-w-2xl text-small text-muted">{t('upload.aiProcessingNotice')}</p>
         </div>
         <Button size="lg" onClick={() => inputRef.current?.click()}>
           <Upload aria-hidden="true" />

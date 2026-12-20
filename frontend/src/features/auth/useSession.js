@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { baseApi } from '@/app/store/baseApi'
 import { apiUrl } from '@/app/store/baseQuery'
 import { signedIn, signedOut } from './authSlice'
+import { notifyLogout } from './logoutSignal'
 import { homeForRole } from './paths'
 
 /** Starting and ending a session, shared by the forms and the account menu. */
@@ -25,8 +26,7 @@ export function useSession() {
       keepalive: true,
     }).catch(() => {})
     dispatch(signedOut())
-    // Drop every cached response so the next user never sees the previous user's data.
-    dispatch(baseApi.util.resetApiState())
+    notifyLogout()
     navigate('/', { replace: true })
   }
 

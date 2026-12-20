@@ -11,6 +11,7 @@
     "dismiss": "Remove {{name}} from the list"
   },
   "upload": {
+    "aiProcessingNotice": "External AI services process uploaded files to extract details. Use synthetic records in this prototype.",
     "title": "Add documents",
     "drop": "Drag documents here",
     "hint": "PDF, JPG or PNG · up to 15 MB each",

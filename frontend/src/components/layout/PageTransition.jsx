@@ -8,7 +8,9 @@ export function PageTransition({ children }) {
   const ref = useRef(null)
   const { pathname } = useLocation()
 
-  useGsapContext(ref, () => pageEnter(ref.current), [pathname])
+  useGsapContext(ref, () => {
+    if (!/^\/(login|register)\/?$/i.test(pathname)) pageEnter(ref.current)
+  }, [pathname])
 
   return <div ref={ref}>{children}</div>
 }

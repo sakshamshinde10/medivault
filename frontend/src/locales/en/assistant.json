@@ -1,13 +1,13 @@
 {
   "heading": "AI assistant",
-  "subtitle": "Ask about your own records, understand a report in plain words, or prepare for a doctor's visit.",
-  "disclaimer": "The assistant answers only from your uploaded records and always names its sources. It can be wrong and it is not medical advice. Check anything important with your doctor.",
+  "subtitle": "Ask about your records or understand a report in plain language.",
+  "disclaimer": "The assistant can explain your records or answer general health questions. Check record-based answers against the linked sources. AI can make mistakes. Ask a clinician about medical decisions.",
+  "aiProcessingNotice": "Your question and relevant record details may be sent to an external AI provider to generate an answer. Use synthetic records in this prototype.",
   "error": "Something went wrong. Please try again.",
   "tabs": {
     "label": "Assistant tools",
     "ask": "Ask your records",
-    "explain": "Explain a report",
-    "summary": "Visit summary"
+    "explain": "Explain a report"
   },
   "ask": {
     "emptyTitle": "Ask anything about your records",
@@ -95,10 +95,6 @@
       "none": "I didn't find any obvious gaps in what is recorded.",
       "how": "Uploading the matching documents, or adding details to your health profile, will fill these in."
     },
-    "visit": {
-      "body": "I can draft a summary of your recorded conditions, medicines, allergies and recent results to bring to your doctor. It is a draft for you to review, and it is never shared automatically.",
-      "open": "Open visit summary"
-    },
     "urgent": "If this is an emergency or you feel seriously unwell, call your local emergency number (112 in India) or go to the nearest hospital now. I can't assess symptoms.",
     "general": {
       "label": "General information, not from your records",
@@ -140,35 +136,6 @@
     "original": "Original wording:",
     "disclaimer": "This explains what your document says. It does not diagnose anything. Please talk to your doctor about your results."
   },
-  "summaryPanel": {
-    "intro": "Draft a short summary of your records to bring to an appointment. You can edit it before you use it.",
-    "generate": "Draft my visit summary",
-    "regenerate": "Draft it again",
-    "noRecords": "Add a document first, so there is something to summarise.",
-    "disclaimer": "This is an AI-generated draft from your records. Check it before sharing. It is not medical advice and has not been reviewed by a doctor.",
-    "label": "Visit summary (editable)",
-    "copy": "Copy to clipboard",
-    "copied": "Copied",
-    "editHint": "Redrafting replaces your edits."
-  },
-  "summary": {
-    "title": "Visit summary for {{name}}",
-    "prepared": "Prepared {{date}} from records uploaded to MedPass",
-    "allergies": "Allergies",
-    "medications": "Medicines",
-    "conditions": "Conditions mentioned in records",
-    "labs": "Latest lab results",
-    "none": "None on record",
-    "conflict": "records disagree, to be confirmed",
-    "position": {
-      "below": "below reference {{low}} – {{high}}",
-      "within": "within reference {{low}} – {{high}}",
-      "above": "above reference {{low}} – {{high}}"
-    },
-    "questions": "Questions to ask the doctor",
-    "questionDose": "Which {{name}} dose should I take now?",
-    "questionLab": "Can we review my {{name}} result?"
-  },
   "sugg": {
     "lab": "What was my latest {{name}}?",
     "labCompare": "Is my {{name}} better than before?",
@@ -183,7 +150,6 @@
     "hospital": "When was my last hospital visit?",
     "records": "How many documents have I uploaded?",
     "missing": "What information is missing from my records?",
-    "visit": "Prepare a summary for my doctor",
     "bloodGroup": "What is my blood group?"
   }
 }

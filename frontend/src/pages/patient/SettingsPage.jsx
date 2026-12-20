@@ -2,8 +2,6 @@ import {
   Accessibility,
   Check,
   Contrast,
-  Ear,
-  Eye,
   LogOut,
   ShieldCheck,
   Type,
@@ -23,14 +21,11 @@ import { selectUser } from '@/features/auth/authSlice'
 import { useSession } from '@/features/auth/useSession'
 import { useUpdatePreferencesMutation } from '@/features/profile/profileApi'
 import { LANGUAGES } from '@/lib/constants'
-import { ACCESSIBILITY_OPTIONS } from '@/lib/constants/india'
 import { cn } from '@/lib/utils/cn'
 
 const OPTION_ICONS = {
   largeText: Type,
   highContrast: Contrast,
-  screenReader: Eye,
-  hearingSupport: Ear,
   mobilitySupport: Accessibility,
 }
 
@@ -162,8 +157,7 @@ export default function SettingsPage() {
         <Section id="set-accessibility" title={t('accessibility.title')}>
           <p className="text-body text-muted">{t('accessibility.intro')}</p>
           <ul className="mt-4 divide-y divide-line">
-            {ACCESSIBILITY_OPTIONS.map((key) => {
-              const Icon = OPTION_ICONS[key] ?? Accessibility
+            {Object.entries(OPTION_ICONS).map(([key, Icon]) => {
               const enabled = accessibility.includes(key)
               const labelId = `a11y-label-${key}`
               const descId = `a11y-desc-${key}`

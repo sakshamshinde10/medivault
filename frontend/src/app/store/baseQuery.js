@@ -25,8 +25,9 @@ const rawBaseQuery = fetchBaseQuery({
 let refreshing = null
 
 async function refreshSession(api, extra) {
+  const auth = api.getState().auth
   const result = await rawBaseQuery({ url: '/auth/refresh', method: 'POST' }, api, extra)
-  if (result.data?.token) {
+  if (result.data?.token && api.getState().auth === auth) {
     api.dispatch(tokenRefreshed(result.data))
     return true
   }
@@ -35,16 +36,21 @@ async function refreshSession(api, extra) {
 
 /** Calls the real Express API; on an expired access token, refreshes silently once and retries. */
 const realBaseQuery = async (args, api, extra) => {
+  const auth = api.getState().auth
   let result = await rawBaseQuery(args, api, extra)
   const code = result.error?.status === 401 ? result.error.data?.code : null
 
   if (code === 'TOKEN_EXPIRED') {
+    if (!auth.token || api.getState().auth !== auth) return result
     refreshing ??= refreshSession(api, extra).finally(() => {
       refreshing = null
     })
-    if (await refreshing) result = await rawBaseQuery(args, api, extra)
-    else api.dispatch(signedOut())
-  } else if (code === 'UNAUTHENTICATED') {
+    if (await refreshing) {
+      if (api.getState().auth.user?.id === auth.user?.id && api.getState().auth.token) {
+        result = await rawBaseQuery(args, api, extra)
+      }
+    } else if (api.getState().auth === auth) api.dispatch(signedOut())
+  } else if (code === 'UNAUTHENTICATED' && api.getState().auth === auth) {
     api.dispatch(signedOut())
   }
   return result

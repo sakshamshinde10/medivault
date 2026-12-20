@@ -39,7 +39,7 @@ function FollowUpChips({ items, onPick, disabled, title }) {
   )
 }
 
-function Message({ message, onNavigate }) {
+function Message({ message }) {
   const { t } = useTranslation('assistant')
   if (message.role === 'user') {
     return (
@@ -64,14 +64,14 @@ function Message({ message, onNavigate }) {
         {message.role === 'error' ? (
           <p className="text-body text-conflict-fg">{message.text || t('error')}</p>
         ) : (
-          <AnswerView result={message.result} onNavigate={onNavigate} />
+          <AnswerView result={message.result} />
         )}
       </div>
     </li>
   )
 }
 
-export function AskPanel({ onNavigate }) {
+export function AskPanel() {
   const { t, i18n } = useTranslation('assistant')
   const dispatch = useDispatch()
   const messages = useSelector(selectMessages)
@@ -133,7 +133,7 @@ export function AskPanel({ onNavigate }) {
       ) : (
         <ol role="log" aria-live="polite" aria-label={t('ask.log')} className="space-y-6">
           {messages.map((m) => (
-            <Message key={m.id} message={m} onNavigate={onNavigate} />
+            <Message key={m.id} message={m} />
           ))}
           {responding && (
             <li className="flex items-center gap-2 pl-11 text-small text-muted" role="status">

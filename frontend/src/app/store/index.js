@@ -1,5 +1,6 @@
-import { configureStore } from '@reduxjs/toolkit'
-import authReducer, { loadPersistedAuth, persistAuth } from '@/features/auth/authSlice'
+import { combineReducers, configureStore } from '@reduxjs/toolkit'
+import authReducer, { loadPersistedAuth, persistAuth, signedOut } from '@/features/auth/authSlice'
+import { listenForLogout } from '@/features/auth/logoutSignal'
 import uploadQueueReducer from '@/features/documents/uploadQueueSlice'
 import viewingReducer, { loadViewing, persistViewing } from '@/features/viewing/viewingSlice'
 import chatReducer from '@/features/chat/chatSlice'
@@ -7,15 +8,28 @@ import shareDraftReducer from '@/features/sharing/shareDraftSlice'
 import uiReducer, { loadLanguage } from './uiSlice'
 import { baseApi } from './baseApi'
 
+const reduce = combineReducers({
+  auth: authReducer,
+  ui: uiReducer,
+  uploadQueue: uploadQueueReducer,
+  chat: chatReducer,
+  shareDraft: shareDraftReducer,
+  viewing: viewingReducer,
+  [baseApi.reducerPath]: baseApi.reducer,
+})
+
 export const store = configureStore({
-  reducer: {
-    auth: authReducer,
-    ui: uiReducer,
-    uploadQueue: uploadQueueReducer,
-    chat: chatReducer,
-    shareDraft: shareDraftReducer,
-    viewing: viewingReducer,
-    [baseApi.reducerPath]: baseApi.reducer,
+  reducer(state, action) {
+    if (state && signedOut.match(action)) {
+      state = {
+        ...state,
+        chat: undefined,
+        uploadQueue: undefined,
+        shareDraft: undefined,
+        ui: { ...uiReducer(undefined, action), language: state.ui.language },
+      }
+    }
+    return reduce(state, action)
   },
   preloadedState: {
     auth: loadPersistedAuth(),
@@ -32,24 +46,25 @@ export const store = configureStore({
   middleware: (getDefault) => getDefault().concat(baseApi.middleware),
 })
 
-// Persist the mock session so a refresh keeps the user signed in; sign-out clears it.
+// Persist credentials on change and drop cached responses when either session ends.
 let lastAuth = store.getState().auth
+let lastViewing = store.getState().viewing
 store.subscribe(() => {
-  const { auth } = store.getState()
+  const { auth, viewing } = store.getState()
+  const signedOutHere = Boolean(lastAuth.token) && !auth.token
+  const viewingEndedHere = Boolean(lastViewing.token) && !viewing.token
   if (auth !== lastAuth) {
     lastAuth = auth
     persistAuth(auth)
   }
+  if (viewing !== lastViewing) {
+    lastViewing = viewing
+    persistViewing(viewing)
+  }
+  if (signedOutHere || viewingEndedHere) store.dispatch(baseApi.util.resetApiState())
 })
 
-// When a viewing session ends, for any reason, nothing the doctor saw may linger: persist the
-// cleared credential and drop every cached API response so no patient data stays in memory.
-let lastViewing = store.getState().viewing
-store.subscribe(() => {
-  const { viewing } = store.getState()
-  if (viewing === lastViewing) return
-  const hadSession = Boolean(lastViewing.token)
-  lastViewing = viewing
-  persistViewing(viewing)
-  if (hadSession && !viewing.token) store.dispatch(baseApi.util.resetApiState())
-})
+if (typeof window !== 'undefined') {
+  const stopListening = listenForLogout(() => store.dispatch(signedOut()))
+  import.meta.hot?.dispose(stopListening)
+}
