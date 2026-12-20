@@ -12,6 +12,8 @@ export const loadLanguage = () => {
 
 const initialState = {
   language: DEFAULT_LANGUAGE,
+  accessibility: [],
+  preferencesLoaded: false,
   sidebarOpen: false,
   // Open dialog ids, e.g. 'qr', 'confirm-revoke'. Dialog payloads live with the feature.
   dialogs: {},
@@ -24,6 +26,21 @@ const uiSlice = createSlice({
   reducers: {
     languageChanged(state, { payload }) {
       state.language = payload
+    },
+    accessibilitySet(state, { payload }) {
+      state.accessibility = Array.isArray(payload) ? [...new Set(payload)] : []
+      state.preferencesLoaded = true
+    },
+    accessibilityToggled(state, { payload }) {
+      if (state.accessibility.includes(payload)) {
+        state.accessibility = state.accessibility.filter((item) => item !== payload)
+      } else {
+        state.accessibility = [...state.accessibility, payload]
+      }
+    },
+    preferencesReset(state) {
+      state.accessibility = []
+      state.preferencesLoaded = false
     },
     sidebarToggled(state) {
       state.sidebarOpen = !state.sidebarOpen
@@ -54,6 +71,9 @@ const uiSlice = createSlice({
 
 export const {
   languageChanged,
+  accessibilitySet,
+  accessibilityToggled,
+  preferencesReset,
   sidebarToggled,
   sidebarClosed,
   dialogOpened,
@@ -64,6 +84,10 @@ export const {
 export default uiSlice.reducer
 
 export const selectLanguage = (state) => state.ui.language
+export const selectAccessibility = (state) => state.ui.accessibility ?? []
+export const selectHasAccessibility = (key) => (state) =>
+  (state.ui.accessibility ?? []).includes(key)
+export const selectPreferencesLoaded = (state) => Boolean(state.ui.preferencesLoaded)
 export const selectSidebarOpen = (state) => state.ui.sidebarOpen
 export const selectToasts = (state) => state.ui.toasts
 export const selectDialogOpen = (id) => (state) => Boolean(state.ui.dialogs[id])

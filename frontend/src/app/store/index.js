@@ -22,6 +22,8 @@ export const store = configureStore({
     viewing: loadViewing(),
     ui: {
       language: loadLanguage(),
+      accessibility: [],
+      preferencesLoaded: false,
       sidebarOpen: false,
       dialogs: {},
       toasts: [],

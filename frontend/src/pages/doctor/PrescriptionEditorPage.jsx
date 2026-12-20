@@ -13,7 +13,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react'
-import { useFieldArray, useForm, useWatch } from 'react-hook-form'
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ApiErrorNotice } from '@/components/clinic/ApiErrorNotice'
@@ -21,6 +21,7 @@ import { PatientIdentityHeader } from '@/components/medical/MedicalHighlights'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import { ClinicStatusBadge } from '@/components/shared/ClinicStatus'
 import { Button } from '@/components/ui/button'
+import { ChronoSelect } from '@/components/ui/chrono-select'
 import { Tabs } from '@/components/ui/tabs'
 import {
   Dialog,
@@ -409,7 +410,18 @@ export default function PrescriptionEditorPage() {
                 />
               </Field>
               <Field id="rx-follow-up" label="Follow-up Date">
-                <Input id="rx-follow-up" type="date" {...register('followUpDate')} />
+                <Controller
+                  control={control}
+                  name="followUpDate"
+                  render={({ field }) => (
+                    <ChronoSelect
+                      id="rx-follow-up"
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder="Optional follow-up date"
+                    />
+                  )}
+                />
               </Field>
             </div>
 

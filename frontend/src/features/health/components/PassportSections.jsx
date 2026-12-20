@@ -3,10 +3,15 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  ClipboardList,
+  Contact,
   FlaskConical,
+  Phone,
   Pill,
+  Ruler,
   ShieldAlert,
   Stethoscope,
+  Weight,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -32,24 +37,32 @@ export function AllergiesSection({ items }) {
     <SectionCard
       id="p-allergies"
       icon={ShieldAlert}
-      tone="red"
+      tone={items.length > 0 ? 'red' : 'navy'}
       title={t('allergies.title')}
       count={items.length}
+      note={items.length > 0 ? 'Reported by you' : undefined}
     >
       {items.length === 0 ? (
-        <Empty>{t('allergies.none')}</Empty>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-subtle/50 px-4 py-3">
+          <Empty>{t('allergies.none')}</Empty>
+          <Link to="/app/profile" className="text-small font-semibold text-teal-700 hover:underline print:hidden">
+            Update in profile
+          </Link>
+        </div>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((a) => (
             <li
               key={a.id}
-              className="rounded-lg border border-conflict-line bg-conflict-bg/50 px-4 py-3"
+              className="rounded-xl border border-conflict-line/60 bg-conflict-bg/35 px-4 py-3.5"
             >
-              <p className="text-h4 text-ink">{a.substance}</p>
-              <p className="text-body text-small">
-                {t(`reactions.${a.reaction}`, { defaultValue: a.reaction })}
-              </p>
-              <p className="mt-1 text-caption text-muted">{t('allergies.byYou')}</p>
+              <p className="text-h4 font-bold text-navy-900">{a.substance}</p>
+              {a.reaction && (
+                <p className="mt-0.5 text-small font-medium text-conflict-fg">
+                  Reaction: {t(`reactions.${a.reaction}`, { defaultValue: a.reaction })}
+                </p>
+              )}
+              <p className="mt-1.5 text-caption text-muted">{t('allergies.byYou')}</p>
             </li>
           ))}
         </ul>
@@ -265,7 +278,7 @@ export function LabsSection({ items }) {
 }
 
 /** Surgeries and hospitalisations come from the patient's own profile, so they say so. */
-export function HistorySection({ id, icon, title, items, none }) {
+export function HistorySection({ id, icon, title, items = [], none }) {
   const { t } = useTranslation('passport')
   return (
     <SectionCard
@@ -279,13 +292,175 @@ export function HistorySection({ id, icon, title, items, none }) {
       {items.length === 0 ? (
         <Empty>{none}</Empty>
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-line">
           {items.map((x) => (
-            <li key={x} className="text-body font-semibold text-ink">
+            <li key={x} className="py-2.5 text-body font-semibold text-navy-900">
               {x}
             </li>
           ))}
         </ul>
+      )}
+    </SectionCard>
+  )
+}
+
+/** Emergency contact details from the patient's profile. */
+export function EmergencyContactSection({ profile }) {
+  const { t } = useTranslation('profile')
+  const hasContact = Boolean(profile?.emergencyName || profile?.emergencyPhone)
+  const rel = profile?.emergencyRelationship
+    ? t(`emergency.relationships.${profile.emergencyRelationship}`, {
+        defaultValue: profile.emergencyRelationship,
+      })
+    : null
+
+  return (
+    <SectionCard
+      id="p-emergency"
+      icon={Contact}
+      tone="teal"
+      title={t('emergency.title')}
+      note="Self-reported"
+      action={
+        <Link
+          to="/app/profile"
+          className="text-small font-semibold text-teal-700 hover:underline print:hidden"
+        >
+          Edit
+        </Link>
+      }
+    >
+      {!hasContact ? (
+        <Empty>
+          No emergency contact recorded yet. Add one in your profile so clinicians know who to reach
+          in an emergency.
+        </Empty>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-teal-600/20 bg-teal-50/50 px-5 py-4">
+          <div className="min-w-0">
+            <p className="text-caption font-semibold tracking-wider text-teal-800 uppercase">
+              {rel || 'Primary Contact'}
+            </p>
+            <p className="mt-0.5 text-h3 font-bold text-navy-900">
+              {profile.emergencyName || 'Unnamed contact'}
+            </p>
+          </div>
+          {profile.emergencyPhone && (
+            <a
+              href={`tel:${profile.emergencyPhone}`}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-teal-600/30 bg-surface px-4 text-body font-bold text-teal-800 shadow-xs transition-colors hover:bg-teal-50"
+            >
+              <Phone className="size-4 shrink-0" aria-hidden="true" />
+              <span className="text-figure">{profile.emergencyPhone}</span>
+            </a>
+          )}
+        </div>
+      )}
+    </SectionCard>
+  )
+}
+
+/** Additional self-reported medical history, physical measurements, and preferences. */
+export function OtherHistorySection({ profile }) {
+  const selfConditions = profile?.conditions ?? []
+  const selfMedications = profile?.medications ?? []
+  const accessibility = profile?.accessibility ?? []
+  const hasMeasurements = Boolean(profile?.heightCm || profile?.weightKg)
+  const hasAny =
+    hasMeasurements ||
+    selfConditions.length > 0 ||
+    selfMedications.length > 0 ||
+    accessibility.length > 0
+
+  return (
+    <SectionCard
+      id="p-other-history"
+      icon={ClipboardList}
+      tone="navy"
+      title="Other Medical History"
+      note="Self-reported profile information"
+      action={
+        <Link
+          to="/app/profile"
+          className="text-small font-semibold text-teal-700 hover:underline print:hidden"
+        >
+          Manage in profile
+        </Link>
+      }
+    >
+      {!hasAny ? (
+        <Empty>
+          No additional medical history or measurements recorded. You can add height, weight,
+          self-reported conditions, or accessibility needs in your profile.
+        </Empty>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {hasMeasurements && (
+            <div className="rounded-xl border border-line bg-subtle/40 p-4">
+              <p className="text-caption font-bold tracking-wider text-muted uppercase">
+                Body Measurements
+              </p>
+              <div className="mt-2.5 flex flex-wrap gap-4">
+                {profile.heightCm && (
+                  <p className="inline-flex items-center gap-1.5 text-body font-bold text-navy-900">
+                    <Ruler className="size-4 text-teal-700" aria-hidden="true" />
+                    <span className="text-figure">{profile.heightCm}</span> cm
+                  </p>
+                )}
+                {profile.weightKg && (
+                  <p className="inline-flex items-center gap-1.5 text-body font-bold text-navy-900">
+                    <Weight className="size-4 text-teal-700" aria-hidden="true" />
+                    <span className="text-figure">{profile.weightKg}</span> kg
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {selfConditions.length > 0 && (
+            <div className="rounded-xl border border-line bg-subtle/40 p-4">
+              <p className="text-caption font-bold tracking-wider text-muted uppercase">
+                Self-Reported Conditions
+              </p>
+              <ul className="mt-2 space-y-1 text-small font-semibold text-navy-900">
+                {selfConditions.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {selfMedications.length > 0 && (
+            <div className="rounded-xl border border-line bg-subtle/40 p-4">
+              <p className="text-caption font-bold tracking-wider text-muted uppercase">
+                Self-Reported Medicines
+              </p>
+              <ul className="mt-2 space-y-1 text-small font-semibold text-navy-900">
+                {selfMedications.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {accessibility.length > 0 && (
+            <div className="rounded-xl border border-line bg-subtle/40 p-4">
+              <p className="text-caption font-bold tracking-wider text-muted uppercase">
+                Accessibility & Care Notes
+              </p>
+              <ul className="mt-2 flex flex-wrap gap-1.5">
+                {accessibility.map((a) => (
+                  <li
+                    key={a}
+                    className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-caption font-medium text-ink"
+                  >
+                    {a}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
       )}
     </SectionCard>
   )

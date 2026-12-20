@@ -1,6 +1,7 @@
 import { Search, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { ChronoSelect } from '@/components/ui/chrono-select'
 import { Input, Label } from '@/components/ui/input'
 import { cn } from '@/lib/utils/cn'
 import {
@@ -90,25 +91,25 @@ export function TimelineFilters({ filters, onChange, shown, total }) {
       </div>
 
       {filters.range === 'custom' && (
-        <div className="mt-3 grid max-w-md grid-cols-2 gap-3">
+        <div className="mt-3 grid max-w-md grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="timeline-from">{t('filters.from')}</Label>
-            <Input
+            <ChronoSelect
               id="timeline-from"
-              type="date"
               value={filters.from}
               max={filters.to || undefined}
-              onChange={(e) => set({ from: e.target.value })}
+              placeholder={t('filters.from')}
+              onChange={(from) => set({ from })}
             />
           </div>
           <div>
             <Label htmlFor="timeline-to">{t('filters.to')}</Label>
-            <Input
+            <ChronoSelect
               id="timeline-to"
-              type="date"
               value={filters.to}
               min={filters.from || undefined}
-              onChange={(e) => set({ to: e.target.value })}
+              placeholder={t('filters.to')}
+              onChange={(to) => set({ to })}
             />
           </div>
         </div>

@@ -14,12 +14,46 @@ export const profileApi = baseApi.injectEndpoints({
         try {
           const { data } = await queryFulfilled
           dispatch(profileApi.util.upsertQueryData('getProfile', undefined, data.profile))
+          dispatch(
+            profileApi.util.upsertQueryData('getPreferences', undefined, {
+              preferredLanguage: data.profile.preferredLanguage,
+              accessibility: data.profile.accessibility ?? [],
+            }),
+          )
         } catch {
           /* the form shows the error */
+        }
+      },
+    }),
+    getPreferences: build.query({
+      query: () => '/patient/preferences',
+      transformResponse: (response) => response.preferences,
+      providesTags: ['Profile'],
+    }),
+    updatePreferences: build.mutation({
+      query: (body) => ({ url: '/patient/preferences', method: 'PATCH', body }),
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled
+          dispatch(profileApi.util.upsertQueryData('getPreferences', undefined, data.preferences))
+          dispatch(
+            profileApi.util.updateQueryData('getProfile', undefined, (draft) => {
+              if (!draft) return
+              draft.preferredLanguage = data.preferences.preferredLanguage
+              draft.accessibility = data.preferences.accessibility
+            }),
+          )
+        } catch {
+          /* caller handles rollback and error toast */
         }
       },
     }),
   }),
 })
 
-export const { useGetProfileQuery, useSaveProfileMutation } = profileApi
+export const {
+  useGetProfileQuery,
+  useSaveProfileMutation,
+  useGetPreferencesQuery,
+  useUpdatePreferencesMutation,
+} = profileApi

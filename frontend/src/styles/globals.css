@@ -7,6 +7,7 @@
 @import './tokens.css';
 @import './typography.css';
 @import './animations.css';
+@import './accessibility.css';
 
 @layer base {
   html {

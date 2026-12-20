@@ -17,6 +17,7 @@ import { getTermContext } from '@/components/medical/medicalGlossary'
 import { ClinicStatusBadge } from '@/components/shared/ClinicStatus'
 import { PageHeader } from '@/components/shared/surfaces'
 import { Button } from '@/components/ui/button'
+import { ChronoSelect } from '@/components/ui/chrono-select'
 import { Card } from '@/components/ui/card'
 import {
   Dialog,
@@ -154,10 +155,10 @@ export default function PatientPrescriptionsPage() {
             </option>
           ))}
         </select>
-        <Input
-          type="date"
+        <ChronoSelect
           value={fromDate}
-          onChange={(e) => setFromDate(e.target.value)}
+          onChange={setFromDate}
+          placeholder="From issued date"
           aria-label="Issued on or after date"
         />
       </div>

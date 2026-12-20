@@ -1,10 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Save } from 'lucide-react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { useDispatch } from 'react-redux'
 import { useTranslation } from 'react-i18next'
-import { toastAdded, languageChanged } from '@/app/store/uiSlice'
+import { accessibilitySet, toastAdded, languageChanged } from '@/app/store/uiSlice'
 import { Button } from '@/components/ui/button'
+import { ChronoSelect } from '@/components/ui/chrono-select'
 import { Input } from '@/components/ui/input'
 import { LANGUAGES } from '@/lib/constants'
 import {
@@ -46,6 +47,7 @@ export function ProfileForm({ initialValues, onSaved }) {
     try {
       await save(toApiBody(values)).unwrap()
       dispatch(languageChanged(values.preferredLanguage))
+      dispatch(accessibilitySet(values.accessibility ?? []))
       dispatch(toastAdded({ title: t('saved'), tone: 'success' }))
       onSaved()
     } catch {
@@ -65,12 +67,21 @@ export function ProfileForm({ initialValues, onSaved }) {
           <Input {...props('fullName')} autoComplete="name" {...register('fullName')} />
         </Field>
         <Field id="pf-dateOfBirth" label={t('personal.dob')} error={err('dateOfBirth')}>
-          <Input
-            {...props('dateOfBirth')}
-            type="date"
-            max={new Date().toISOString().slice(0, 10)}
-            autoComplete="bday"
-            {...register('dateOfBirth')}
+          <Controller
+            control={control}
+            name="dateOfBirth"
+            render={({ field }) => (
+              <ChronoSelect
+                id="pf-dateOfBirth"
+                value={field.value}
+                onChange={field.onChange}
+                max={new Date().toISOString().slice(0, 10)}
+                fromYear={1920}
+                clearable={false}
+                invalid={Boolean(errors.dateOfBirth)}
+                aria-describedby={describedBy('pf-dateOfBirth', { error: errors.dateOfBirth })}
+              />
+            )}
           />
         </Field>
         <Field id="pf-gender" label={t('personal.gender')} error={err('gender')}>

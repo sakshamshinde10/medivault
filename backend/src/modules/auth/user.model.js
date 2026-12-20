@@ -22,6 +22,10 @@ const userSchema = new mongoose.Schema(
     role: { type: String, enum: ['patient', 'doctor'], required: true },
     patientCode: { type: String, unique: true, sparse: true, uppercase: true, trim: true },
     registrationNumber: { type: String, trim: true, maxlength: 40 },
+    preferences: {
+      preferredLanguage: { type: String, enum: ['en', 'hi', 'mr'], default: 'en' },
+      accessibility: { type: [String], default: [] },
+    },
   },
   { timestamps: true, toJSON: cleanJson },
 )

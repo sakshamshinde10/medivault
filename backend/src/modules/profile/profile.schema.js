@@ -76,3 +76,16 @@ export const profileSchema = z.object({
   preferredLanguage: z.enum(LANGUAGE_CODES),
   accessibility: z.array(z.enum(ACCESSIBILITY_OPTIONS)).max(ACCESSIBILITY_OPTIONS.length),
 })
+
+export const preferencesSchema = z
+  .object({
+    preferredLanguage: z.enum(LANGUAGE_CODES).optional(),
+    accessibility: z
+      .array(z.enum(ACCESSIBILITY_OPTIONS))
+      .max(ACCESSIBILITY_OPTIONS.length)
+      .optional(),
+  })
+  .refine(
+    (v) => v.preferredLanguage !== undefined || v.accessibility !== undefined,
+    'Provide at least one preference to update.',
+  )

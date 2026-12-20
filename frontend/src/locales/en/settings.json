@@ -9,8 +9,38 @@
   },
   "language": {
     "title": "Language",
-    "intro": "Choose the language for menus, labels and explanations.",
+    "intro": "Choose the language for menus, labels, explanations and the AI assistant.",
     "note": "Your original documents always stay in the language they were written in."
+  },
+  "accessibility": {
+    "title": "Accessibility preferences",
+    "intro": "Changes apply immediately across your patient portal and save automatically to your account.",
+    "saved": "Preferences saved to your account.",
+    "saveFailed": "Could not save preferences. Please try again.",
+    "on": "On",
+    "off": "Off",
+    "options": {
+      "largeText": {
+        "title": "Larger text",
+        "description": "Increases headings, labels, form fields and button text proportionally without clipping."
+      },
+      "highContrast": {
+        "title": "High contrast",
+        "description": "Stronger contrast between text, borders, buttons, links and backgrounds (WCAG AA+)."
+      },
+      "screenReader": {
+        "title": "Screen reader support",
+        "description": "Enhanced ARIA labels, focus indicators and live announcements for navigation and errors."
+      },
+      "hearingSupport": {
+        "title": "Hearing support",
+        "description": "Clear visual labels, high-visibility borders and longer display times for alerts and notifications."
+      },
+      "mobilitySupport": {
+        "title": "Mobility support",
+        "description": "Larger click and touch targets, wider spacing, bold keyboard focus rings and reduced motion."
+      }
+    }
   },
   "privacy": {
     "title": "Privacy and sharing",

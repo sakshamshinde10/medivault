@@ -2,577 +2,440 @@
 
 > **Your health records. One intelligent passport.**
 
-MediVault lets people (especially from rural and underserved communities) consolidate scattered prescriptions, lab reports and discharge summaries into one structured, searchable, multilingual health passport — and share selected records with doctors through time-limited, revocable access.
+MediVault is a full-stack MERN digital healthcare platform that helps patients consolidate scattered prescriptions, lab reports, and discharge summaries into one structured, searchable, multilingual **Health Passport** — and share selected records securely with doctors using time-limited, revocable access.
 
-**Status:** planning / architecture. No application code yet. All data used in the hackathon is **synthetic**.
+- **Frontend:** [https://medi-vaultt.vercel.app](https://medi-vaultt.vercel.app) (Vercel)
+- **Backend API:** [https://medivault-api-vzo3.onrender.com/api/v1](https://medivault-api-vzo3.onrender.com/api/v1) (Render)
+- **Status:** Deployed & working MVP (zero mock data; persisted on MongoDB Atlas + Supabase Storage + Supabase `pgvector`).
 
-**Safety positioning:** MediVault organises and explains *recorded* information. It does not diagnose, validate prescriptions, recommend treatment, or guarantee clinical correctness. Extracted data is labelled *AI-extracted* until the patient confirms it.
-
----
-
-## 1. Problem-statement coverage
-
-| Problem-statement requirement | How MediVault meets it | Where |
-|---|---|---|
-| Extract info from sample prescriptions, reports, discharge summaries | Gemini multimodal extraction → Zod-validated structured JSON, with per-field confidence | §6.1 |
-| Personalised chronological timeline | Derived from structured `medicalRecords` by date | §6.3 |
-| Flag **missing** records for human review | Deterministic gap detector over document dates | §6.3 |
-| Flag **conflicting** records for human review | Deterministic conflict detector (drug dose, lab value, allergy) | §6.3 |
-| Simplify medical terminology, preserve originals, indicate uncertainty | Plain-language explanations in EN/HI/MR shown *beside* the original term, source link and uncertainty badge | §6.5 |
-| Time-limited, revocable selective sharing | Hashed tokens, QR/link, doctor binding, expiry, revocation, access log | §6.6 |
-| Retrieve relevant info with references to documents | RAG over approved records with validated document + page citations | §6.4 |
-| Language barriers | English, Hindi, Marathi UI and AI output | §6.5 |
-| *(Optional)* Tamper-evident integrity | SHA-256 anchoring + consent ledger on a testnet | §6.7 |
+> **Safety positioning:** MediVault organises, retrieves, and explains *recorded* medical information. It does not diagnose, prescribe medicines, alter doses, or replace a qualified doctor. AI-extracted data is clearly labelled **AI-extracted · Unconfirmed** until verified by the patient, and doctor-issued records are clearly labelled **Doctor-recorded**.
 
 ---
 
-## 2. Technology stack
+## 1. Key MVP & Implemented Features
+
+### Patient Portal (`/app/*`)
+- **Digital Health Passport:** Preserved dark-navy hero banner + original **MediVault Digital Patient Identity Card** (name, copyable `MV-PAT-XXXXXXXX` ID, ID-only QR code, DOB/age, gender, blood group, contact, address, profile verification status), followed by Allergies, Medicines, Latest Lab Results, Diagnoses/Conditions, Surgeries, Hospitalisations, Emergency Contact, and Other Medical History.
+- **Document Management & Safe Removal:** Upload PDFs/images into private Supabase Storage, automatic Gemini multimodal extraction, side-by-side field review & confirmation, and **safe soft-deletion** (`deletedAt`) with `DocumentAudit` tracking and immediate removal from active Documents, Health Timeline, and `pgvector` search.
+- **Dedicated Prescriptions Tab (`/app/prescriptions`):** Searchable, filterable view of **doctor-issued prescriptions** (distinct from AI-extracted uploaded documents) with Medicine + Laboratory Test breakdowns, linked consultation summaries, Print, and PDF download.
+- **Health Timeline & Deterministic Detectors:** Chronological cards combining uploaded records and signed doctor prescriptions, plus deterministic **gap detection** (missing months) and **conflict detection** (differing medicine doses across reports).
+- **Dynamic Single-Pass Gemini AI Assistant:** Context-aware RAG over the authenticated patient's MongoDB records + Supabase `pgvector` chunks. Zero hardcoded or predefined patient-specific answers; responds in English, Hindi, or Marathi with citations and contextual follow-ups. Optimised to ~1s end-to-end (`gemini-3.5-flash-lite`).
+- **Selective Sharing & Access Logs:** Generate time-limited, revocable share codes/QR payloads scoped to selected documents. View full append-only access logs of doctor views and denied attempts.
+- **Medical Information Visual Highlighting:** Reusable components (`PatientIdentityHeader`, `MedicalDateBadge`, `DiagnosisCard`, `PrimaryDiagnosisBadge`, `MedicalCauseSection`, `AllergyIndicator`, `MedicineSummary`, `SourceInformationBadge`) using a consistent Navy / Teal / Amber / Red / Grey clinical colour language.
+- **Functional Accessibility Preferences (Persisted):** Language (EN/HI/MR), Larger Text, High Contrast (WCAG AA+), Screen Reader Support, Hearing Support (visual alert labels & extended toast duration), and Mobility Support (larger touch targets, bold focus rings, reduced motion) — stored in MongoDB and strictly scoped to `/app/*`.
+- **Global `ChronoSelect` Date Picker:** One reusable, timezone-safe (`YYYY-MM-DD`) date picker with month/year dropdowns, leap-year handling, keyboard navigation, and EN/HI/MR formatting used across both portals.
+
+### Doctor Panel (`/doctor/*`)
+- **Minimal 5-Section Navigation:** Dashboard, Patients, Consultations, Prescriptions, Profile (Laboratory Tests are integrated directly inside the consultation/prescription workflow).
+- **Permanent Patient ID Lookup (`MV-PAT-XXXXXXXX`):** Verify a patient's identity and start a **new consultation or prescription without requiring an active sharing code**. Knowing a Patient ID never grants access to private uploaded documents.
+- **Secure Record-Viewing Sessions:** Scan a patient's QR or enter a manual share code to open an isolated viewing session displaying only explicitly shared documents with watermarking, disabled casual downloads/prints where restricted, session expiry, and instant backend invalidation on close.
+- **Consultations & Smart Prescription Creator:** Structured consultation notes (draft → finalised + immutable amendments), dynamic multi-medicine & integrated laboratory test entries (supports meds-only, labs-only, or both), printable/PDF prescription sheet, and **Smart Prescription AI** (`medicine-review` + `lab-test-suggestions` backed by built-in sample catalogue + optional US `RxNorm`/`openFDA` + Gemini).
+- **Patient-Side Synchronisation:** Finalised consultations, signed prescriptions, and requested lab tests automatically appear in the patient's Dashboard notifications, Prescriptions tab, and Health Timeline.
+
+### Global Branding
+- Constant browser tab title (**`MediVault — Your Health Passport`**) and favicon across every patient, doctor, and public route.
+
+---
+
+## 2. Technology Stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | React, Vite, Tailwind CSS, shadcn/ui, React Router, Recharts, i18next (EN/HI/MR) |
-| Backend | Node.js (ES modules), Express, Mongoose, Zod, JWT, bcrypt, Multer, Helmet, express-rate-limit |
-| Structured data | MongoDB Atlas |
-| Vector search | Qdrant |
-| Cloud AI | Gemini API — multimodal document understanding, complex extraction, Marathi/Hindi output when needed |
-| Local AI | Ollama — routine RAG answers, simple explanations, embeddings |
-| AI orchestration | LangChain.js (RAG), LangGraph.js (Health Intelligence Agent) |
-| File storage | Private bucket (Supabase Storage or Cloudinary authenticated), streamed through the backend |
-| QR | `qrcode` npm package |
-| Integrity (optional) | Solidity, Hardhat, ethers.js, testnet or local Hardhat node |
-| Deployment | Vercel (frontend), Render (backend), MongoDB Atlas, Qdrant Cloud, Ollama on the demo machine |
+| Frontend | React 19, Vite 8, Tailwind CSS v4, Radix UI, Redux Toolkit + RTK Query, React Hook Form + Zod, React Router, Recharts, `qrcode.react`, i18next (EN/HI/MR), GSAP |
+| Backend | Node.js (ES modules), Express, Mongoose (`sanitizeFilter: true`), Zod, JWT (access + refresh cookie), bcrypt, Multer, Helmet, `express-rate-limit`, Pino |
+| Primary Database | **MongoDB Atlas** (structured clinical records, users, sessions, audits, preferences) |
+| Vector Database | **Supabase PostgreSQL + `pgvector`** (`document_chunks` table + `match_chunks` RPC, RLS enabled) |
+| File Storage | **Supabase Storage** (private `documents` bucket, streamed through authenticated backend; local disk fallback in dev) |
+| AI Models | **Google Gemini** (`gemini-3.5-flash-lite` chat/extraction, `gemini-embedding-001` embeddings) with optional **Groq** text provider (`AI_CHAT_PROVIDER=groq`) |
+| Drug Reference (optional) | Built-in catalogue + optional keyless `RxNorm` / `openFDA` (`MEDICINE_EXTERNAL_LOOKUP=true`) |
+| Testing & QA | Vitest + Supertest + `mongodb-memory-server` (17 test files, 221 tests), ESLint, Prettier |
+| Deployment | Vercel (frontend), Render (backend API), MongoDB Atlas, Supabase |
 
 ---
 
-## 3. System architecture
+## 3. System Design & Architecture
 
 ```mermaid
 flowchart LR
-  subgraph Client
-    P[Patient Web App\nReact]
-    D[Doctor Portal\nReact]
+  subgraph Client["React + Vite Frontend (Vercel)"]
+    PUB[Public Pages & Auth]
+    PAT["Patient Portal (/app/*)\nAccessibilitySync + i18next"]
+    DOCUI["Doctor Panel (/doctor/*)\nSecure Viewing Session"]
   end
 
-  subgraph Backend["Express Backend (all authorisation lives here)"]
-    AUTH[Auth + RBAC middleware]
-    DOC[Document service]
-    HEALTH[Health data service\ntimeline, detectors]
-    SHARE[Sharing service]
-    CHAT[Chat / RAG service]
-    AGENT[Health Intelligence Agent\nLangGraph.js]
-    ROUTER[aiRouter.service.js]
-    CHAIN[Integrity service\noptional]
+  subgraph API["Node.js + Express Backend (Render /api/v1)"]
+    MW["Auth + RBAC + Rate Limit\nHelmet + CORS + Zod"]
+    DOCSVC[Document Service]
+    HLTHSVC[Health / Timeline / Conflict Service]
+    AISVC["Assistant RAG Service\nSingle-Pass Pipeline"]
+    SHSVC["Sharing & Session Service"]
+    DRSVC["Doctor Clinical & Smart Rx Service"]
+    PDF[Prescription PDF Generator]
   end
 
-  P --> AUTH
-  D --> AUTH
-  AUTH --> DOC & HEALTH & SHARE & CHAT & AGENT
-  CHAT --> ROUTER
-  AGENT --> ROUTER
-  DOC --> ROUTER
-  DOC --> CHAIN
-  SHARE --> CHAIN
+  subgraph Data["Persistence & Storage"]
+    MDB[("MongoDB Atlas\nSource of Truth")]
+    SBSTORE[("Supabase Storage\nPrivate Bucket")]
+    SBVEC[("Supabase pgvector\ndocument_chunks + match_chunks")]
+  end
 
-  ROUTER -->|complex / multimodal| GEM[(Gemini API)]
-  ROUTER -->|routine text + embeddings| OLL[(Ollama\nlocal, authenticated proxy)]
+  subgraph AI["AI Providers"]
+    GEM["Gemini API\nExtraction · Chat · Embeddings"]
+    GROQ["Groq API (optional)\nText-only"]
+    RX["RxNorm / openFDA (optional)"]
+  end
 
-  DOC --> FS[(Private file storage)]
-  DOC & HEALTH & SHARE --> MONGO[(MongoDB)]
-  CHAT & AGENT --> QD[(Qdrant)]
-  CHAT & AGENT --> MONGO
-  CHAIN --> BC[(Testnet / local chain)]
+  PUB & PAT & DOCUI --> MW
+  MW --> DOCSVC & HLTHSVC & AISVC & SHSVC & DRSVC
+  DRSVC --> PDF
+
+  DOCSVC --> SBSTORE
+  DOCSVC --> GEM
+  DOCSVC --> SBVEC
+  DOCSVC & HLTHSVC & SHSVC & DRSVC --> MDB
+  AISVC --> MDB
+  AISVC --> SBVEC
+  AISVC --> GEM
+  AISVC -.->|AI_CHAT_PROVIDER=groq| GROQ
+  DRSVC --> GEM
+  DRSVC -.->|MEDICINE_EXTERNAL_LOOKUP=true| RX
 ```
 
-**Principles**
-
-1. The **backend is the only trust boundary**. The LLM never decides who may see what.
-2. **MongoDB is the source of truth** for facts and numbers. Qdrant is only a search index over approved text.
-3. **Original files and page text are immutable.** Patient edits change only structured records.
-4. **Gemini is called once per document** and the result is cached in MongoDB.
-5. **Provider selection is configuration**, separate from business logic.
+### Core Architectural Principles
+1. **Backend as the sole trust boundary:** Authentication, RBAC (`patient` / `doctor`), patient ownership, share expiry/revocation, and viewing-session validation happen strictly on the server.
+2. **MongoDB is the source of truth:** Exact dates, lab numbers, allergies, medications, prescriptions, consultations, and preferences live in MongoDB. `pgvector` is strictly a patient-scoped semantic retrieval index.
+3. **Zero Qdrant, zero mock data:** All vector retrieval runs on Supabase PostgreSQL + `pgvector`. Frontend uses live `/api/v1` endpoints only.
+4. **Private file storage only:** Uploaded medical files are stored in a private Supabase bucket (`public: false`) and streamed only after authenticated permission checks.
+5. **Safe Mongoose querying:** `sanitizeFilter: true` is enabled globally; MongoDB operators in backend queries are wrapped with `mongoose.trusted(...)`.
+6. **Per-task AI configuration:** Separate optional keys/models for extraction, chat, and embeddings (each falling back to `GEMINI_API_KEY` / `GEMINI_MODEL`).
 
 ---
 
-## 4. AI model router
+## 4. Database Architecture (MongoDB Atlas)
 
-`backend/src/services/ai/aiRouter.service.js` maps a *task* to a *provider*. Business code calls `ai.run("ragAnswer", input)` and never imports a provider SDK.
-
-```js
-// config/aiPolicy.js  (changeable without touching business logic)
-export const taskProvider = {
-  documentExtraction:     "gemini",
-  prescriptionAnalysis:   "gemini",
-  complexMedicalSummary:  "gemini",
-  doctorVisitSummary:     "gemini",
-  documentSummary:        "ollama",
-  ragAnswer:              "ollama",
-  simpleExplanation:      "ollama",
-  marathiHindiExplanation:"gemini",   // small local models are weak here; evaluate before moving to ollama
-  embedding:              "ollama",
-};
-export const fallback = { ollama: "gemini" };   // used if Ollama is unreachable
-```
-
-| Concern | Rule |
-|---|---|
-| Quota | Cache extraction by `sha256`; never re-extract an unchanged file |
-| Embeddings | One model per Qdrant collection (collection name includes model + version). Same model for documents and queries |
-| Ollama exposure | Bound to localhost, reached only through an authenticated proxy or tunnel. Never publicly open |
-| Failure | Router retries once, then falls back; response records which provider answered |
-| Output | Every LLM response that feeds the system is validated with Zod; invalid output is retried once, then rejected |
-| Prompt injection | Document text is passed as delimited *data*; prompts state it contains no instructions |
-
----
-
-## 5. Database design
-
-### 5.1 MongoDB collections
-
-#### `users`
-| Field | Type | Notes |
-|---|---|---|
-| `_id` | ObjectId | |
-| `name`, `email` (unique) | String | |
-| `passwordHash` | String | bcrypt |
-| `role` | `"patient" \| "doctor"` | |
-| `preferredLanguage` | `"en" \| "hi" \| "mr"` | |
-| `doctorInfo` | `{ registrationNo, hospital, verified }` | doctors only; `verified` is mocked for the demo |
-| `createdAt`, `lastLoginAt` | Date | |
-
-#### `patientProfiles`
-`userId` (unique ref), `dateOfBirth`, `sex`, `bloodGroup`, `emergencyContact {name, phone, relation}`, `selfReportedAllergies[]`, `selfReportedConditions[]`, `updatedAt`.
-*Self-reported values are labelled "patient-reported" and kept separate from extracted records.*
-
-#### `medicalDocuments`  (one per uploaded file)
-| Field | Notes |
-|---|---|
-| `userId` | owner; every query filters on it |
-| `fileStorageKey`, `originalFileName`, `mimeType`, `sizeBytes`, `pageCount` | file is private |
-| `sha256` | integrity + extraction cache key |
-| `documentType` | `prescription \| lab_report \| blood_report \| discharge_summary \| medical_certificate \| other` |
-| `documentDate`, `hospitalName`, `doctorName` | nullable |
-| `processingStatus` | `uploaded → processing → needs_review → approved` or `failed` |
-| `extraction` | `{ provider, model, promptVersion, extractedAt, durationMs }` |
-| `chain` | `{ txHash, network, anchoredAt }` (optional) |
-| `createdAt` | |
-
-Indexes: `{userId, createdAt:-1}`, `{userId, sha256}` (unique, blocks duplicates), `{userId, documentDate}`.
-
-#### `documentPages`  (immutable source text — the basis of page citations)
-`documentId`, `userId`, `pageNumber`, `text`, `textSource` (`"pdf_text" | "gemini_ocr"`).
-Index: `{documentId, pageNumber}` unique.
-
-#### `medicalRecords`  (structured extraction, one per document, patient-editable)
-```jsonc
-{
-  "userId": "...", "documentId": "...",
-  "recordDate": "2026-03-10",
-  "documentType": "blood_report",
-  "hospitalName": "Example Diagnostic Centre",
-  "doctorName": null,
-  "diagnoses": [
-    { "id": "d1", "name": "Anaemia", "sourcePage": 1, "evidenceQuote": "...", "confidence": "high",
-      "verification": "extracted" }          // extracted | patient_confirmed | patient_edited | rejected
-  ],
-  "medicines": [
-    { "id": "m1", "name": "Metformin", "nameNormalized": "metformin",
-      "dosage": "500 mg", "doseValue": 500, "doseUnit": "mg",
-      "frequency": "twice daily", "duration": null, "sourcePage": 1,
-      "confidence": "review_required", "verification": "extracted" }
-  ],
-  "testResults": [
-    { "id": "t1", "testName": "Hemoglobin", "testNameNormalized": "hemoglobin",
-      "value": 10.2, "unit": "g/dL", "referenceRange": "12-16", "flag": "low",
-      "sourcePage": 2, "confidence": "review_required", "verification": "extracted" }
-  ],
-  "allergies": [],
-  "procedures": [],
-  "hospitalization": { "admitted": null, "discharged": null },
-  "uncertainFields": [ { "path": "testResults[0].value", "reason": "Blurry digit" } ],
-  "reviewStatus": "pending",                 // pending | approved
-  "reviewedAt": null,
-  "schemaVersion": 1
-}
-```
-Rules: absent values are `null`, never guessed. `evidenceQuote` is checked server-side against `documentPages.text`; a quote that does not appear lowers confidence to `review_required`. Indexes: `{userId, recordDate}`, `{userId, "testResults.testNameNormalized"}`, `{userId, "medicines.nameNormalized"}`, `{documentId}` unique.
-
-#### `flags`  (missing / conflicting / low-confidence items for human review)
-`userId`, `type` (`conflict | missing_period | low_confidence`), `subtype` (`dose_mismatch | lab_value_mismatch | allergy_mismatch | gap`), `description` (neutral wording), `relatedRecordIds[]`, `relatedDocumentIds[]`, `details` (structured evidence, e.g. both doses), `status` (`open | dismissed | resolved`), `detectedBy` (`rule:<name>`), `createdAt`, `resolvedAt`, `resolutionNote`.
-Index: `{userId, status, type}`. Flags are regenerated when records are approved/edited (idempotent via a deterministic `fingerprint` field, unique per user).
-
-#### `chatSessions`
-`userId`, `title`, `language`, `messages[]` of `{ role, content, citations[{documentId, pageNumber, chunkId, label}], notFound, provider, model, createdAt }`.
-
-#### `sharePermissions`
-| Field | Notes |
-|---|---|
-| `patientId` | owner |
-| `doctorId` | `null` until redeemed; then bound to the redeeming doctor |
-| `tokenHash` | SHA-256 of a 32-byte random token; the raw token is shown once |
-| `recipientLabel`, `purpose` | e.g. "Dr. Rao — follow-up" |
-| `allowedDocumentIds[]` | exact scope |
-| `includeTimeline` | timeline is filtered to allowed documents |
-| `expiresAt`, `revokedAt`, `redeemedAt` | |
-| `createdAt` | |
-
-Indexes: `{tokenHash}` unique, `{patientId, createdAt:-1}`, `{doctorId}`.
-A permission is **valid** only if `revokedAt == null && expiresAt > now`.
-
-#### `accessLogs`
-`permissionId`, `patientId`, `doctorId`, `documentId` (nullable), `action` (`redeem | view_summary | view_timeline | view_document | download | denied_expired | denied_revoked | denied_scope | denied_unbound`), `ip`, `userAgent`, `accessedAt`.
-Append-only: no update/delete routes. Index: `{patientId, accessedAt:-1}`, `{permissionId}`.
-
-#### `consentLedger`  *(optional, §6.7)*
-`patientId`, `event` (`share_created | share_revoked`), `permissionId`, `payloadHash`, `txHash`, `network`, `createdAt`.
-
-### 5.2 Qdrant
-
-Collection name: `medical_chunks__<embeddingModel>__v1` (e.g. `medical_chunks__bge_m3__v1`). Vector size and distance (Cosine) follow the chosen model. **Switching embedding model = new collection + re-index.**
-
-Payload per point:
-```json
-{
-  "chunkId": "doc456:p2:c3",
-  "patientId": "…", "documentId": "…", "documentName": "CBC March 2026",
-  "documentType": "blood_report", "documentDate": "2026-03-10",
-  "pageNumber": 2, "chunkText": "Hemoglobin: 10.2 g/dL (12-16)",
-  "recordApproved": true
-}
-```
-Payload indexes: `patientId` (keyword), `documentId` (keyword), `documentType` (keyword), `recordApproved` (bool).
-Every query **must** include `patientId == <token user>` and `recordApproved == true`, set by the backend. Chunks are written only after the patient approves the record, and deleted with the document.
-
-### 5.3 Entity relationships
+### Entity Relationship Diagram
 
 ```mermaid
 erDiagram
-  users ||--o| patientProfiles : has
-  users ||--o{ medicalDocuments : owns
-  medicalDocuments ||--|{ documentPages : "has pages"
-  medicalDocuments ||--|| medicalRecords : "yields"
-  users ||--o{ flags : "reviews"
-  users ||--o{ chatSessions : has
-  users ||--o{ sharePermissions : "grants (patient)"
-  users ||--o{ sharePermissions : "redeems (doctor)"
-  sharePermissions }o--o{ medicalDocuments : "allows"
-  sharePermissions ||--o{ accessLogs : "records"
-  medicalDocuments ||--o{ qdrant_chunks : "indexed as"
+  users ||--o| patientprofiles : has
+  users ||--o{ refreshsessions : maintains
+  users ||--o{ medicaldocuments : owns
+  users ||--o{ conflicts : reviews
+  users ||--o{ documentaudits : logs
+  users ||--o{ sharepermissions : "creates (patient)"
+  users ||--o{ viewingsessions : "opens (doctor)"
+  users ||--o{ consultations : "patient / doctor"
+  users ||--o{ prescriptions : "patient / doctor"
+  consultations ||--o{ prescriptions : links
+  sharepermissions ||--o{ viewingsessions : authorizes
+  sharepermissions ||--o{ doctoraudits : tracks
+  medicaldocuments ||--o{ document_chunks : "indexed in Supabase pgvector"
 ```
+
+### Collections Overview
+
+| Collection | Key Fields & Purpose |
+|---|---|
+| `users` | `_id` (`usr_*`), `name`, `email` (unique), `passwordHash`, `role` (`patient \| doctor`), `patientCode` (`MV-PAT-XXXXXXXX`, unique sparse), `registrationNumber` (doctors), `preferences { preferredLanguage, accessibility[] }` |
+| `refreshsessions` | Hashed refresh tokens in httpOnly cookies for secure token rotation |
+| `patientprofiles` | `patientId` (unique), `fullName`, `dateOfBirth`, `gender`, `contactPhone`, `bloodGroup`, `heightCm`, `weightKg`, `address`, `city`, `state`, `pinCode`, `conditions[]`, `allergies[]`, `medications[]`, `surgeries[]`, `hospitalisations[]`, `emergencyName/Relationship/Phone`, `preferredLanguage`, `accessibility[]`, `completedAt` |
+| `medicaldocuments` | `patientId`, `title`, `type`, `date`, `facility`, `storageKey`, `fileName`, `mimeType`, `sizeBytes`, `sha256` (dedup key, suffixed on soft-delete so re-upload works), `originalSha256`, `status` (`processing \| needsReview \| confirmed \| conflict \| failed`), `fields[]`, `sourceText[]`, `warnings[]`, `deletedAt`, `deletedBy` |
+| `documentaudits` | Append-only audit events (`uploaded`, `deleted`) linked to `patientId` and `documentId` |
+| `conflicts` | Deterministic dose disagreements (`kind`, `subject`, `sides[]`, `signature`, `status`, `choice`, `note`) |
+| `sharepermissions` | `patientId`, `codeHash` (SHA-256), `allowedDocumentIds[]`, `includeProfile`, `includeTimeline`, `expiresAt`, `revokedAt`, `redeemedBy` |
+| `viewingsessions` | `patientId`, `doctorId`, `shareId`, `tokenHash`, `startedAt`, `lastActivityAt`, `idleExpiresAt`, `maxExpiresAt`, `endedAt`, `status` |
+| `consultations` | `patientId`, `doctorId`, optional `shareId`, `visitDate`, `followUpDate`, `complaint`, `symptoms`, `symptomDuration`, `medicalHistory`, `knownAllergies`, `currentMedications`, `observations`, `examinationNotes`, `diagnosis`, `assessment`, `plan`, `status` (`draft \| finalised`), `amendments[]` |
+| `prescriptions` | `number`, `patientId`, `doctorId`, optional `shareId`, optional `consultationId`, `diagnosis`, `medicines[]`, `laboratoryTests[]`, `advice`, `followUpDate`, `status` (`draft \| finalised \| signed \| cancelled \| superseded`), `signedAt`, `signedBy`, `version` |
+| `laborders` / `followups` / `clinicaldocs` / `doctoraudits` / `doctorprofiles` | Supporting clinical records and append-only doctor audit history |
 
 ---
 
-## 6. Workflow architecture
+## 5. Supabase Vector Database (`pgvector`) Implementation
 
-### 6.1 Upload → extraction → review
+Semantic search is implemented on **Supabase PostgreSQL** using the `pgvector` extension via REST/RPC (`backend/src/ai/retrieval/vectorStore.js`). No external vector SaaS like Qdrant is required.
 
+### 5.1 One-Time SQL Setup (`backend/sql/vector_setup.sql`)
+
+```sql
+create extension if not exists vector;
+
+create table if not exists document_chunks (
+  id          text primary key,
+  patient_id  text not null,
+  document_id text not null,
+  doc_hash    text not null,
+  content     text not null,
+  embedding   vector(768) not null,
+  created_at  timestamptz not null default now()
+);
+
+create index if not exists document_chunks_patient_idx
+  on document_chunks (patient_id, document_id);
+
+-- Service-role only. No RLS policies = anon/public keys have zero access.
+alter table document_chunks enable row level security;
+
+-- Patient-scoped cosine similarity search RPC.
+create or replace function match_chunks(
+  query_embedding vector(768),
+  match_patient   text,
+  match_count     int default 6
+)
+returns table (id text, document_id text, content text, similarity float)
+language sql stable as $$
+  select c.id, c.document_id, c.content,
+         1 - (c.embedding <=> query_embedding) as similarity
+  from document_chunks c
+  where c.patient_id = match_patient
+  order by c.embedding <=> query_embedding
+  limit match_count;
+$$;
+```
+
+### 5.2 How It Works in Code
+- **Chunking & Hash Caching (`chunker.js`):** Each readable document is split into concise, metadata-tagged chunks (type, title, date, verification status, line/page range). Each document stores a `doc_hash`; unchanged documents are **never re-embedded**.
+- **Embedding Model:** `gemini-embedding-001` generates 768-dimensional vectors using `GEMINI_EMBEDDING_API_KEY` (falls back to `GEMINI_API_KEY`).
+- **Patient Isolation:** Both REST writes (`DELETE` / `POST /rest/v1/document_chunks`) and similarity queries (`POST /rest/v1/rpc/match_chunks`) **always** pass `match_patient = req.auth.id` from the verified JWT. RLS blocks all unauthenticated/anon access.
+- **Soft-Delete Synchronization:** When a patient deletes a document, `deleteMissing(patientId, keepDocumentIds)` immediately purges its chunks from `document_chunks` so the AI assistant can never retrieve deleted records.
+- **In-Memory Test Fallback:** `createMemoryVectorStore()` implements the identical interface for Vitest suites and local runs without Supabase credentials.
+- **Readiness Check:** `GET /api/v1/ready` verifies live connectivity to both MongoDB Atlas and Supabase `document_chunks` (`{"status":"ready","checks":{"database":true,"vectors":true}}`).
+
+---
+
+## 6. Core System Workflows
+
+### 6.1 Document Upload → Extraction → Review → Vector Index
 ```mermaid
 sequenceDiagram
   actor Pt as Patient
-  participant FE as React
-  participant API as Express
-  participant FS as File storage
-  participant R as aiRouter
-  participant G as Gemini
-  participant DB as MongoDB
-  Pt->>FE: choose file(s)
-  FE->>API: POST /api/documents/upload (JWT)
-  API->>API: validate type, size, magic bytes
-  API->>API: sha256 — duplicate? return existing
-  API->>FS: store privately
-  API->>DB: medicalDocuments {status: uploaded}
-  API-->>FE: 202 {documentId}
-  par background job
-    API->>DB: status = processing
-    API->>R: documentExtraction(file)
-    R->>G: multimodal prompt + JSON schema
-    G-->>R: structured JSON + per-page text
-    R-->>API: result
-    API->>API: Zod validate (retry once on failure)
-    API->>API: verify evidenceQuotes, normalise names/doses
-    API->>DB: documentPages, medicalRecords(pending), status = needs_review
-  end
-  FE->>API: poll GET /api/documents/:id
-  Pt->>FE: review fields (uncertain ones highlighted)
-  FE->>API: PATCH record / POST approve
-  API->>DB: verification = patient_confirmed|patient_edited, reviewStatus = approved
-  API->>API: trigger indexing (§6.2) and detectors (§6.3)
+  participant FE as React Frontend
+  participant API as Express API
+  participant SB as Supabase Storage
+  participant G as Gemini Multimodal
+  participant DB as MongoDB Atlas
+  participant VEC as Supabase pgvector
+
+  Pt->>FE: Upload PDF / Image
+  FE->>API: POST /api/v1/documents (JWT)
+  API->>API: Validate MIME, size, magic bytes & sha256 dedup
+  API->>SB: Upload to private bucket (documents)
+  API->>DB: Save MedicalDocument (status: processing) + DocumentAudit
+  API-->>FE: 202 Accepted {documentId}
+  API->>G: Multimodal extraction → Zod validation + normalisation
+  API->>DB: Save fields, sourceText, status: needsReview
+  Pt->>FE: Review & edit/confirm fields side-by-side
+  FE->>API: PATCH fields / POST confirm
+  API->>DB: Mark confirmed & sync conflict flags
+  API->>VEC: Replace chunks if doc_hash changed (768-dim)
 ```
 
-Extraction rules: unknown → `null`; every item has `sourcePage`, `confidence` and `evidenceQuote`; contradictions between documents are **never silently resolved**.
-
-### 6.2 Indexing for retrieval (only approved records)
-
-```mermaid
-flowchart LR
-  A[Record approved] --> B[Load documentPages]
-  B --> C[Chunk by page + section\n+ one chunk per test/medicine line]
-  C --> D[aiRouter.embedding → Ollama]
-  D --> E[Upsert to Qdrant with metadata]
-  E --> F[Mark document indexed]
-```
-Re-approval after an edit deletes that document's old points and re-indexes.
-
-### 6.3 Timeline, missing-record and conflict detection
-
-**Timeline** is derived at read time from `medicalRecords` (no duplicate collection): group by month, event types = document uploaded, diagnosis, medicine, lab result, hospitalisation, each linking to its document and page.
-
-**Detectors** (deterministic code; the LLM may only *reword* the explanation):
-
-| Detector | Rule | Output wording |
-|---|---|---|
-| Missing period | Between earliest and latest `recordDate`, list months with no document | "No documents on file for Feb 2026." Never implies missed care |
-| Dose conflict | Same `nameNormalized`, different `doseValue/unit`, within a configurable window | "Two records list different doses for Metformin (250 mg vs 500 mg). Please review." |
-| Lab conflict | Same test + same date + different value | "Two reports list different values for … on …" |
-| Allergy conflict | Allergy present in one record, absent/contradicted in another | "Records differ on allergies." |
-| Low confidence | Any item with `confidence = review_required` or an unverified quote | "Needs your confirmation." |
-
-Flags go to `flags`, are shown on the timeline and dashboard, and the patient can dismiss or resolve with a note. The system never picks the "correct" value.
-
-### 6.4 RAG assistant with verified citations
-
-```mermaid
-sequenceDiagram
-  actor Pt as Patient
-  participant API as Express
-  participant R as aiRouter
-  participant O as Ollama
-  participant Q as Qdrant
-  participant DB as MongoDB
-  Pt->>API: POST /api/ai/chat {question, language}
-  API->>API: authenticate → patientId from JWT
-  API->>R: embedding(question)
-  R->>O: embed (same model as index)
-  API->>Q: search top-k WHERE patientId AND recordApproved
-  API->>DB: numeric/date questions → structured query (latest, previous, difference)
-  API->>R: ragAnswer(question, labelled sources)
-  R->>O: generate JSON {answer, citedSourceIds, notFound}
-  API->>API: citedSourceIds ⊆ retrieved? else drop; none left → "not found"
-  API->>DB: save message + citations
-  API-->>Pt: answer + [Doc, page] links
-```
-
-- Source labels (`[S1]…[Sn]`) are given to the model; the server maps them back to `documentId + page`. Unknown IDs are discarded.
-- Numeric comparisons (previous vs latest hemoglobin, difference, dates, units) come from **MongoDB**, not vector similarity.
-- If nothing relevant is retrieved: *"I couldn't find that in your uploaded records."*
-- System prompt forbids diagnosis, treatment or dosage advice; a disclaimer is shown in the UI.
-
-### 6.5 Accessible information (terminology + language)
-
-- **Explain this report / term** → `simpleExplanation` returns `{ original, plainExplanation, language, sourceRef, uncertainty }`.
-- The UI always shows: **original term and original document first**, plain language second, a "AI-generated explanation, not medical advice" label, and an uncertainty badge where extraction was uncertain.
-- Language options EN / HI / MR for both UI (i18next) and AI output. Quality gate: if a local model's Marathi/Hindi output fails evaluation, the router sends those tasks to Gemini.
-
-### 6.6 Sharing, redemption, revocation
-
-```mermaid
-sequenceDiagram
-  actor Pt as Patient
-  actor Dr as Doctor
-  participant API as Express
-  participant DB as MongoDB
-  Pt->>API: POST /api/sharing/create {docIds, expiry, purpose, includeTimeline}
-  API->>API: verify every docId belongs to patient
-  API->>API: token = randomBytes(32)
-  API->>DB: sharePermissions {tokenHash = sha256(token)}
-  API-->>Pt: link + QR (token shown once)
-  Dr->>API: login (role = doctor)
-  Dr->>API: POST /api/sharing/redeem {token}
-  API->>DB: find by hash; valid? (not revoked, not expired)
-  API->>DB: bind doctorId, log "redeem"
-  API-->>Dr: permission summary
-  loop each request
-    Dr->>API: GET /api/doctor/shared/:permissionId/documents/:docId
-    API->>DB: re-check hash binding, expiry, revokedAt, doc ∈ allowedDocumentIds
-    API->>DB: log view_document / denied_*
-    API-->>Dr: file streamed (never a public URL)
-  end
-  Pt->>API: DELETE /api/sharing/:id
-  API->>DB: revokedAt = now
-  Note over Dr,API: next request → 403 denied_revoked (logged)
-```
-
-Doctor sees: allowed documents, a timeline filtered to those documents, and nothing else (no profile, no other documents, no chat history). Patient sees the full access history per permission.
-
-### 6.7 Optional integrity layer (build only after the core demo works)
-
-- On upload, anchor `sha256` on-chain; store `txHash` on the document. Verify button recomputes the hash → "matches the registered version / does not match".
-- On share created/revoked, anchor a hash of the permission event to the `consentLedger`.
-- Only hashes on-chain; a backend relayer wallet pays gas (testnet, with a local Hardhat node as a demo fallback).
-- Claim: *unchanged since registration* — not *genuine* or *clinically correct*.
-
-### 6.8 Health Intelligence Agent (LangGraph.js)
-
+### 6.2 Fast Single-Pass AI Assistant (RAG Pipeline)
 ```mermaid
 flowchart TD
-  U[User request] --> I[Intent node]
-  I -->|analyse history| P1[plan: timeline → search → compare → detect → summarise]
-  I -->|doctor visit| P2[plan: meds + allergies → reports → compare → summary + questions]
-  I -->|simple question| RAG[direct RAG]
-  P1 & P2 --> T{{Tools}}
-  T --> T1[searchMedicalRecords]
-  T --> T2[getHealthTimeline]
-  T --> T3[compareLabReports]
-  T --> T4[detectMissingRecords]
-  T --> T5[detectConflicts]
-  T --> T6[generateHealthSummary]
-  T1 & T2 & T3 & T4 & T5 & T6 --> S[Synthesis with citations]
-  S --> V[Citation validation]
-  V --> OUT[Draft for patient review]
+  Q[Patient Question] --> AUTH[JWT Auth & Patient Scope]
+  AUTH --> PAR["Parallel Retrieval (Promise.all)"]
+  PAR --> MDB[("MongoDB: Docs, Profile, Conflicts")]
+  PAR --> VEC[("Supabase pgvector: match_chunks\n(skipped for profile-only queries)")]
+  MDB & VEC --> EV["Combine Evidence + Citations\n(top 4 relevant chunks)"]
+  EV --> LLM["Single-Pass Gemini Generation\n(gemini-3.5-flash-lite, max 750 tokens, 20s timeout)"]
+  LLM --> VAL["Validate Grounded Citations & Language (EN/HI/MR)"]
+  VAL --> OUT["Return Answer + Clickable Sources + Follow-ups + Timing"]
 ```
+- **Measured Optimization:** Removed sequential `understand()` LLM call, ran MongoDB + conditional vector search in parallel, lowered `TOP_K` to `4`, resulting in **~2.9× faster responses** (`3035 ms → 1050 ms` measured live).
+- **Failure Handling:** Never returns hardcoded fallback answers. If Gemini fails or times out, returns `503 AI_UNAVAILABLE` with a clear retry message.
 
-Tools are plain, unit-testable functions that already enforce `patientId`; LangGraph only orchestrates them. The doctor-visit summary is a **draft the patient must review** before it can be attached to a share.
+### 6.3 Patient Sharing, QR Access & Secure Viewing Session
+1. Patient selects specific documents + expiry + options (`includeProfile`, `includeTimeline`) → backend stores only the **SHA-256 hash** of the share code.
+2. Doctor scans the QR or enters the code → backend validates hash, expiry, and revocation, creates a short-lived `ViewingSession` (idle + max TTL), and streams allowed files through authenticated routes.
+3. On **Close Session** (or expiry/revocation), backend immediately invalidates the session token and frontend clears all cached API state (`resetApiState()`). Re-access requires scanning or entering a valid code again.
+
+### 6.4 Share-Free Consultation & Prescription Sync
+- Doctor looks up a patient by permanent `MV-PAT-XXXXXXXX` ID (identity check only; no private history leaked).
+- Doctor creates a **Consultation** and/or **Prescription** (medicines, integrated lab tests, or both), optionally running **Smart Prescription AI** (`medicine-review`, `lab-test-suggestions`).
+- Once **signed**, the prescription is frozen as an immutable clinical record and immediately appears in the patient's **Prescriptions tab**, **Dashboard notifications**, **Health Timeline**, and downloadable **PDF**.
+
+### 6.5 Safe Patient Document Deletion
+- Patient confirms removal in `DeleteDocumentDialog`.
+- Backend sets `deletedAt` + `deletedBy`, suffixes `sha256` (keeping `originalSha256`) so the same file can be re-uploaded later, records a `DocumentAudit` entry, recomputes conflicts, removes the private file from storage, and purges its embeddings from `document_chunks`.
+- Doctor-issued signed prescriptions cannot be silently deleted by patients.
 
 ---
 
-## 7. API reference (initial)
+## 7. Project Structure
 
-All routes except register/login require a JWT; patient routes verify ownership; doctor routes verify role and permission.
-
-| Area | Endpoint | Notes |
-|---|---|---|
-| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` | role chosen at registration (doctor flagged unverified for demo) |
-| Profile | `GET/PUT /api/profile` | |
-| Documents | `POST /api/documents/upload` | multipart, 202 + background job |
-| | `GET /api/documents`, `GET /api/documents/:id` | status polling |
-| | `GET /api/documents/:id/file` | authenticated stream |
-| | `DELETE /api/documents/:id` | also removes pages, record, vectors |
-| | `POST /api/ai/extract/:id` | manual re-extraction (rate-limited, bypasses cache explicitly) |
-| Records | `GET /api/records/:documentId` | |
-| | `PATCH /api/records/:documentId` | patient edits |
-| | `POST /api/records/:documentId/approve` | triggers indexing + detectors |
-| Health | `GET /api/health/timeline`, `GET /api/health/summary` | passport view |
-| | `GET /api/health/flags`, `PATCH /api/health/flags/:id` | review / dismiss / resolve |
-| | `GET /api/health/labs/:testName` | trend for charts |
-| AI | `POST /api/ai/chat`, `POST /api/ai/explain` | |
-| | `POST /api/ai/analyse-history`, `POST /api/ai/prepare-doctor-summary` | agent |
-| Sharing | `POST /api/sharing/create`, `GET /api/sharing`, `DELETE /api/sharing/:id`, `GET /api/sharing/logs` | patient side |
-| | `POST /api/sharing/redeem` | doctor side |
-| Doctor | `GET /api/doctor/shared`, `GET /api/doctor/shared/:permissionId`, `.../documents/:docId`, `.../timeline` | permission re-checked each call |
-| Integrity | `POST /api/integrity/verify/:documentId` | optional |
-
----
-
-## 8. Project structure
-
-```
+```text
 medivault/
 ├─ README.md
-├─ frontend/                  # React + Vite (deployed to Vercel)
+├─ render.yaml                          # Render deployment blueprint
+├─ frontend/                            # React 19 + Vite 8 (Vercel)
+│  ├─ index.html                        # Constant title & favicon
+│  ├─ vercel.json                       # SPA routing rewrites
 │  └─ src/
-│     ├─ app/                 # store, router, providers
-│     ├─ pages/               # route-level screens (public, patient, doctor)
-│     ├─ features/            # auth, profile, documents, health, sharing, chat ... (api + components)
-│     ├─ components/          # ui primitives, layout, shared
-│     ├─ lib/                 # constants, validation, utilities
-│     ├─ locales/             # en, hi, mr
-│     ├─ mocks/               # mock API used when VITE_USE_MOCK_API=true
-│     └─ styles/
-└─ backend/                   # Node + Express API (deployed to Render)
+│     ├─ app/
+│     │  ├─ providers/                  # AppProviders, i18n, LanguageSync, AccessibilitySync
+│     │  ├─ router/                     # Route config & lazy page imports
+│     │  └─ store/                      # Redux store, baseApi, baseQuery, uiSlice
+│     ├─ components/
+│     │  ├─ clinic/                     # Doctor header, query boundary, API errors
+│     │  ├─ feedback/                   # Toaster (hearing-support aware), ErrorBoundary, states
+│     │  ├─ layout/                     # AppShell, DoctorShell, RootLayout, RouteAnnouncer
+│     │  ├─ medical/                    # MedicalHighlights.jsx (9 reusable components) & medicalGlossary.js
+│     │  ├─ shared/                     # Logo, LanguageSwitcher, StatusBadge, surfaces
+│     │  └─ ui/                         # Button, Card, Dialog, Input, chrono-select.jsx
+│     ├─ features/
+│     │  ├─ audit/  auth/  chat/  clinicalDocs/  consultations/  dashboard/
+│     │  ├─ doctor/  doctorProfile/  documents/  followUps/  health/
+│     │  ├─ labOrders/  patient/  prescriptions/  profile/  public/
+│     │  └─ settings/  sharing/  viewing/
+│     ├─ lib/                           # Constants, date formatters, Zod schemas, utils
+│     ├─ locales/                       # en/, hi/, mr/ i18next JSON bundles
+│     ├─ pages/
+│     │  ├─ public/                     # Home, About, Features, HowItWorks, Security, Login, Register
+│     │  ├─ patient/                    # Dashboard, Documents, DocumentReview, Prescriptions,
+│     │  │                              # Timeline, Passport, Assistant, Share, Profile, Settings
+│     │  └─ doctor/                     # Dashboard, Patients, DoctorShare, Consultations,
+│     │                                 # ConsultationEditor, Prescriptions, PrescriptionEditor, Profile
+│     └─ styles/                        # tokens, typography, animations, globals, accessibility.css
+└─ backend/                             # Node.js + Express API (Render)
+   ├─ sql/
+   │  └─ vector_setup.sql               # Supabase pgvector table, RLS & match_chunks RPC
    ├─ src/
-   │  ├─ server.js            # process entry: connect, listen, shut down
-   │  ├─ app.js               # builds the Express app
-   │  ├─ config/              # validated environment
-   │  ├─ db/                  # MongoDB connection
-   │  ├─ middleware/          # auth, validation, rate limits, errors
-   │  ├─ lib/                 # ids, tokens, storage (disk / Supabase), job queue
-   │  ├─ ai/                  # extraction, explanations, Gemini provider
-   │  └─ modules/             # one folder per feature: model, schema, service, routes
-   │     ├─ auth/  profile/  documents/  health/  sharing/  system/
-   ├─ scripts/                # dev-memory.mjs (API on a throwaway database)
-   └─ tests/                  # Vitest + Supertest
+   │  ├─ server.js                      # Process startup, DB connect & graceful shutdown
+   │  ├─ app.js                         # Express app factory & route mounting
+   │  ├─ config/env.js                  # Validated environment config
+   │  ├─ db/connect.js                  # MongoDB Atlas connection (sanitizeFilter + DNS helper)
+   │  ├─ middleware/                    # auth, validate, rateLimit, errorHandler
+   │  ├─ lib/                           # storage, supabaseStorage, fileSniff, tokens, prescriptionPdf, jobQueue
+   │  ├─ ai/
+   │  │  ├─ explain/                    # Plain-language explanations & style validation
+   │  │  ├─ extraction/                 # Gemini multimodal schema, prompt, normalisation
+   │  │  ├─ providers/                  # gemini.js, groq.js
+   │  │  └─ retrieval/                  # chunker.js, vectorStore.js (Supabase pgvector + memory)
+   │  └─ modules/
+   │     ├─ auth/                       # User model (patientCode + preferences), refresh sessions
+   │     ├─ profile/                    # PatientProfile & GET/PATCH /patient/preferences
+   │     ├─ documents/                  # Upload, extraction, review, soft-delete + DocumentAudit
+   │     ├─ health/                     # Dashboard, Timeline, Labs, Passport, Conflict detector
+   │     ├─ assistant/                  # Single-pass Gemini RAG (evidence, prompt, service, routes)
+   │     ├─ sharing/                    # SharePermissions + ViewingSessions
+   │     ├─ doctor/                     # Consultations, Prescriptions, LabOrders, ClinicalAi
+   │     ├─ medicines/                  # Built-in catalogue, optional RxNorm/openFDA, safety review
+   │     └─ system/                     # /health, /ready, /ping
+   └─ tests/                            # 17 Vitest + Supertest suites (221 tests)
 ```
 
 ---
 
-## 9. Security model
+## 8. API Reference (`/api/v1`)
 
-| Area | Control |
-|---|---|
-| Authentication | bcrypt; short-lived JWT in httpOnly cookie; login rate limit |
-| Authorisation | RBAC (`patient`/`doctor`); `userId` always from the token; ownership check on every document/record query |
-| Vector isolation | Server-set `patientId` + `recordApproved` filters on every Qdrant query |
-| Files | Private storage; authenticated stream only; validate type/size/magic bytes |
-| Share tokens | 32 random bytes, only SHA-256 stored; doctor-bound; expiry + revocation + scope re-checked per request |
-| Auditability | Append-only `accessLogs`, including denied attempts |
-| LLM safety | Document text treated as data; Zod-validated outputs; citations validated server-side; no medical advice |
-| Ollama | localhost only; authenticated proxy/tunnel; endpoint allowlist |
-| Platform | Helmet, strict CORS allowlist, HTTPS, input validation, no stack traces, secrets in env only |
-| Privacy | Synthetic data only; no record text or prompts in logs |
-
----
-
-## 10. Build plan (36–48 h, 4 people)
-
-| Hours | Milestone (each ends with something runnable) |
-|---|---|
-| 0–3 | Repo, API contract (§5, §7), env keys, synthetic documents drafted |
-| 3–10 | Auth, profile, uploads, private storage, dashboard shell, public site skeleton |
-| 10–18 | Gemini extraction, Zod schema, review UI, normalisation |
-| 18–26 | Timeline, detectors, Ollama embeddings, Qdrant indexing, RAG with citations, lab comparison |
-| 26–34 | Doctor accounts, share/redeem/revoke, QR, access logs, doctor portal |
-| 34–40 | LangGraph agent, multilingual pass, integration testing, security checks |
-| 40–44 | Deploy (Vercel, Render, Atlas, Qdrant Cloud); Ollama local or tunnelled |
-| 44–48 | Bug fixes, optional integrity layer, slides, demo rehearsal, backup dataset |
-
-| Member | Owns |
-|---|---|
-| 1 Frontend | Public site, patient app, doctor portal, i18n |
-| 2 Backend | Express, auth, models, uploads, sharing, logs |
-| 3 AI | aiRouter, extraction, embeddings, Qdrant, RAG, agent |
-| 4 Integration/QA | Demo data, contracts, E2E tests, deployment, presentation |
-
-**Priority if time runs out:** upload+extraction+review → timeline+flags → cited RAG → sharing+revoke+logs → multilingual → agent → integrity layer.
+| Area | Key Endpoints | Auth / Role |
+|---|---|---|
+| **System** | `GET /system/ping`, `GET /ready` | Public |
+| **Auth** | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me` | Public / JWT |
+| **Profile & Preferences** | `GET/PUT /patient/profile`, `GET/PATCH /patient/preferences` | Patient |
+| **Documents** | `POST /documents`, `GET /documents`, `GET /documents/:id`, `GET /documents/:id/file`, `PATCH /documents/:id/fields/:fieldId`, `POST /documents/:id/confirm`, `POST /documents/:id/retry`, `DELETE /documents/:id` | Patient |
+| **Health** | `GET /health/dashboard`, `GET /health/timeline`, `GET /health/labs`, `GET /health/passport`, `PATCH /health/conflicts/:id`, `POST /health/explain` | Patient |
+| **AI Assistant** | `POST /chat/ask` | Patient |
+| **Sharing (Patient)** | `POST /shares`, `GET /shares`, `DELETE /shares/:id`, `GET /shares/logs` | Patient |
+| **Patient Sync** | `GET /patient/prescriptions`, `GET /patient/prescriptions/:id/pdf`, `GET /patient/consultations`, `GET /patient/laboratory-tests`, `GET /patient/notifications` | Patient |
+| **Patient ID Lookup** | `GET /patients/:patientId`, `GET /patients/search` | Doctor (identity only) |
+| **Viewing Sessions** | `POST /doctor/access/redeem`, `GET /doctor/access/session/:id`, `DELETE /doctor/access/session/:id`, `GET /doctor/shares/:shareId/overview` | Doctor + valid share |
+| **Consultations** | `POST /doctor/consultations`, `GET /doctor/consultations`, `GET /doctor/consultations/:id`, `PATCH /doctor/consultations/:id`, `POST /doctor/consultations/:id/finalise`, `POST /doctor/consultations/:id/amend` | Doctor |
+| **Prescriptions** | `POST /doctor/prescriptions`, `GET /doctor/prescriptions`, `GET /doctor/prescriptions/:id`, `PATCH /doctor/prescriptions/:id`, `POST /doctor/prescriptions/:id/finalise`, `POST /doctor/prescriptions/:id/sign`, `POST /doctor/prescriptions/:id/cancel` | Doctor |
+| **Smart Prescription AI** | `POST /doctor/ai/medicine-review`, `POST /doctor/ai/lab-test-suggestions` | Doctor |
 
 ---
 
-## 11. Demo (≈3–4 min) and synthetic data
+## 9. Environment Variables
 
-Prepare 3–4 synthetic documents, **pre-processed** so the demo never depends on live quota:
+### Backend (`backend/.env.example`)
+```env
+NODE_ENV=development
+PORT=4000
+LOG_LEVEL=info
+CORS_ORIGINS=http://localhost:5173
 
-1. Blood report, Jan 2026 (hemoglobin 11.0 g/dL).
-2. Blood report, Mar 2026 (hemoglobin 10.2 g/dL) — used for "previous vs latest".
-3. Prescription, Mar 2026 — Metformin **500 mg**.
-4. Discharge summary, Jun 2026 — lists Metformin **250 mg** (→ conflict flag) and a recorded allergy. Feb/Apr/May show as "no documents on file".
-
-Flow: login → upload (one live, rest pre-loaded) → review uncertain field → timeline with flags → ask "What was my previous hemoglobin value?" with citation → Marathi explanation → create QR share → doctor redeems and views only allowed documents → revoke → doctor refresh denied → access log.
-
----
-
-## 12. Environment variables (`backend/.env.example`)
-
-```
-PORT=5000
 MONGODB_URI=
-JWT_SECRET=
-JWT_EXPIRES_IN=15m
-CLIENT_ORIGIN=http://localhost:5173
+JWT_ACCESS_SECRET=
+ACCESS_TOKEN_MINUTES=15
+REFRESH_TOKEN_DAYS=14
+SESSION_IDLE_MINUTES=15
+SESSION_MAX_MINUTES=60
+
+# Gemini AI (GEMINI_API_KEY is fallback for any unset task-specific key)
 GEMINI_API_KEY=
-GEMINI_MODEL=
-OLLAMA_BASE_URL=http://localhost:11434
-OLLAMA_AUTH_TOKEN=
-OLLAMA_CHAT_MODEL=
-OLLAMA_EMBED_MODEL=
-AI_FALLBACK_PROVIDER=gemini
-QDRANT_URL=
-QDRANT_API_KEY=
-QDRANT_COLLECTION=medical_chunks__<model>__v1
-STORAGE_PROVIDER=supabase
+GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_EXTRACTION_API_KEY=
+GEMINI_CHAT_API_KEY=
+GEMINI_EMBEDDING_API_KEY=
+GEMINI_EXTRACTION_MODEL=
+GEMINI_CHAT_MODEL=
+GEMINI_EMBEDDING_MODEL=gemini-embedding-001
+
+# File storage + Supabase pgvector
+UPLOAD_DIR=uploads
+MAX_UPLOAD_MB=15
 SUPABASE_URL=
-SUPABASE_SERVICE_KEY=
-SUPABASE_BUCKET=documents
-SHARE_DEFAULT_TTL_HOURS=24
-# optional integrity layer
-CHAIN_RPC_URL=
-CHAIN_PRIVATE_KEY=
-CHAIN_CONTRACT_ADDRESS=
+SUPABASE_SERVICE_ROLE_KEY=
+
+# Optional public medicine lookup (RxNorm + openFDA)
+MEDICINE_EXTERNAL_LOOKUP=false
+
+# Optional fast text provider (gemini | groq)
+AI_CHAT_PROVIDER=gemini
+GROQ_API_KEY=
+GROQ_MODEL=
+```
+
+### Frontend (`frontend/.env.example`)
+```env
+VITE_API_URL=http://localhost:4000/api/v1
+```
+*(In production on Vercel, set `VITE_API_URL=https://medivault-api-vzo3.onrender.com/api/v1`. In production on Render, set `CORS_ORIGINS=https://medi-vaultt.vercel.app` with **no trailing slash**.)*
+
+---
+
+## 10. Local Development & Testing
+
+```bash
+# 1. Backend
+cd backend
+npm install
+cp .env.example .env      # fill in MONGODB_URI, JWT_ACCESS_SECRET, GEMINI_API_KEY, Supabase keys
+npm run dev               # runs on http://localhost:4000
+
+# 2. Frontend (separate terminal)
+cd frontend
+npm install
+cp .env.example .env      # VITE_API_URL=http://localhost:4000/api/v1
+npm run dev               # runs on http://localhost:5173
+```
+
+### Verification Commands
+```bash
+# Backend tests (221 tests across 17 suites) & lint
+cd backend && npx vitest run --maxWorkers=2 && npm run lint
+
+# Frontend lint & production build
+cd frontend && npm run lint && npm run build
 ```
 
 ---
 
-## 13. Known limitations (state them in the pitch)
+## 11. Security & Privacy Model
 
-- Extraction can be wrong; that is why every field is reviewable and labelled until confirmed.
-- Conflict/gap detection flags *differences in uploaded documents only*; it does not infer care quality or correctness.
-- Local small models may be weaker for Hindi/Marathi; the router can route those to Gemini.
-- A blockchain hash proves a file is unchanged since registration, not that it is genuine.
-- Production use would need real doctor verification, regulatory review (e.g. DPDP Act), a self-hosted or contractually covered model, and clinical validation.
+- **Authentication & RBAC:** bcrypt password hashing, short-lived JWT access tokens + rotating httpOnly refresh cookies, strict `patient` / `doctor` role guards.
+- **Data & Vector Isolation:** Every MongoDB query filters on authenticated `patientId`; Supabase `document_chunks` enables Row Level Security (service-role key only) and filters strictly by `match_patient`.
+- **Share & Session Security:** Share codes are hashed (SHA-256), time-limited, and revocable. Doctor viewing sessions enforce idle + absolute TTLs and are invalidated on close.
+- **Private Storage:** Medical files live in a private Supabase bucket (`public: false`), validated by MIME type, size, and magic bytes, and never exposed via public URLs.
+- **Browser Deterrence:** Watermarking, restricted download/print controls, and audit logging in the secure doctor viewing screen (while honestly noting browsers cannot physically prevent OS screenshots or external cameras).
+- **Hardening:** Helmet, strict CORS allowlist, Zod validation, `sanitizeFilter: true` with `mongoose.trusted(...)`, rate limiting, and zero secrets in frontend bundles.
+
+---
+
+## 12. Known Limitations
+
+- AI document extraction and plain-language explanations can make mistakes; patients should review flagged fields and consult a qualified clinician.
+- Conflict and gap detectors highlight differences *within uploaded records only* and never infer diagnoses or care quality.
+- Smart Prescription AI uses a built-in sample catalogue plus optional US `RxNorm`/`openFDA` data (not a paid Indian clinical interaction database) and serves strictly as decision support.
+- Production clinical deployment would require verified doctor credential checks, regulatory compliance (e.g. India DPDP Act), formal clinical validation, and dedicated medical SLA infrastructure.

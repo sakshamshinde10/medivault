@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowLeft, Info, Lock, Pill, Printer, Save } from 'lucide-react'
-import { useForm, useWatch } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ApiErrorNotice } from '@/components/clinic/ApiErrorNotice'
@@ -10,6 +10,7 @@ import { PatientIdentityHeader } from '@/components/medical/MedicalHighlights'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import { ClinicStatusBadge } from '@/components/shared/ClinicStatus'
 import { Button } from '@/components/ui/button'
+import { ChronoSelect } from '@/components/ui/chrono-select'
 import { Card, CardContent } from '@/components/ui/card'
 import {
   Dialog,
@@ -376,20 +377,34 @@ export default function ConsultationEditorPage() {
                 label={t('consultations.visitDate')}
                 error={errors.visitDate && t(errors.visitDate.message)}
               >
-                <Input
-                  id="visit-date"
-                  type="date"
-                  disabled={locked || blocked}
-                  invalid={Boolean(errors.visitDate)}
-                  {...register('visitDate')}
+                <Controller
+                  control={control}
+                  name="visitDate"
+                  render={({ field }) => (
+                    <ChronoSelect
+                      id="visit-date"
+                      value={field.value}
+                      onChange={field.onChange}
+                      disabled={locked || blocked}
+                      clearable={false}
+                      invalid={Boolean(errors.visitDate)}
+                    />
+                  )}
                 />
               </Field>
               <Field id="follow-up-date" label="Follow-up Date (optional)">
-                <Input
-                  id="follow-up-date"
-                  type="date"
-                  disabled={locked || blocked}
-                  {...register('followUpDate')}
+                <Controller
+                  control={control}
+                  name="followUpDate"
+                  render={({ field }) => (
+                    <ChronoSelect
+                      id="follow-up-date"
+                      value={field.value}
+                      onChange={field.onChange}
+                      disabled={locked || blocked}
+                      placeholder="Optional follow-up date"
+                    />
+                  )}
                 />
               </Field>
             </div>

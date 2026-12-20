@@ -1,6 +1,7 @@
 import { unknownNumbers } from '../../ai/explain/explain.js'
 import { chunkDocument } from '../../ai/retrieval/chunker.js'
 import { AppError, notFound } from '../../lib/errors.js'
+import { User } from '../auth/user.model.js'
 import { MedicalDocument } from '../documents/document.model.js'
 import { Conflict } from '../health/conflict.model.js'
 import { labReference, parseRange, positionOf, readable } from '../health/derive.js'
@@ -302,9 +303,10 @@ export function createAssistantService({ ai, vectors, logger }) {
 
     // Run independent DB loads AND conditional pgvector search in parallel!
     const dbStart = Date.now()
-    const [docs, profile, conflicts, processing, vectorResult] = await Promise.all([
+    const [docs, profile, userRow, conflicts, processing, vectorResult] = await Promise.all([
       loadDocs(patientId),
       PatientProfile.findOne({ patientId }),
+      User.findById(patientId).select('preferences'),
       Conflict.find({ patientId }),
       MedicalDocument.exists({ patientId, status: 'processing', deletedAt: null }),
       plan.needsVectorSearch
@@ -313,10 +315,11 @@ export function createAssistantService({ ai, vectors, logger }) {
     ])
     const dbMs = Date.now() - dbStart
 
+    const savedLang = profile?.preferredLanguage ?? userRow?.preferences?.preferredLanguage
     const preferredLanguage = ALLOWED_LANGS.has(reqLang)
       ? reqLang
-      : ALLOWED_LANGS.has(profile?.preferredLanguage)
-        ? profile.preferredLanguage
+      : ALLOWED_LANGS.has(savedLang)
+        ? savedLang
         : 'en'
     plan.language = detectLanguage(question, preferredLanguage)
 

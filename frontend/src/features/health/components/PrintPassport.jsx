@@ -20,6 +20,22 @@ export function PrintPassport({ data }) {
     >
       <p className="text-[9pt] tracking-widest uppercase">{t('printTitle')}</p>
       <p className="text-[18pt] font-bold">{data.patient.name}</p>
+      {data.patient.patientCode && (
+        <p className="font-mono text-[10pt] font-bold">MediVault ID: {data.patient.patientCode}</p>
+      )}
+      {data.profile && (
+        <p className="mt-1 text-[9.5pt]">
+          {[
+            data.profile.dateOfBirth ? `DOB: ${formatDate(data.profile.dateOfBirth, lang)}` : null,
+            data.profile.gender ? `Gender: ${data.profile.gender}` : null,
+            data.profile.bloodGroup ? `Blood Group: ${data.profile.bloodGroup}` : null,
+            data.profile.contactPhone ? `Phone: ${data.profile.contactPhone}` : null,
+            [data.profile.city, data.profile.state].filter(Boolean).join(', ') || null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      )}
       <p>{t('generated', { date: formatDateTime(data.generatedAt, lang) })}</p>
       {data.openFlags > 0 && (
         <p className="font-bold">{t('openFlags', { count: data.openFlags })}</p>
@@ -72,6 +88,33 @@ export function PrintPassport({ data }) {
           </li>
         ))}
       </ul>
+
+      <H>{t('surgeries.title')}</H>
+      {none(data.profile?.surgeries ?? [], t('surgeries.none'))}
+      <ul>
+        {(data.profile?.surgeries ?? []).map((s) => (
+          <li key={s}>{s}</li>
+        ))}
+      </ul>
+
+      <H>{t('hospitalisations.title')}</H>
+      {none(data.profile?.hospitalisations ?? [], t('hospitalisations.none'))}
+      <ul>
+        {(data.profile?.hospitalisations ?? []).map((h) => (
+          <li key={h}>{h}</li>
+        ))}
+      </ul>
+
+      {data.profile?.emergencyName && (
+        <>
+          <H>Emergency Contact</H>
+          <p>
+            {data.profile.emergencyName}
+            {data.profile.emergencyRelationship ? ` (${data.profile.emergencyRelationship})` : ''}
+            {data.profile.emergencyPhone ? ` · ${data.profile.emergencyPhone}` : ''}
+          </p>
+        </>
+      )}
 
       <p className="mt-6 border-t border-black pt-2 text-[8.5pt]">{t('disclaimer')}</p>
     </article>

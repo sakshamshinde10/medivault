@@ -1,0 +1,138 @@
+/*
+ * MediVault Patient Accessibility Themes & Modes
+ * Strictly scoped via [data-a11y-*="true"] attributes managed by AccessibilitySync.
+ * Cleared automatically outside the patient portal so Doctor Panel & public routes stay unaffected.
+ */
+
+/* 1. Larger Text — proportional root typography scaling (no zoom hacks or clipping) */
+html[data-a11y-large-text='true'] {
+  font-size: 114%;
+}
+
+html[data-a11y-large-text='true'] body {
+  font-size: 1.02rem;
+  line-height: 1.7;
+}
+
+html[data-a11y-large-text='true'] input,
+html[data-a11y-large-text='true'] select,
+html[data-a11y-large-text='true'] textarea,
+html[data-a11y-large-text='true'] button {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+/* 2. High Contrast — WCAG AA/AAA token overrides preserving MediVault navy/teal identity */
+html[data-a11y-high-contrast='true'] {
+  --mv-canvas: #ffffff;
+  --mv-surface: #ffffff;
+  --mv-subtle: #e8eef5;
+  --mv-line: #475569;
+  --mv-line-strong: #0f172a;
+
+  --mv-ink: #000000;
+  --mv-body: #0f172a;
+  --mv-muted: #1e293b;
+  --mv-faint: #334155;
+
+  --mv-navy-950: #000c1a;
+  --mv-navy-900: #001a33;
+  --mv-navy-800: #00284d;
+  --mv-teal-700: #06524b;
+  --mv-teal-600: #07635b;
+  --mv-teal-50: #d9f5f2;
+
+  --mv-success-fg: #053d1c;
+  --mv-success-bg: #dcfce7;
+  --mv-success-line: #166534;
+  --mv-warning-fg: #5c2802;
+  --mv-warning-bg: #fef3c7;
+  --mv-warning-line: #92400e;
+  --mv-conflict-fg: #7f1d1d;
+  --mv-conflict-bg: #fee2e2;
+  --mv-conflict-line: #991b1b;
+  --mv-info-fg: #172554;
+  --mv-info-bg: #dbeafe;
+  --mv-info-line: #1e40af;
+
+  --mv-tint-teal: #d9f5f2;
+  --mv-tint-amber: #fef3c7;
+  --mv-tint-blue: #dbeafe;
+  --mv-tint-navy: #dce6f2;
+  --mv-tint-red: #fee2e2;
+}
+
+html[data-a11y-high-contrast='true'] a:not([class*='bg-']) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+html[data-a11y-high-contrast='true'] button,
+html[data-a11y-high-contrast='true'] input,
+html[data-a11y-high-contrast='true'] select,
+html[data-a11y-high-contrast='true'] textarea {
+  border-color: var(--mv-line-strong);
+}
+
+html[data-a11y-high-contrast='true'] :focus-visible {
+  outline: 3px solid #000000 !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 5px #facc15 !important;
+}
+
+/* 3. Screen Reader Support — strong structural focus rings and clear live regions */
+html[data-a11y-screen-reader='true'] :focus-visible {
+  outline: 3px solid var(--mv-teal-700);
+  outline-offset: 3px;
+}
+
+html[data-a11y-screen-reader='true'] [role='alert'],
+html[data-a11y-screen-reader='true'] [role='status'] {
+  border-width: 2px;
+}
+
+/* 4. Hearing Support — unmistakable visual indicators for alerts & notifications */
+html[data-a11y-hearing-support='true'] .mv-toast {
+  border-width: 2px;
+  border-left-width: 6px;
+  box-shadow: 0 8px 24px rgb(12 37 64 / 0.18);
+}
+
+html[data-a11y-hearing-support='true'] [role='alert'] {
+  border-left-width: 5px;
+  font-weight: 600;
+}
+
+/* 5. Mobility Support — larger touch/click targets, generous spacing, zero unnecessary motion */
+html[data-a11y-mobility-support='true'] *,
+html[data-a11y-mobility-support='true'] *::before,
+html[data-a11y-mobility-support='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-a11y-mobility-support='true'] button,
+html[data-a11y-mobility-support='true'] [role='button'],
+html[data-a11y-mobility-support='true'] nav a,
+html[data-a11y-mobility-support='true'] input:not([type='checkbox']):not([type='radio']),
+html[data-a11y-mobility-support='true'] select {
+  min-height: 3rem;
+}
+
+html[data-a11y-mobility-support='true'] input[type='checkbox'],
+html[data-a11y-mobility-support='true'] input[type='radio'] {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+html[data-a11y-mobility-support='true'] nav {
+  gap: 0.5rem;
+}
+
+html[data-a11y-mobility-support='true'] :focus-visible {
+  outline: 3px solid var(--mv-teal-700) !important;
+  outline-offset: 3px !important;
+  border-radius: 6px;
+}

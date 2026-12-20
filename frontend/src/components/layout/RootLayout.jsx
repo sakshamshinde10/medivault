@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import { Outlet } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { AccessibilitySync } from '@/app/providers/AccessibilitySync'
 import { Toaster } from '@/components/feedback/Toaster'
 import { RouteFallback } from '@/components/feedback/RouteFallback'
 import { PageTransition } from './PageTransition'
@@ -12,6 +13,7 @@ export function RootLayout() {
   const { t } = useTranslation()
   return (
     <>
+      <AccessibilitySync />
       <a
         href="#main"
         className="sr-only-focusable fixed top-3 left-3 z-[70] rounded-md bg-navy-900 px-4 py-2 text-sm font-semibold text-white"

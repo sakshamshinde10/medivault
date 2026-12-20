@@ -4,6 +4,7 @@ import { Controller, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { ApiErrorNotice } from '@/components/clinic/ApiErrorNotice'
 import { Button } from '@/components/ui/button'
+import { ChronoSelect } from '@/components/ui/chrono-select'
 import {
   Dialog,
   DialogContent,
@@ -73,12 +74,13 @@ function FollowUpForm({ onOpenChange, shareId, consultationId }) {
             control={control}
             name="dueDate"
             render={({ field }) => (
-              <Input
+              <ChronoSelect
                 id="fu-date"
-                type="date"
+                value={field.value}
+                onChange={field.onChange}
                 min={iso(0)}
+                clearable={false}
                 invalid={Boolean(errors.dueDate)}
-                {...field}
               />
             )}
           />
