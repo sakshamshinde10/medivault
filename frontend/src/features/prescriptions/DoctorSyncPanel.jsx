@@ -17,8 +17,8 @@ import {
  */
 export function DoctorSyncPanel() {
   const { data: notifications = [] } = useGetPatientNotificationsQuery()
-  const { data: consultations = [] } = useGetPatientConsultationsQuery()
-  const { data: labTests = [] } = useGetPatientLabTestsQuery()
+  const { data: consultations = [] } = useGetPatientConsultationsQuery('summary')
+  const { data: labTests = [] } = useGetPatientLabTestsQuery('summary')
 
   if (!notifications.length && !consultations.length && !labTests.length) return null
 

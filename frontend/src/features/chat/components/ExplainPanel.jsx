@@ -81,9 +81,12 @@ export function ExplainPanel() {
 
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <div className="min-w-56 flex-1">
-          <Label htmlFor="explain-doc">{t('explain.choose')}</Label>
+          <Label htmlFor="explain-doc" required>
+            {t('explain.choose')}
+          </Label>
           <select
             id="explain-doc"
+            required
             value={documentId}
             onChange={(e) => {
               setDocumentId(e.target.value)

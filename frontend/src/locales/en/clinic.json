@@ -334,7 +334,8 @@
       "unsigned": "Not signed",
       "cancelled": "Cancelled",
       "superseded": "Superseded"
-    }
+    },
+    "requiredToFinalize": "Name, dose, frequency and duration are required to finalize a medicine."
   },
   "labOrders": {
     "title": "Lab orders",
@@ -519,7 +520,8 @@
       "GENERIC": "Something went wrong. Please try again.",
       "QR_INVALID": "Scan a MedPass doctor QR code.",
       "QR_USED": "This code was used or closed. Ask for a new one.",
-      "QR_EXPIRED": "QR code expired. Ask the doctor to refresh it."
+      "QR_EXPIRED": "QR code expired. Ask the doctor to refresh it.",
+      "CODE_USED": "This code has already been used. Open your existing session or ask the patient to reactivate it."
     }
   },
   "session": {

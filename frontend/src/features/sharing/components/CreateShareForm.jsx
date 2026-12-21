@@ -3,7 +3,7 @@ import { Link2 } from 'lucide-react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { FieldError, Input, Label } from '@/components/ui/input'
+import { FieldError, Input, Label, RequiredMark } from '@/components/ui/input'
 import { useGetDocumentsQuery } from '@/features/documents/documentsApi'
 import { formatDate } from '@/lib/date/format'
 import { createShareSchema } from '@/lib/validation/sharing'
@@ -44,9 +44,7 @@ export function CreateShareForm({ onCreated, qr, onDecline }) {
   const { data: documents = [], isLoading } = useGetDocumentsQuery('all')
   const [create, { isLoading: creating, isError, error }] = useCreateShareMutation()
   const [errors, setErrors] = useState({})
-  const shareable = documents.filter(
-    (d) => d.status !== 'processing' && (!qr || d.status !== 'failed'),
-  )
+  const shareable = documents.filter((d) => !['processing', 'failed'].includes(d.status))
 
   const hours =
     draft.expiryPreset === 'custom'
@@ -94,7 +92,11 @@ export function CreateShareForm({ onCreated, qr, onDecline }) {
       <p className="mt-1 text-body text-muted">{t(qr ? 'qr.intro' : 'create.intro')}</p>
 
       <fieldset className="mt-5">
-        <legend className="text-small font-semibold text-ink">{t('create.documents')}</legend>
+        <legend className="text-small font-semibold text-ink">
+          {t('create.documents')}
+          <RequiredMark />
+          <span className="sr-only"> {t('validation.documents')}</span>
+        </legend>
         {isLoading && <p className="mt-2 text-small text-muted">{t('create.loading')}</p>}
         {!isLoading && shareable.length === 0 && (
           <p className="mt-2 text-body text-muted">{t('create.noDocuments')}</p>
@@ -164,7 +166,10 @@ export function CreateShareForm({ onCreated, qr, onDecline }) {
       </label>
 
       <fieldset className="mt-5">
-        <legend className="text-small font-semibold text-ink">{t('create.expiry')}</legend>
+        <legend className="text-small font-semibold text-ink">
+          {t('create.expiry')}
+          <RequiredMark />
+        </legend>
         <div className="mt-2 flex flex-wrap gap-2">
           {PRESETS.map((p) => (
             <label
@@ -173,6 +178,7 @@ export function CreateShareForm({ onCreated, qr, onDecline }) {
             >
               <input
                 type="radio"
+                required
                 name="expiry"
                 className="sr-only"
                 checked={draft.expiryPreset === p.id}
@@ -184,9 +190,12 @@ export function CreateShareForm({ onCreated, qr, onDecline }) {
         </div>
         {draft.expiryPreset === 'custom' && (
           <div className="mt-3 max-w-48">
-            <Label htmlFor="share-hours">{t('create.customHours')}</Label>
+            <Label htmlFor="share-hours" required>
+              {t('create.customHours')}
+            </Label>
             <Input
               id="share-hours"
+              required
               type="number"
               inputMode="numeric"
               min={1}

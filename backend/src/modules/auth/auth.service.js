@@ -19,12 +19,14 @@ export function createAuthService(config) {
       family = randomUUID(),
       userAgent,
       stayLoggedIn = false,
+      authVersion = user.authVersion ?? 0,
       expiresAt = new Date(Date.now() + refreshTtlSeconds * 1000),
     } = {},
   ) {
     const refreshToken = newRefreshToken()
     await RefreshSession.create({
       userId: user.id,
+      authVersion,
       family,
       tokenHash: hashToken(refreshToken),
       expiresAt,
@@ -33,7 +35,7 @@ export function createAuthService(config) {
     })
     return {
       user: publicUser(user),
-      token: signAccessToken(config, user),
+      token: signAccessToken(config, user, authVersion),
       refreshToken,
       stayLoggedIn,
       expiresAt,
@@ -54,11 +56,21 @@ export function createAuthService(config) {
           phoneNumber: input.phoneNumber,
           role: input.role,
           passwordHash,
-          ...(input.role === 'patient' ? { patientCode: generatePatientCode() } : {}),
+          ...(input.role === 'patient' ? { patientCode: generatePatientCode(), profileComplete: false } : {}),
           ...(input.role === 'doctor' ? { registrationNumber: input.registrationNumber } : {}),
         }
+        const candidate = new User(doc)
         try {
-          user = await User.create(doc)
+          await candidate.validate()
+          // Prepare the session first. Its credential is returned only after the account exists.
+          const session = await issueSession(candidate, ctx)
+          try {
+            user = await candidate.save()
+            return session
+          } catch (error) {
+            await RefreshSession.deleteOne({ tokenHash: hashToken(session.refreshToken) })
+            throw error
+          }
         } catch (err) {
           if (err?.code === 11000) {
             if (err?.keyPattern?.patientCode) continue
@@ -69,7 +81,6 @@ export function createAuthService(config) {
         }
       }
       if (!user) throw conflict('Could not generate a unique Patient ID. Please try again.')
-      return issueSession(user, ctx)
     },
 
     async login({ phoneNumber, password, stayLoggedIn }, ctx) {
@@ -78,8 +89,9 @@ export function createAuthService(config) {
       if (!user || !ok) {
         throw unauthorized('Phone number or password is incorrect.', 'INVALID_CREDENTIALS')
       }
+      const authVersion = user.authVersion ?? 0
       user = await ensurePatientCode(user)
-      return issueSession(user, { ...ctx, stayLoggedIn })
+      return issueSession(user, { ...ctx, stayLoggedIn, authVersion })
     },
 
     async enrollPhone({ email, phoneNumber, password, stayLoggedIn }, ctx) {
@@ -89,11 +101,14 @@ export function createAuthService(config) {
       const invalid = () =>
         unauthorized('Could not set up phone sign-in for this account.', 'ENROLL_FAILED')
       if (!user || !ok) throw invalid()
+      const authVersion = user.authVersion ?? 0
 
       let updated
       try {
         updated = await User.findOneAndUpdate(
-          { _id: user._id, phoneNumber: missingPhone },
+          { _id: user._id, phoneNumber: missingPhone, ...(authVersion === 0
+            ? { $or: [{ authVersion: 0 }, { authVersion: null }] }
+            : { authVersion }) },
           { $set: { phoneNumber } },
           { returnDocument: 'after' },
         )
@@ -102,7 +117,7 @@ export function createAuthService(config) {
         throw error
       }
       if (!updated) throw invalid()
-      return issueSession(await ensurePatientCode(updated), { ...ctx, stayLoggedIn })
+      return issueSession(await ensurePatientCode(updated), { ...ctx, stayLoggedIn, authVersion })
     },
 
     /** Rotates the refresh token. A token used twice means it leaked: kill the whole chain. */
@@ -122,13 +137,16 @@ export function createAuthService(config) {
         throw unauthorized('Please sign in again.', 'INVALID_REFRESH')
       }
       let user = await User.findById(session.userId)
-      if (!user) throw unauthorized('Please sign in again.', 'INVALID_REFRESH')
+      if (!user || (user.authVersion ?? 0) !== (session.authVersion ?? 0)) {
+        throw unauthorized('Please sign in again.', 'INVALID_REFRESH')
+      }
       user = await ensurePatientCode(user)
       return issueSession(user, {
         ...ctx,
         family: session.family,
         stayLoggedIn: session.stayLoggedIn,
         expiresAt: session.expiresAt,
+        authVersion: session.authVersion ?? 0,
       })
     },
 
@@ -138,11 +156,8 @@ export function createAuthService(config) {
       if (session) await revokeFamily(session.family)
     },
 
-    async me(userId) {
-      let user = await User.findById(userId)
-      if (!user) throw unauthorized('Your account no longer exists.', 'UNAUTHENTICATED')
-      user = await ensurePatientCode(user)
-      return publicUser(user)
+    async me(user) {
+      return publicUser(await ensurePatientCode(user))
     },
   }
 }

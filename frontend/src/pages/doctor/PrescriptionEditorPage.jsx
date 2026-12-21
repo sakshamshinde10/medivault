@@ -57,7 +57,6 @@ import {
 } from '@/features/prescriptions/prescriptionsApi'
 import {
   MEDICINE_FORMS,
-  MEDICINE_ROUTES,
   blankLabTest,
   blankMedicine,
   cancelSchema,
@@ -446,6 +445,9 @@ export default function PrescriptionEditorPage() {
                   {t(errors.medicines.message)}
                 </p>
               )}
+              {editable && medArray.fields.length > 0 && (
+                <p className="mt-1 text-caption text-muted">{t('prescriptions.requiredToFinalize')}</p>
+              )}
               {medArray.fields.length === 0 ? (
                 <p className="mt-2 rounded-lg border border-dashed border-line-strong p-4 text-small text-muted">
                   No medicines added. Leave empty if this prescription is for laboratory tests only.
@@ -473,7 +475,7 @@ export default function PrescriptionEditorPage() {
                       </div>
                       <div className="mt-2 grid gap-3 sm:grid-cols-2">
                         <Field
-                          id={`med-${i}-name`}
+                          id={`med-${i}-name`} required
                           label={t('prescriptions.fields.name')}
                           error={medError(i, 'name')}
                           className="sm:col-span-2"
@@ -504,7 +506,7 @@ export default function PrescriptionEditorPage() {
                           </datalist>
                         </Field>
                         <Field
-                          id={`med-${i}-dose`}
+                          id={`med-${i}-dose`} required
                           label={t('prescriptions.fields.dose')}
                           error={medError(i, 'dose')}
                         >
@@ -515,16 +517,9 @@ export default function PrescriptionEditorPage() {
                             {...register(`medicines.${i}.dose`)}
                           />
                         </Field>
-                        <Field id={`med-${i}-route`} label="Route">
-                          <Input id={`med-${i}-route`} list={`med-routes-${i}`} placeholder="e.g. Oral" {...register(`medicines.${i}.route`)} />
-                          <datalist id={`med-routes-${i}`}>
-                            {MEDICINE_ROUTES.map((opt) => (
-                              <option key={opt} value={opt} />
-                            ))}
-                          </datalist>
-                        </Field>
+
                         <Field
-                          id={`med-${i}-frequency`}
+                          id={`med-${i}-frequency`} required
                           label={t('prescriptions.fields.frequency')}
                           error={medError(i, 'frequency')}
                         >
@@ -536,7 +531,7 @@ export default function PrescriptionEditorPage() {
                           />
                         </Field>
                         <Field
-                          id={`med-${i}-duration`}
+                          id={`med-${i}-duration`} required
                           label={t('prescriptions.fields.duration')}
                           error={medError(i, 'duration')}
                         >
@@ -547,9 +542,7 @@ export default function PrescriptionEditorPage() {
                             {...register(`medicines.${i}.duration`)}
                           />
                         </Field>
-                        <Field id={`med-${i}-quantity`} label="Quantity (optional)">
-                          <Input id={`med-${i}-quantity`} placeholder="e.g. 10 tablets" {...register(`medicines.${i}.quantity`)} />
-                        </Field>
+
                         <Field
                           id={`med-${i}-instructions`}
                           label={t('prescriptions.fields.instructions')}
@@ -691,7 +684,7 @@ export default function PrescriptionEditorPage() {
                         )}
                       </div>
                       <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                        <Field id={`lab-${i}-name`} label="Test Name" className="sm:col-span-2">
+                        <Field id={`lab-${i}-name`} required label="Test Name" className="sm:col-span-2">
                           <Input
                             id={`lab-${i}-name`}
                             placeholder="e.g. Complete Blood Count (CBC)"
@@ -809,7 +802,7 @@ export default function PrescriptionEditorPage() {
         </form>
 
         <div className={view === 'preview' ? '' : 'hidden xl:block'}>
-          <PrescriptionSheet rx={sheet} doctor={doctor} />
+          <PrescriptionSheet rx={sheet} doctor={doctor} showHistoricalFields={!editable} />
         </div>
       </div>
 
@@ -838,7 +831,7 @@ export default function PrescriptionEditorPage() {
             <DialogTitle>{t('prescriptions.cancelTitle')}</DialogTitle>
             <DialogDescription>{t('prescriptions.cancelBody')}</DialogDescription>
           </DialogHeader>
-          <Field id="cancel-reason" label={t('prescriptions.cancelReason')} error={cancelError}>
+          <Field id="cancel-reason" required label={t('prescriptions.cancelReason')} error={cancelError}>
             <Input
               id="cancel-reason"
               value={cancelReason}

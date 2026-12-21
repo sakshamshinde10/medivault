@@ -75,6 +75,7 @@ export function createSupabaseVectorStore({ url, serviceKey, fetchImpl = fetch }
         const res = await fetchImpl(`${base}${path}`, {
           ...init,
           headers: { ...headers, ...init.headers },
+          signal: AbortSignal.timeout(8_000),
         })
         if (res.status < 500 || i >= attempts) {
           if (!res.ok)
@@ -83,6 +84,7 @@ export function createSupabaseVectorStore({ url, serviceKey, fetchImpl = fetch }
             )
           return res
         }
+        await res.body?.cancel()
       } catch (err) {
         if (i >= attempts || err.message.startsWith('vector store')) throw err
       }

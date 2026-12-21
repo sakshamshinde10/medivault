@@ -5,9 +5,9 @@ const LIST = { type: 'Document', id: 'LIST' }
 export const documentsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getDocuments: build.query({
-      query: (type) => ({
+      query: (arg) => ({
         url: '/documents',
-        params: type && type !== 'all' ? { type } : undefined,
+        params: typeof arg === 'object' ? arg : arg && arg !== 'all' ? { type: arg } : undefined,
       }),
       providesTags: (result = []) => [LIST, ...result.map((d) => ({ type: 'Document', id: d.id }))],
     }),

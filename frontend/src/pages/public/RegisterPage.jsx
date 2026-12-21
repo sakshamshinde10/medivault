@@ -5,8 +5,9 @@ import { Link } from 'react-router-dom'
 import { CheckCircle2, Stethoscope, UserRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { AuthCard, authInputClass, authSubmitClass } from '@/features/auth/components/AuthCard'
+import { PasswordMatch, PasswordRequirements } from '@/features/auth/components/PasswordRequirements'
 import { Button } from '@/components/ui/button'
-import { FieldError, Input, Label } from '@/components/ui/input'
+import { FieldError, Input, Label, RequiredFieldsNote, RequiredMark } from '@/components/ui/input'
 import { PasswordInput } from '@/components/ui/password-input'
 import { useRegisterMutation } from '@/features/auth/authApi'
 import { useSession } from '@/features/auth/useSession'
@@ -22,58 +23,61 @@ const roleOptions = [
 function RoleSelector({ value, onChange }) {
   const { t } = useTranslation('auth')
   return (
-    <div
-      role="radiogroup"
-      aria-label={t('register.roleLabel')}
-      className="grid grid-cols-2 gap-2.5"
-    >
-      {roleOptions.map(({ value: option, icon: Icon }) => {
-        const selected = value === option
-        return (
-          <label
-            key={option}
-            className={cn(
-              'relative flex min-h-11 cursor-pointer flex-col gap-1.5 rounded-xl border p-2.5 transition-all duration-200 sm:p-3',
-              'has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-teal-600/20',
-              selected
-                ? 'border-teal-600 bg-teal-50/80 shadow-xs'
-                : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60',
-            )}
-          >
-            <input
-              type="radio"
-              name="role"
-              value={option}
-              checked={selected}
-              onChange={() => onChange(option)}
-              className="sr-only"
-            />
-            <div className="flex items-center justify-between gap-2">
-              <span
-                className={cn(
-                  'grid size-8 place-items-center rounded-lg transition-colors duration-200',
-                  selected ? 'bg-teal-600/15 text-teal-700' : 'bg-slate-100 text-slate-500',
-                )}
-              >
-                <Icon className="size-4.5" aria-hidden="true" />
-              </span>
-              {selected && (
-                <CheckCircle2
-                  className="size-4.5 shrink-0 text-teal-600 transition-opacity duration-200"
-                  aria-hidden="true"
-                />
+    <fieldset>
+      <legend className="mb-1.5 text-small font-semibold text-ink">
+        {t('register.roleLabel')}
+        <RequiredMark />
+      </legend>
+      <div className="grid grid-cols-2 gap-2.5">
+        {roleOptions.map(({ value: option, icon: Icon }) => {
+          const selected = value === option
+          return (
+            <label
+              key={option}
+              className={cn(
+                'relative flex min-h-11 cursor-pointer flex-col gap-1.5 rounded-xl border p-2.5 transition-all duration-200 sm:p-3',
+                'has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-teal-600/20',
+                selected
+                  ? 'border-teal-600 bg-teal-50/80 shadow-xs'
+                  : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60',
               )}
-            </div>
-            <span className="mt-0.5 text-sm font-bold text-navy-900">
-              {t(`register.${option}.title`)}
-            </span>
-            <span className="text-xs leading-relaxed text-slate-600">
-              {t(`register.${option}.body`)}
-            </span>
-          </label>
-        )
-      })}
-    </div>
+            >
+              <input
+                type="radio"
+                name="role"
+                required
+                value={option}
+                checked={selected}
+                onChange={() => onChange(option)}
+                className="sr-only"
+              />
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={cn(
+                    'grid size-8 place-items-center rounded-lg transition-colors duration-200',
+                    selected ? 'bg-teal-600/15 text-teal-700' : 'bg-slate-100 text-slate-500',
+                  )}
+                >
+                  <Icon className="size-4.5" aria-hidden="true" />
+                </span>
+                {selected && (
+                  <CheckCircle2
+                    className="size-4.5 shrink-0 text-teal-600 transition-opacity duration-200"
+                    aria-hidden="true"
+                  />
+                )}
+              </div>
+              <span className="mt-0.5 text-sm font-bold text-navy-900">
+                {t(`register.${option}.title`)}
+              </span>
+              <span className="text-xs leading-relaxed text-slate-600">
+                {t(`register.${option}.body`)}
+              </span>
+            </label>
+          )
+        })}
+      </div>
+    </fieldset>
   )
 }
 
@@ -102,8 +106,10 @@ export default function RegisterPage() {
     },
   })
   const role = useWatch({ control, name: 'role' })
+  const password = useWatch({ control, name: 'password' })
+  const confirmation = useWatch({ control, name: 'confirmPassword' })
 
-  const submit = async ({ confirmPassword: _c, consent: _k, ...values }) => {
+  const submit = async ({ consent: _k, ...values }) => {
     setServerError(null)
     const result = await registerUser(values)
     if (result.error) {
@@ -126,6 +132,7 @@ export default function RegisterPage() {
   return (
     <AuthCard wide title={t('register.title')} description={t('register.subtitle')}>
       <form onSubmit={handleSubmit(submit)} noValidate className="space-y-3">
+        <RequiredFieldsNote />
         {serverError && (
           <p
             role="alert"
@@ -147,20 +154,21 @@ export default function RegisterPage() {
         )}
 
         <div className="space-y-1.5">
-          <Label htmlFor="name" className="text-sm font-medium text-navy-900">
+          <Label htmlFor="name" required className="text-sm font-medium text-navy-900">
             {t('fields.name')}
           </Label>
-          <Input id="name" autoComplete="name" {...field('name')} {...register('name')} />
+          <Input id="name" required autoComplete="name" {...field('name')} {...register('name')} />
           {error('name')}
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="phoneNumber" className="text-sm font-medium text-navy-900">
+            <Label htmlFor="phoneNumber" required className="text-sm font-medium text-navy-900">
               {t('fields.phoneNumber')}
             </Label>
             <Input
               id="phoneNumber"
+              required
               type="tel"
               autoComplete="tel"
               placeholder={t('fields.phonePlaceholder')}
@@ -188,11 +196,16 @@ export default function RegisterPage() {
 
         {role === ROLES.DOCTOR && (
           <div className="space-y-1.5">
-            <Label htmlFor="registrationNumber" className="text-sm font-medium text-navy-900">
+            <Label
+              htmlFor="registrationNumber"
+              required
+              className="text-sm font-medium text-navy-900"
+            >
               {t('fields.registrationNumber')}
             </Label>
             <Input
               id="registrationNumber"
+              required
               {...field('registrationNumber')}
               {...register('registrationNumber')}
             />
@@ -202,36 +215,34 @@ export default function RegisterPage() {
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="password" className="text-sm font-medium text-navy-900">
+            <Label htmlFor="password" required className="text-sm font-medium text-navy-900">
               {t('fields.password')}
             </Label>
             <PasswordInput
               id="password"
+              required
               autoComplete="new-password"
               {...field('password')}
-              aria-describedby={errors.password ? 'password-error' : 'password-hint'}
+              aria-describedby={errors.password ? 'password-error password-hint' : 'password-hint'}
               {...register('password')}
             />
-            {errors.password ? (
-              error('password')
-            ) : (
-              <p id="password-hint" className="text-xs text-slate-600">
-                {t('fields.passwordHint')}
-              </p>
-            )}
+            {error('password')}
+            <PasswordRequirements id="password-hint" password={password} />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="confirmPassword" className="text-sm font-medium text-navy-900">
+            <Label htmlFor="confirmPassword" required className="text-sm font-medium text-navy-900">
               {t('fields.confirmPassword')}
             </Label>
             <PasswordInput
               id="confirmPassword"
+              required
               autoComplete="new-password"
               {...field('confirmPassword')}
               {...register('confirmPassword')}
             />
             {error('confirmPassword')}
+            {!errors.confirmPassword && <PasswordMatch password={password} confirmation={confirmation} />}
           </div>
         </div>
 
@@ -239,12 +250,16 @@ export default function RegisterPage() {
           <label className="flex cursor-pointer items-start gap-3 text-sm leading-snug text-slate-600">
             <input
               type="checkbox"
+              required
               className="mt-0.5 size-4.5 shrink-0 rounded accent-teal-600"
               aria-invalid={errors.consent ? true : undefined}
               aria-describedby={errors.consent ? 'consent-error' : undefined}
               {...register('consent')}
             />
-            <span>{t('register.consent')}</span>
+            <span>
+              {t('register.consent')}
+              <RequiredMark />
+            </span>
           </label>
           {error('consent')}
         </div>

@@ -5,7 +5,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { AuthCard, authInputClass, authSubmitClass } from '@/features/auth/components/AuthCard'
 import { Button } from '@/components/ui/button'
-import { FieldError, Input, Label } from '@/components/ui/input'
+import { FieldError, Input, Label, RequiredFieldsNote } from '@/components/ui/input'
 import { PasswordInput } from '@/components/ui/password-input'
 import { useEnrollPhoneMutation, useLoginMutation } from '@/features/auth/authApi'
 import { useSession } from '@/features/auth/useSession'
@@ -46,7 +46,13 @@ export default function LoginPage() {
       title={t(setup ? 'login.setupTitle' : 'login.title')}
       description={t(setup ? 'login.setupIntro' : 'login.subtitle')}
     >
+      {state?.passwordReset && (
+        <p role="status" className="mb-4 rounded-lg bg-success-bg p-3 text-small text-success-fg">
+          {t('recovery.done')}
+        </p>
+      )}
       <form onSubmit={handleSubmit(submit)} noValidate className="space-y-4">
+        <RequiredFieldsNote />
         {serverError && (
           <p
             role="alert"
@@ -57,11 +63,12 @@ export default function LoginPage() {
         )}
         {setup && (
           <div className="space-y-1.5">
-            <Label htmlFor="email" className="text-sm font-medium text-navy-900">
+            <Label htmlFor="email" required className="text-sm font-medium text-navy-900">
               {t('fields.email')}
             </Label>
             <Input
               id="email"
+              required
               type="email"
               autoComplete="email"
               placeholder={t('fields.emailPlaceholder')}
@@ -74,11 +81,12 @@ export default function LoginPage() {
           </div>
         )}
         <div className="space-y-1.5">
-          <Label htmlFor="phoneNumber" className="text-sm font-medium text-navy-900">
+          <Label htmlFor="phoneNumber" required className="text-sm font-medium text-navy-900">
             {t('fields.phoneNumber')}
           </Label>
           <Input
             id="phoneNumber"
+            required
             type="tel"
             autoComplete="username"
             placeholder={t('fields.phonePlaceholder')}
@@ -92,11 +100,17 @@ export default function LoginPage() {
           </FieldError>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="password" className="text-sm font-medium text-navy-900">
-            {t('fields.password')}
-          </Label>
+          <div className="flex items-baseline justify-between gap-2">
+            <Label htmlFor="password" required className="text-sm font-medium text-navy-900">
+              {t('fields.password')}
+            </Label>
+            <Link to="/forgot-password" className="text-sm font-semibold text-teal-800 hover:underline">
+              {t('recovery.link')}
+            </Link>
+          </div>
           <PasswordInput
             id="password"
+            required
             autoComplete="current-password"
             invalid={Boolean(errors.password)}
             aria-describedby={errors.password ? 'password-error' : undefined}

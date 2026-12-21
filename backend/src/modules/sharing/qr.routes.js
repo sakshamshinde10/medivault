@@ -144,7 +144,7 @@ export function qrRoutes(config, shares, sessions, now, limiter) {
         { state: 'consumed' },
       )
       if (!claimed) throw used()
-      res.json(await sessions.openQr(owner.doctorId, claimed.patientId, claimed.shareId))
+      res.json(await sessions.openQr(owner.doctorId, claimed.patientId, claimed.shareId, req.auth.version))
     }),
   )
 

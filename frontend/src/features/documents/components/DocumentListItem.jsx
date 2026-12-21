@@ -166,8 +166,17 @@ export function DocumentListItem({ document: doc }) {
         tone={documentTypeTone[doc.type]}
         action={
           <div className="col-start-2 flex items-center gap-2 justify-self-start sm:col-start-auto">
-            {status === 'failed' ? (
-              <Button variant="secondary" size="sm" loading={retrying} onClick={() => retry(doc.id)}>
+            {status === 'failed' && doc.temporary ? (
+              <Button asChild variant="secondary" size="sm">
+                <Link to={to}>{t('failed.title')}</Link>
+              </Button>
+            ) : status === 'failed' ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={retrying}
+                onClick={() => retry(doc.id)}
+              >
                 {t('actions.retry')}
               </Button>
             ) : (
@@ -184,6 +193,7 @@ export function DocumentListItem({ document: doc }) {
               className="text-conflict-fg hover:bg-conflict-bg hover:text-conflict-fg"
               aria-label={`Remove ${doc.title}`}
               onClick={() => setConfirmOpen(true)}
+              disabled={status === 'processing'}
             >
               <Trash2 className="size-4" aria-hidden="true" />
               <span className="hidden md:inline">Remove</span>
@@ -192,17 +202,19 @@ export function DocumentListItem({ document: doc }) {
         }
       >
         <span className="min-w-0">
-          <span className="block truncate text-h4 text-ink">{doc.title}</span>
-          <span className="block truncate text-small text-muted">{meta.join(' · ')}</span>
+          <span className="block truncate text-h4 text-ink">{doc.title ?? t('failed.title')}</span>
+          <span className="block truncate text-small text-muted">
+            {doc.temporary && status === 'failed'
+              ? t(`failed.reasons.${doc.failureCode}`, {
+                  defaultValue: t('failed.reasons.AI_ERROR'),
+                })
+              : meta.join(' · ')}
+          </span>
         </span>
         <DocStatus status={status} className="col-start-2 justify-self-start sm:col-start-auto" />
       </Shell>
 
-      <DeleteDocumentDialog
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        document={doc}
-      />
+      <DeleteDocumentDialog open={confirmOpen} onOpenChange={setConfirmOpen} document={doc} />
     </>
   )
 }

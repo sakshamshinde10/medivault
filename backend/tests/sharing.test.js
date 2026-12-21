@@ -36,7 +36,8 @@ async function setup() {
     phoneNumber: '9000000001',
     name: 'Dr. Rohan Kulkarni',
     email: 'dr@example.test',
-    password: 'Passw0rdOK',
+    password: 'SyntheticPatient42!',
+    confirmPassword: 'SyntheticPatient42!',
     registrationNumber: 'MH-12345',
   })
   const doctor2 = await register({
@@ -44,7 +45,8 @@ async function setup() {
     phoneNumber: '9000000002',
     name: 'Dr. Meera Rao',
     email: 'dr2@example.test',
-    password: 'Passw0rdOK',
+    password: 'SyntheticPatient42!',
+    confirmPassword: 'SyntheticPatient42!',
     registrationNumber: 'MH-67890',
   })
   const add = async (seed, headers = patient) => {
@@ -118,7 +120,7 @@ describe('redeeming and viewing', () => {
     const redeemed = await api('post', '/doctor/redeem', doctor, {
       code: `  ${s.code.toLowerCase()} `,
     })
-    expect(redeemed.body).toEqual({ shareId: s.id })
+    expect(redeemed.body).toMatchObject({ shareId: s.id, session: { shareId: s.id, status: 'active' } })
 
     const list = (await api('get', '/doctor/shares', doctor)).body
     expect(list).toEqual([
@@ -200,9 +202,11 @@ describe('time limits and revocation', () => {
     const { api, doctor, patient, clock, share, rx } = await setup()
     const s = await share({ expiresInHours: 2 })
     await api('post', '/doctor/redeem', doctor, { code: s.code })
-    clock.t = new Date(clock.t.getTime() + 2 * HOUR - 1000)
+    clock.t = new Date(clock.t.getTime() + 14 * 60_000)
     expect((await api('get', `/doctor/shares/${s.id}`, doctor)).status).toBe(200)
-    clock.t = new Date(clock.t.getTime() + 2000)
+    clock.t = new Date(clock.t.getTime() + 60_000)
+    expect((await api('get', `/doctor/shares/${s.id}`, doctor)).body.code).toBe('SESSION_EXPIRED')
+    clock.t = new Date(s.expiresAt)
     for (const url of [`/doctor/shares/${s.id}`, `/doctor/shares/${s.id}/documents/${rx}`]) {
       const res = await api('get', url, doctor)
       expect([res.status, res.body.code]).toEqual([410, 'EXPIRED'])
@@ -251,7 +255,7 @@ describe('time limits and revocation', () => {
 })
 
 describe('access log', () => {
-  it('records who did what, newest first, with the share code', async () => {
+  it('records who did what without logging the share code or document title', async () => {
     const { api, doctor, patient, share, rx } = await setup()
     const s = await share()
     await api('post', '/doctor/redeem', doctor, { code: s.code })
@@ -261,11 +265,11 @@ describe('access log', () => {
     await api('post', `/shares/${s.id}/revoke`, patient)
     const log = (await api('get', '/access-log', patient)).body
     expect(log.map((e) => e.type)).toEqual(
-      expect.arrayContaining(['created', 'opened', 'redeemed', 'revoked', 'viewedDocument']),
+      expect.arrayContaining(['created', 'opened', 'redeemed', 'codeConsumed', 'accessGranted', 'revoked', 'viewedDocument']),
     )
-    expect(log.every((e) => e.shareCode === s.code)).toBe(true)
+    expect(JSON.stringify(log)).not.toContain(s.code)
     expect(log.find((e) => e.type === 'redeemed').actor).toBe('Dr. Rohan Kulkarni')
-    expect(log.find((e) => e.type === 'viewedDocument').documentTitle).toBeTruthy()
+    expect(log.find((e) => e.type === 'viewedDocument').documentTitle).toBeUndefined()
     expect(log.find((e) => e.type === 'created').actor).toBe('patient')
   })
 

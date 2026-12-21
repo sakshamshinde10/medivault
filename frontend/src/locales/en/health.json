@@ -18,7 +18,8 @@
     "prescription": "Prescription",
     "dischargeSummary": "Discharge summary",
     "labResult": "Lab result",
-    "imaging": "Medical scan / X-ray"
+    "imaging": "Medical scan / X-ray",
+    "medicalRecord": "Medical record"
   },
   "gap": "No documents on file for {{month}}.",
   "reference": "Ref",

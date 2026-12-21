@@ -2,12 +2,12 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test'
 
 import { validProfile } from '../../backend/tests/helpers.js'
 import { randomInt } from 'node:crypto'
-export const password = 'SyntheticQA12'
+export const password = 'SyntheticQA12!'
 export async function account(request: APIRequestContext, role = 'patient', profile = true) {
   const phone = String(randomInt(9000100000, 9999999999))
   const name = 'Synthetic ' + role
   const response = await request.post('/api/v1/auth/register', {
-    data: { role, name, phoneNumber: phone, password, registrationNumber: 'QA-' + phone },
+    data: { role, name, phoneNumber: phone, password, confirmPassword: password, registrationNumber: 'QA-' + phone },
   })
   expect(response.status()).toBe(201)
   const { user, token } = await response.json()

@@ -201,7 +201,7 @@ export default function LabOrderPage() {
                 <p className="mt-3 text-small text-muted">{t('labOrders.noReports')}</p>
               ) : (
                 <>
-                  <Field id="lab-report" label={t('labOrders.report')} className="mt-3">
+                  <Field id="lab-report" required label={t('labOrders.report')} className="mt-3">
                     <Select
                       id="lab-report"
                       value={docId}

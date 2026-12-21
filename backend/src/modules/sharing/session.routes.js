@@ -24,7 +24,7 @@ export const viewingContext = (sessions) => async (req, _res, next) => {
     return runWithViewing({ session: null, error: null }, next)
   let viewing
   try {
-    const { session } = await sessions.resolve(req.auth.id, token)
+    const { session } = await sessions.resolve(req.auth.id, token, req.auth.version)
     viewing = { session, error: null }
   } catch (error) {
     viewing = { session: null, error }
@@ -43,7 +43,7 @@ export function sessionRoutes(config, sessions, redeemLimiter) {
     doctor,
     validate({ body: openBody }),
     asyncHandler(async (req, res) =>
-      res.status(201).json(await sessions.open(req.auth.id, req.body.code, req.body.method)),
+      res.status(201).json(await sessions.open(req.auth.id, req.body.code, req.auth.version)),
     ),
   )
   const params = validate({ params: z.object({ sessionId: id }) })
@@ -52,7 +52,7 @@ export function sessionRoutes(config, sessions, redeemLimiter) {
     doctor,
     params,
     asyncHandler(async (req, res) =>
-      res.json(await sessions.status(req.auth.id, token(req), req.params.sessionId)),
+      res.json(await sessions.status(req.auth.id, token(req), req.params.sessionId, req.auth.version)),
     ),
   )
   router.post(
@@ -60,7 +60,7 @@ export function sessionRoutes(config, sessions, redeemLimiter) {
     doctor,
     params,
     asyncHandler(async (req, res) =>
-      res.json(await sessions.activity(req.auth.id, token(req), req.params.sessionId)),
+      res.json(await sessions.activity(req.auth.id, token(req), req.params.sessionId, req.auth.version)),
     ),
   )
   router.post(
@@ -81,6 +81,7 @@ export function sessionRoutes(config, sessions, redeemLimiter) {
         token(req),
         req.params.sessionId,
         req.params.documentId,
+        req.auth.version,
       )
       res.set({
         'Content-Type': f.mimeType,

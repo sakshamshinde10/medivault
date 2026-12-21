@@ -16,12 +16,16 @@ export const sharingApi = baseApi.injectEndpoints({
     }),
     createShare: build.mutation({
       query: (body) => ({ url: body.token ? '/qr/approve' : '/shares', method: 'POST', body }),
-      invalidatesTags: [LIST, 'AccessLog'],
+      invalidatesTags: [LIST, 'AccessLog', 'Dashboard'],
     }),
     revokeShare: build.mutation({
       query: (shareId) => ({ url: `/shares/${shareId}/revoke`, method: 'POST' }),
       // The doctor's views of this share must refresh too, so they show it as revoked.
-      invalidatesTags: [LIST, 'AccessLog', 'DoctorShare'],
+      invalidatesTags: [LIST, 'AccessLog', 'DoctorShare', 'Dashboard'],
+    }),
+    reactivateShare: build.mutation({
+      query: (shareId) => ({ url: `/shares/${shareId}/reactivate`, method: 'POST' }),
+      invalidatesTags: [LIST, 'AccessLog', 'Dashboard'],
     }),
     getAccessLog: build.query({
       query: () => '/access-log',
@@ -36,5 +40,6 @@ export const {
   useDeclineQrMutation,
   useCreateShareMutation,
   useRevokeShareMutation,
+  useReactivateShareMutation,
   useGetAccessLogQuery,
 } = sharingApi

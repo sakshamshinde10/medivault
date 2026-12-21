@@ -41,6 +41,9 @@ const documentSchema = new mongoose.Schema(
     sha256: { type: String, required: true },
     // Transcription of the original, kept beside the interpretation.
     sourceText: { type: [String], default: [] },
+    medicalRelevance: { type: String, enum: ['medical', 'partial'] },
+    medicalReviewRequired: { type: Boolean, default: false },
+    sourcePages: { type: [Number], default: [] },
     fields: { type: [fieldSchema], default: [] },
     warnings: { type: [String], default: [] },
     model: { type: String, default: null },
@@ -56,6 +59,7 @@ const documentSchema = new mongoose.Schema(
 // A patient cannot store the exact same active file twice.
 documentSchema.index({ patientId: 1, sha256: 1 }, { unique: true })
 documentSchema.index({ patientId: 1, date: -1 })
+documentSchema.index({ patientId: 1, deletedAt: 1, createdAt: -1, _id: -1 })
 
 // Transparent AES-256-GCM envelope encryption for confidential medical fields.
 documentSchema.plugin(fieldEncryptionPlugin, {
@@ -91,11 +95,15 @@ export const DocumentAudit =
 /** Fields the patient sees. Storage details and the AI model name stay on the server. */
 export const documentJson = (doc) => ({
   id: doc._id,
-  title: doc.title ?? doc.fileName,
+  title: doc.title ?? doc.fileName ?? null,
   type: doc.type,
   facility: doc.facility,
   date: doc.date ?? doc.createdAt.toISOString().slice(0, 10),
   status: doc.status,
+  temporary: doc.temporary === true,
+  processingStage: doc.processingStage ?? null,
+  medicalRelevance: doc.medicalRelevance ?? null,
+  medicalReviewRequired: doc.medicalReviewRequired === true,
   failureCode: doc.failureCode,
   fileName: doc.fileName,
   mimeType: doc.mimeType,
@@ -103,6 +111,7 @@ export const documentJson = (doc) => ({
   language: doc.language,
   sourceText: doc.status === 'processing' || doc.status === 'failed' ? null : doc.sourceText,
   warnings: doc.warnings,
+  sourcePages: doc.sourcePages ?? [],
   fields: doc.fields.map((f) => ({
     id: f.id,
     key: f.key,
@@ -126,7 +135,10 @@ export const documentSummary = (doc) => ({
   facility: doc.facility,
   date: doc.date ?? doc.createdAt.toISOString().slice(0, 10),
   status: doc.status,
+  temporary: doc.temporary === true,
+  processingStage: doc.processingStage ?? null,
   fieldCount: doc.fields.length,
+  failureCode: doc.failureCode ?? null,
   reviewedCount: doc.fields.filter((f) => f.state !== 'extracted').length,
   pendingCount: doc.fields.filter(isPending).length,
   fileName: doc.fileName,
@@ -138,5 +150,5 @@ export const documentSummary = (doc) => ({
 export const deriveStatus = (doc) => {
   if (['processing', 'failed'].includes(doc.status)) return doc.status
   if (doc.conflictOpen) return 'conflict'
-  return doc.fields.some(isPending) ? 'needsReview' : 'confirmed'
+  return doc.medicalReviewRequired || doc.fields.some(isPending) ? 'needsReview' : 'confirmed'
 }

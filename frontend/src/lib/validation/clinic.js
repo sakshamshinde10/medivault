@@ -53,17 +53,6 @@ export const MEDICINE_FORMS = [
   'Inhaler',
 ]
 
-export const MEDICINE_ROUTES = [
-  'Oral',
-  'Topical',
-  'IV',
-  'IM',
-  'Inhaled',
-  'Sublingual',
-  'Ophthalmic',
-  'Nasal',
-]
-
 const medicineBase = {
   id: z.string().optional(),
   name: text(120).min(1, 'validation.medicineName'),
@@ -72,10 +61,8 @@ const medicineBase = {
   strength: text(40),
   form: text(40),
   dose: text(60),
-  route: text(40).optional(),
   frequency: text(80),
   duration: text(60),
-  quantity: text(40).optional(),
   instructions: text(240),
 }
 
@@ -124,10 +111,8 @@ export const blankMedicine = () => ({
   strength: '',
   form: '',
   dose: '',
-  route: '',
   frequency: '',
   duration: '',
-  quantity: '',
   instructions: '',
 })
 

@@ -25,10 +25,11 @@ export const errorHandler = (config) => (err, req, res, _next) => {
     })
   }
 
-  req.log.error({ err: error }, 'unhandled error')
+  const isAuth = req.originalUrl.startsWith('/api/v1/auth/')
+  req.log.error(isAuth ? { errorType: error?.name } : { err: error }, 'unhandled error')
   return res.status(500).json({
     message: 'Something went wrong on our side. Please try again.',
     code: 'INTERNAL',
-    ...(config.isProd ? {} : { debug: String(error?.message ?? error) }),
+    ...(config.isProd || isAuth ? {} : { debug: String(error?.message ?? error) }),
   })
 }

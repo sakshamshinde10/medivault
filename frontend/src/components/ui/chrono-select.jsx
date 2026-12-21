@@ -71,15 +71,16 @@ export function ChronoSelect({
   toYear,
   disabled = false,
   invalid = false,
+  required = false,
   clearable = true,
   className,
   'aria-describedby': ariaDescribedBy,
   'aria-label': ariaLabel,
 }) {
-  const { i18n } = useTranslation()
+  const { i18n, t } = useTranslation('common')
   const lang = i18n.language || 'en'
   const currentYear = todayParts().year
-  const maxYear = toYear ?? (parseDateValue(max)?.year ?? currentYear + 10)
+  const maxYear = toYear ?? parseDateValue(max)?.year ?? currentYear + 10
   const minYear = Math.min(fromYear, parseDateValue(min)?.year ?? fromYear)
 
   const isControlled = value !== undefined
@@ -107,7 +108,9 @@ export function ChronoSelect({
     const anchor = selected ?? maxParts ?? todayParts()
     const baseYear = Math.min(Math.max(anchor.year, minYear), maxYear)
     setView({ year: baseYear, month: anchor.month })
-    setFocusedIso(selected ? toIso(selected) : toIso({ year: baseYear, month: anchor.month, day: anchor.day }))
+    setFocusedIso(
+      selected ? toIso(selected) : toIso({ year: baseYear, month: anchor.month, day: anchor.day }),
+    )
     if (containerRef.current) {
       const rect = containerRef.current.getBoundingClientRect()
       setAlignRight(rect.left + 320 > window.innerWidth)
@@ -258,7 +261,10 @@ export function ChronoSelect({
           aria-expanded={open}
           aria-label={ariaLabel}
           aria-invalid={invalid || undefined}
-          aria-describedby={ariaDescribedBy}
+          aria-describedby={
+            [ariaDescribedBy, required && id && `${id}-required`].filter(Boolean).join(' ') ||
+            undefined
+          }
           onClick={() => (open ? setOpen(false) : openPopover())}
           className={cn(
             'flex h-11 w-full items-center gap-2.5 rounded-md border bg-surface px-3 text-left text-[15px] transition-colors md:h-10 md:text-sm',
@@ -269,10 +275,20 @@ export function ChronoSelect({
           )}
         >
           <Calendar className="size-4 shrink-0 text-teal-700" aria-hidden="true" />
-          <span className={cn('min-w-0 flex-1 truncate', displayText ? 'font-medium text-ink' : 'text-faint')}>
+          <span
+            className={cn(
+              'min-w-0 flex-1 truncate',
+              displayText ? 'font-medium text-ink' : 'text-faint',
+            )}
+          >
             {displayText ?? placeholder}
           </span>
         </button>
+        {required && id && (
+          <span id={`${id}-required`} className="sr-only">
+            {t('requiredField')}
+          </span>
+        )}
 
         {clearable && activeIso && !disabled && (
           <button

@@ -15,7 +15,7 @@ export const createBody = z.object({
 })
 const redeemBody = z.object({ code: z.string().trim().min(4).max(20) })
 
-export function shareRoutes(config, service, redeemLimiter, context) {
+export function shareRoutes(config, service, sessions, redeemLimiter, context) {
   const router = Router()
   // Per route: this router is mounted at /api/v1 and must not guard unrelated paths.
   const patient = [requireAuth(config), requireRole('patient')]
@@ -47,6 +47,14 @@ export function shareRoutes(config, service, redeemLimiter, context) {
     patient,
     asyncHandler(async (req, res) => res.json(await service.accessLog(req.auth.id))),
   )
+  router.post(
+    '/shares/:shareId/reactivate',
+    patient,
+    validate({ params: z.object({ shareId: id }) }),
+    asyncHandler(async (req, res) =>
+      res.json(await service.reactivate(req.auth.id, req.params.shareId)),
+    ),
+  )
 
   router.get(
     '/doctor/shares',
@@ -58,7 +66,10 @@ export function shareRoutes(config, service, redeemLimiter, context) {
     redeemLimiter,
     doctor,
     validate({ body: redeemBody }),
-    asyncHandler(async (req, res) => res.json(await service.redeem(req.auth.id, req.body.code))),
+    asyncHandler(async (req, res) => {
+      const result = await sessions.open(req.auth.id, req.body.code, req.auth.version)
+      res.json({ ...result, shareId: result.session.shareId })
+    }),
   )
   router.get(
     '/doctor/shares/:shareId',

@@ -58,10 +58,8 @@ const medicine = z.object({
   strength: text(40).optional(),
   form: text(40).optional(),
   dose: text(60).optional(),
-  route: text(40).optional(),
   frequency: text(80).optional(),
   duration: text(60).optional(),
-  quantity: text(40).optional(),
   instructions: text(240).optional(),
 })
 
@@ -166,7 +164,9 @@ export function doctorRoutes(config, svc, context, aiLimiter) {
     svc.identifyPatient(did(req), req.params.patientId),
   )
 
-  route('get', '/doctor/dashboard', {}, (req) => svc.dashboard(did(req)))
+  route('get', '/doctor/dashboard', { query: z.object({ view: z.literal('summary').optional() }) }, (req) =>
+    svc.dashboard(did(req), req.query.view === 'summary'),
+  )
   route('get', '/doctor/profile', {}, (req) => svc.profile(did(req)))
   route('put', '/doctor/profile', { body: profileBody }, (req) =>
     svc.updateProfile(did(req), req.body),
@@ -419,12 +419,14 @@ export function doctorRoutes(config, svc, context, aiLimiter) {
   router.get(
     '/patient/consultations',
     ...patient,
-    asyncHandler(async (req, res) => res.json(await svc.patientConsultations(req.auth.id))),
+    validate({ query: z.object({ view: z.literal('summary').optional() }) }),
+    asyncHandler(async (req, res) => res.json(await svc.patientConsultations(req.auth.id, req.query.view === 'summary'))),
   )
   router.get(
     '/patient/laboratory-tests',
     ...patient,
-    asyncHandler(async (req, res) => res.json(await svc.patientLabTests(req.auth.id))),
+    validate({ query: z.object({ view: z.literal('summary').optional() }) }),
+    asyncHandler(async (req, res) => res.json(await svc.patientLabTests(req.auth.id, req.query.view === 'summary'))),
   )
   router.get(
     '/patient/notifications',

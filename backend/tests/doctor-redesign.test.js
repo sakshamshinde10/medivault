@@ -58,7 +58,8 @@ async function setup() {
     phoneNumber: '9000000001',
     name: 'Dr. Meera Rao',
     email: 'dr.rao@example.test',
-    password: 'Passw0rdOK',
+    password: 'SyntheticPatient42!',
+    confirmPassword: 'SyntheticPatient42!',
     registrationNumber: 'MMC-2026-001',
     consent: true,
   })

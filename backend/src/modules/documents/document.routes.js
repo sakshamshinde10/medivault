@@ -5,6 +5,7 @@ import { AppError } from '../../lib/errors.js'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { validate } from '../../middleware/validate.js'
 import { MedicalDocument, documentJson, documentSummary } from './document.model.js'
+import { decryptFieldsInDoc } from '../../lib/crypto/fieldEncryption.js'
 import { docParams, fieldAction, fieldParams, listQuery } from './document.schema.js'
 
 export function documentRoutes(config, service) {
@@ -34,8 +35,15 @@ export function documentRoutes(config, service) {
         deletedAt: null,
         ...(req.query.type ? { type: req.query.type } : {}),
       }
-      const docs = await MedicalDocument.find(filter).sort({ date: -1, createdAt: -1 })
-      res.json(docs.map(documentSummary))
+      const limit = req.query.limit
+      const query = MedicalDocument.find(filter).sort({ createdAt: -1, _id: -1 }).lean()
+        .select('title type date facility status failureCode fileName mimeType size createdAt fields.state fields.value')
+      if (limit) query.limit(limit + 1)
+      // Only the facility is displayed here. Individual clinical values remain encrypted.
+      const docs = (await query).map((doc) => decryptFieldsInDoc(doc, ['facility']))
+      const pending = req.query.type ? [] : service.temporaryList(req.auth.id)
+      const ordered = [...pending, ...docs].sort((a, b) => b.createdAt - a.createdAt)
+      res.json((limit ? ordered.slice(0, limit + 1) : ordered).map(documentSummary))
     }),
   )
 
@@ -53,7 +61,8 @@ export function documentRoutes(config, service) {
     '/:documentId',
     validate({ params: docParams }),
     asyncHandler(async (req, res) => {
-      res.json(documentJson(await service.getOwned(req.auth.id, req.params.documentId)))
+      const item = service.temporary(req.auth.id, req.params.documentId)
+      res.json(documentJson(item ?? (await service.getOwned(req.auth.id, req.params.documentId))))
     }),
   )
 

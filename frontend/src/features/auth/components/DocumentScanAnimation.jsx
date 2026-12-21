@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FileText, Pause, Pill, Play, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { gsap } from '@/lib/animations/gsapConfig'
 
 function PrescriptionIllustration({ t }) {
   return (
@@ -67,11 +66,22 @@ export function DocumentScanAnimation() {
   const { t } = useTranslation('auth')
   const visual = useRef(null)
   const timeline = useRef(null)
+  const pausedByUser = useRef(false)
   const [paused, setPaused] = useState(false)
 
   useEffect(() => {
-    const media = gsap.matchMedia()
-    media.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
+    const query = window.matchMedia('(min-width: 1024px) and (prefers-reduced-motion: no-preference)')
+    let live = true
+    let loading = false
+    let media
+    const syncVisibility = () => timeline.current?.paused(document.hidden || pausedByUser.current)
+    const begin = () => {
+      if (!query.matches || loading) return
+      loading = true
+      void import('gsap').then(({ default: gsap }) => {
+        if (!live) return
+        media = gsap.matchMedia()
+        media.add(query.media, () => {
       const select = gsap.utils.selector(visual.current)
       const stage = visual.current
       const scan = select('[data-scan]')
@@ -83,12 +93,12 @@ export function DocumentScanAnimation() {
       const cycle = gsap.timeline({ repeat: -1, defaults: { ease: 'power2.out' } })
       timeline.current = cycle
       cycle
-        .set(scan, { top: '8%', opacity: 0 }, 0)
+        .set(scan, { top: '8%', y: 0, opacity: 0 }, 0)
         .fromTo(stage, { opacity: 0.35 }, { opacity: 1, duration: 0.65 }, 0)
         .fromTo(paper, { y: 9 }, { y: 0, duration: 0.8 }, 0)
         .fromTo(record, { opacity: 0.52 }, { opacity: 1, duration: 0.65 }, 2.7)
         .to(scan, { opacity: 1, duration: 0.35 }, 0.7)
-        .to(scan, { top: '92%', duration: 2.1, ease: 'sine.inOut' }, 0.85)
+        .to(scan, { y: () => scan[0].parentElement.clientHeight * 0.84, duration: 2.1, ease: 'sine.inOut' }, 0.85)
         .to(scan, { opacity: 0, duration: 0.45 }, 2.85)
         .fromTo(arrow, { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 1.3 }, 2.1)
         .fromTo(
@@ -107,20 +117,32 @@ export function DocumentScanAnimation() {
         .addLabel('complete', 5.2)
         .to(stage, { opacity: 0.35, duration: 0.65, ease: 'sine.inOut' }, 9.15)
 
-      return () => {
-        timeline.current = null
-      }
-    })
-    return () => media.revert()
+          syncVisibility()
+          return () => { timeline.current = null }
+        })
+      }).catch(() => {})
+    }
+    const frame = requestAnimationFrame(begin)
+    query.addEventListener('change', begin)
+    document.addEventListener('visibilitychange', syncVisibility)
+    return () => {
+      live = false
+      cancelAnimationFrame(frame)
+      query.removeEventListener('change', begin)
+      document.removeEventListener('visibilitychange', syncVisibility)
+      media?.revert()
+    }
   }, [])
 
   function toggleAnimation() {
     const cycle = timeline.current
     if (!cycle) return
-    if (cycle.paused()) {
+    if (pausedByUser.current) {
+      pausedByUser.current = false
       cycle.restart()
       setPaused(false)
     } else {
+      pausedByUser.current = true
       cycle.pause('complete')
       setPaused(true)
     }

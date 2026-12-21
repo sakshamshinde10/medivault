@@ -107,9 +107,12 @@ export function RedeemForm() {
       <form noValidate onSubmit={handleSubmit(onSubmit)}>
         <div className="flex flex-wrap items-start gap-2">
           <div className="min-w-56 flex-1">
-            <Label htmlFor="redeem-code">{t('scan.codeLabel')}</Label>
+            <Label htmlFor="redeem-code" required>
+              {t('scan.codeLabel')}
+            </Label>
             <Input
               id="redeem-code"
+              required
               autoComplete="off"
               autoCapitalize="characters"
               placeholder="MV-XXXX-XXXX"

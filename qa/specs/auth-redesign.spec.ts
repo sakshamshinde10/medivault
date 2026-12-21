@@ -7,10 +7,16 @@ for (const role of ['Patient', 'Doctor']) {
     await page.goto('/register')
     await page.getByText(role, { exact: true }).click()
     await expect(page.getByRole('radio', { name: new RegExp('^' + role) })).toBeChecked()
+    await expect(page.locator('label[for="phoneNumber"] [data-required-mark]')).toBeVisible()
+    await expect(page.locator('label[for="email"] [data-required-mark]')).toHaveCount(0)
+    await expect(page.locator('#email')).not.toHaveAttribute('required')
     await page.getByLabel('Full name').fill('Synthetic ' + role)
     await page.getByLabel('Phone number').fill(String(randomInt(9000100000, 9999999999)))
     if (role === 'Doctor') {
+      await expect(page.locator('label[for="registrationNumber"] [data-required-mark]')).toBeVisible()
       await page.getByLabel('Medical registration number').fill('QA-' + randomInt(10000, 99999))
+    } else {
+      await expect(page.locator('#registrationNumber')).toHaveCount(0)
     }
     await page.getByLabel('Password', { exact: true }).fill(password)
     await page.getByLabel('Confirm password').fill('Mismatch12')
@@ -38,6 +44,19 @@ test('desktop illustration animates, can be paused and survives auth navigation'
   expect(await illustration?.evaluate((el) => el.isConnected)).toBe(true)
   await expect(page.getByRole('button', { name: 'Play illustration' })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('desktop-signup.png'), fullPage: true })
+})
+
+test('recovery pages use the authentication layout and handle unavailable recovery', async ({ page }) => {
+  await page.goto('/login')
+  await page.getByRole('link', { name: 'Forgot password?' }).click()
+  await expect(page.getByRole('heading', { name: 'Forgot your password?' })).toBeVisible()
+  await page.getByLabel('Email address', { exact: true }).fill('unknown@example.test')
+  await page.getByRole('button', { name: 'Send reset link' }).click()
+  await expect(page.getByRole('alert')).toContainText('Password recovery is unavailable')
+  await page.goto('/reset-password#token=invalid')
+  await expect(page.getByRole('heading', { name: 'Create a new password' })).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('This reset link is invalid')
+  await expect(page).toHaveURL(/\/reset-password$/)
 })
 
 test('reduced motion has a static completed illustration and language switching works', async ({ page }) => {

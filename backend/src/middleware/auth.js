@@ -1,13 +1,23 @@
 import { forbidden, unauthorized } from '../lib/errors.js'
 import { verifyAccessToken } from '../lib/tokens.js'
+import { User } from '../modules/auth/user.model.js'
 
 /** Requires a valid access token. Sets req.auth = { id, role }. */
-export const requireAuth = (config) => (req, _res, next) => {
+export const requireAuth = (config, { includeUser = false } = {}) => async (req, _res, next) => {
+  if (req.auth) return next()
   const header = req.headers.authorization ?? ''
   const [scheme, token] = header.split(' ')
   if (scheme !== 'Bearer' || !token) return next(unauthorized())
   try {
-    req.auth = verifyAccessToken(config, token)
+    const claims = verifyAccessToken(config, token)
+    const fields = 'authVersion role' +
+      (includeUser ? ' name email phoneNumber patientCode registrationNumber preferences profileComplete' : '')
+    const user = await User.findById(claims.id).select(fields).lean()
+    if (!user || user.role !== claims.role || (user.authVersion ?? 0) !== claims.version) {
+      return next(unauthorized('Please sign in again.', 'AUTH_REVOKED'))
+    }
+    req.auth = claims
+    if (includeUser) req.authUser = user
     return next()
   } catch (err) {
     return next(err)

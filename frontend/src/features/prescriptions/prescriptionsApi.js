@@ -50,11 +50,11 @@ export const prescriptionsApi = baseApi.injectEndpoints({
       providesTags: ['PatientRx'],
     }),
     getPatientConsultations: build.query({
-      query: () => '/patient/consultations',
+      query: (view) => ({ url: '/patient/consultations', params: view ? { view } : undefined }),
       providesTags: ['PatientRx'],
     }),
     getPatientLabTests: build.query({
-      query: () => '/patient/laboratory-tests',
+      query: (view) => ({ url: '/patient/laboratory-tests', params: view ? { view } : undefined }),
       providesTags: ['PatientRx'],
     }),
     getPatientNotifications: build.query({

@@ -392,6 +392,22 @@ VITE_API_URL=http://localhost:4000/api/v1
 ```
 *(In production on Vercel, set `VITE_API_URL=https://medivault-api-vzo3.onrender.com/api/v1`. In production on Render, set `CORS_ORIGINS=https://medi-vaultt.vercel.app` with **no trailing slash**.)*
 
+#### Password recovery
+
+Verify a sender domain in Resend and create a sending API key. Set the following variables on the backend host. Keep the API key out of the frontend environment.
+
+```dotenv
+RESEND_API_KEY=your_sending_api_key
+PASSWORD_RESET_FROM=MedPass <reset@your-verified-domain.example>
+PASSWORD_RESET_FRONTEND_URL=https://your-frontend.example
+```
+
+Add the exact frontend origin to `CORS_ORIGINS`. Deploy the backend and Vercel frontend together so the frontend routes and password confirmation field are available. MongoDB creates the reset token, rate limit, and query indexes on startup. The reset token index has no TTL because it is on the user collection. Expiration is checked in the reset query. The rate-limit collection has its own TTL.
+
+Request a link for a synthetic account with a mailbox you control. Verify that the message arrives, the link can be used once, and a previous browser session is signed out on its next authenticated request. Accounts without a registered email cannot recover by email. Reset delivery happens in the API process, so a backend restart can interrupt a pending send. The account can request another link after cooldown.
+
+To reproduce local performance measurements, run a production build with `VITE_API_URL=/api/v1`, then run `node qa/performance.mjs`. The probe uses Chrome and an isolated MongoDB instance with synthetic accounts.
+
 ---
 
 ## 10. Local Development & Testing

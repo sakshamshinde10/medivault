@@ -44,7 +44,9 @@ const verificationLabel = (v) => {
 }
 
 const docVerification = (doc) => {
-  const present = doc.fields.filter((f) => f.state !== 'rejected' && f.value != null && f.value !== '')
+  const present = doc.fields.filter(
+    (f) => f.state !== 'rejected' && f.value != null && f.value !== '',
+  )
   if (present.length === 0) return 'ai_extracted'
   if (present.every((f) => f.state === 'confirmed')) return 'patient_confirmed'
   if (present.every((f) => f.state === 'confirmed' || f.state === 'edited')) return 'patient_edited'
@@ -182,7 +184,10 @@ export function buildEvidence({
     (domains.has('medications') && profile?.medications?.length)
   ) {
     const lines = []
-    if (profile?.bloodGroup && (domains.has('bloodGroup') || domains.has('profile') || domains.has('missingInfo'))) {
+    if (
+      profile?.bloodGroup &&
+      (domains.has('bloodGroup') || domains.has('profile') || domains.has('missingInfo'))
+    ) {
       lines.push(`Blood group: ${profile.bloodGroup}`)
     } else if (domains.has('bloodGroup') || domains.has('missingInfo')) {
       lines.push('Blood group: not recorded in profile')
@@ -229,16 +234,12 @@ export function buildEvidence({
   // Structured Lab Results (exact values, units, printed/default ranges, deltas, source doc).
   if (domains.has('labs')) {
     const requestedKeys =
-      plan.labKeys?.length > 0
-        ? plan.labKeys.filter((k) => LAB_KEYS.includes(k))
-        : LAB_KEYS
+      plan.labKeys?.length > 0 ? plan.labKeys.filter((k) => LAB_KEYS.includes(k)) : LAB_KEYS
     const allLabs = labSeries(ok, { gender: profile?.gender }).filter((l) =>
       requestedKeys.includes(l.key),
     )
     for (const lab of allLabs) {
-      const readings = plan.compareHistory
-        ? lab.readings
-        : lab.readings.slice(-2) // latest + previous for context without dumping years of data
+      const readings = plan.compareHistory ? lab.readings : lab.readings.slice(-2) // latest + previous for context without dumping years of data
       for (const r of readings) {
         const doc = byId.get(r.documentId)
         if (!doc) continue
@@ -268,7 +269,7 @@ export function buildEvidence({
           title: doc.title,
           date: doc.date,
           lineRange: line,
-          page: null,
+          page: doc.sourcePages?.[field?.line] ?? null,
           section: `lab:${lab.key}`,
           verification: vStatus,
           content: parts.join('\n'),
@@ -392,7 +393,10 @@ export function buildEvidence({
     for (const doc of visits) {
       const details = doc.fields
         .filter((f) => f.state !== 'rejected' && f.value != null && f.value !== '')
-        .map((f) => `${f.key}: ${f.value}${f.unit ? ` ${f.unit}` : ''} [${verificationLabel(verificationOf(f.state))}]`)
+        .map(
+          (f) =>
+            `${f.key}: ${f.value}${f.unit ? ` ${f.unit}` : ''} [${verificationLabel(verificationOf(f.state))}]`,
+        )
       add({
         kind: 'document',
         documentId: doc._id,
@@ -421,22 +425,27 @@ export function buildEvidence({
       `Total readable documents: ${ok.length}`,
       hasProcessing ? 'Documents currently still being processed: yes' : null,
       sorted.length > 0
-        ? `Documents: ${sorted.slice(0, 10).map((d) => `${d.title} (${d.type}, ${d.date}, status: ${d.status})`).join('; ')}`
+        ? `Documents: ${sorted
+            .slice(0, 10)
+            .map((d) => `${d.title} (${d.type}, ${d.date}, status: ${d.status})`)
+            .join('; ')}`
         : 'Documents: none uploaded yet',
       pending.length > 0
         ? `Awaiting patient confirmation: ${pending.map((d) => `${d.title} (${d.date})`).join('; ')}`
         : 'Awaiting patient confirmation: none',
       gaps.length > 0 ? `Months with no uploaded documents: ${gaps.join(', ')}` : null,
       domains.has('missingInfo')
-        ? `Missing profile/record categories: ${[
-            !profile?.bloodGroup && 'blood group',
-            !profile?.allergies?.length && 'allergies',
-            !ok.some((d) => d.type === 'bloodReport') && 'blood report / lab results',
-            !ok.some((d) => d.type === 'prescription') && 'prescription / medicines',
-            !ok.some((d) => d.type === 'dischargeSummary') && 'hospital discharge summary',
-          ]
-            .filter(Boolean)
-            .join(', ') || 'none obvious'}`
+        ? `Missing profile/record categories: ${
+            [
+              !profile?.bloodGroup && 'blood group',
+              !profile?.allergies?.length && 'allergies',
+              !ok.some((d) => d.type === 'bloodReport') && 'blood report / lab results',
+              !ok.some((d) => d.type === 'prescription') && 'prescription / medicines',
+              !ok.some((d) => d.type === 'dischargeSummary') && 'hospital discharge summary',
+            ]
+              .filter(Boolean)
+              .join(', ') || 'none obvious'
+          }`
         : null,
     ].filter(Boolean)
     add({
@@ -456,15 +465,14 @@ export function buildEvidence({
   for (const p of passages) {
     const doc = byId.get(p.documentId)
     if (!doc) continue
-    const lineMatch = /\[Lines\s+(\d+-\d+)\]/i.exec(p.content)
-    const lineRange = lineMatch ? `Lines ${lineMatch[1]}` : null
+    const lineRange = p.lineRange ?? null
     add({
       kind: 'document',
       documentId: doc._id,
       title: doc.title,
       date: doc.date,
       lineRange,
-      page: null,
+      page: p.page ?? null,
       section: `chunk:${p.id}`,
       verification: docVerification(doc),
       content: [

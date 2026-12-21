@@ -61,12 +61,13 @@ function FollowUpForm({ onOpenChange, shareId, consultationId }) {
       </DialogHeader>
       <form noValidate onSubmit={submit()} className="space-y-4">
         {!picked && (
-          <Field id="fu-patient" label={t('fields.patient')}>
+          <Field id="fu-patient" required label={t('fields.patient')}>
             <ShareSelect id="fu-patient" value={target} onChange={setTarget} />
           </Field>
         )}
         <Field
           id="fu-date"
+          required
           label={t('followUps.due')}
           error={errors.dueDate && t(errors.dueDate.message)}
         >
@@ -76,6 +77,7 @@ function FollowUpForm({ onOpenChange, shareId, consultationId }) {
             render={({ field }) => (
               <ChronoSelect
                 id="fu-date"
+                required
                 value={field.value}
                 onChange={field.onChange}
                 min={iso(0)}
@@ -87,6 +89,7 @@ function FollowUpForm({ onOpenChange, shareId, consultationId }) {
         </Field>
         <Field
           id="fu-reason"
+          required
           label={t('followUps.reason')}
           error={errors.reason && t(errors.reason.message)}
         >

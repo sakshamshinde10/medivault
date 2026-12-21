@@ -55,7 +55,7 @@ function ClinicalDocForm({ onOpenChange }) {
         <DialogDescription>{t('documents.newIntro')}</DialogDescription>
       </DialogHeader>
       <form noValidate onSubmit={submit} className="space-y-4">
-        <Field id="cd-patient" label={t('fields.patient')} error={targetError}>
+        <Field id="cd-patient" required label={t('fields.patient')} error={targetError}>
           <ShareSelect
             id="cd-patient"
             value={target}
@@ -63,7 +63,7 @@ function ClinicalDocForm({ onOpenChange }) {
             invalid={Boolean(targetError)}
           />
         </Field>
-        <Field id="cd-kind" label={t('documents.kind')}>
+        <Field id="cd-kind" required label={t('documents.kind')}>
           <Select id="cd-kind" {...register('kind')}>
             {['certificate', 'referral', 'instructions'].map((k) => (
               <option key={k} value={k}>
@@ -74,6 +74,7 @@ function ClinicalDocForm({ onOpenChange }) {
         </Field>
         <Field
           id="cd-title"
+          required
           label={t('documents.titleField')}
           error={errors.title && t(errors.title.message)}
         >
@@ -84,6 +85,7 @@ function ClinicalDocForm({ onOpenChange }) {
         </Field>
         <Field
           id="cd-body"
+          required
           label={t('documents.body')}
           error={errors.body && t(errors.body.message)}
         >

@@ -1,8 +1,5 @@
 import { createBrowserRouter } from 'react-router-dom'
 import { RootLayout } from '@/components/layout/RootLayout'
-import { AppShell } from '@/components/layout/AppShell'
-import { DoctorShell } from '@/components/layout/DoctorShell'
-import { PublicLayout } from '@/components/layout/PublicLayout'
 import { ROLES } from '@/lib/constants'
 import { GuestOnly, RequireAuth } from './guards'
 import { RequireProfile } from './RequireProfile'
@@ -32,6 +29,11 @@ import {
   HomePage,
   HowItWorksPage,
   AuthLayout,
+  AppShell,
+  DoctorShell,
+  PublicLayout,
+  ForgotPasswordPage,
+  ResetPasswordPage,
   LoginPage,
   RegisterPage,
   NotFoundPage,
@@ -72,9 +74,14 @@ export const router = createBrowserRouter([
             children: [
               { path: 'login', element: <LoginPage /> },
               { path: 'register', element: <RegisterPage /> },
+              { path: 'forgot-password', element: <ForgotPasswordPage /> },
             ],
           },
         ],
+      },
+      {
+        element: <AuthLayout />,
+        children: [{ path: 'reset-password', element: <ResetPasswordPage /> }],
       },
       {
         element: <RequireAuth role={ROLES.PATIENT} />,

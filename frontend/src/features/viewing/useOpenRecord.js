@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { viewingStarted } from './viewingSlice'
 import { useCloseSessionMutation, useOpenSessionMutation } from './viewingApi'
 
-const KNOWN = ['INVALID_CODE', 'REVOKED', 'EXPIRED', 'NO_DOCUMENTS']
+const KNOWN = ['INVALID_CODE', 'REVOKED', 'EXPIRED', 'NO_DOCUMENTS', 'CODE_USED']
 
 /** Which message to show for a failed open; unknown failures get the generic one. */
 export const openErrorKey = (error) => {

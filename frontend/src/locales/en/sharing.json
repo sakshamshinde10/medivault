@@ -61,7 +61,13 @@
     "withFlags": "with flags and gaps",
     "openedBy": "Opened by {{names}}",
     "notOpened": "Not opened by anyone yet",
-    "revoke": "Revoke access"
+    "revoke": "Revoke access",
+    "consumed": "Used",
+    "reactivated": "Reactivated",
+    "usedBy": "Used by {{name}} on {{date}}",
+    "recoveredOn": "Used again on {{date}}",
+    "sessionActive": "Doctor session active until {{date}}",
+    "sessionEnded": "Doctor session ended"
   },
   "revoke": {
     "title": "Stop sharing?",
@@ -79,14 +85,17 @@
       "created": "{{who}} created a share",
       "redeemed": "{{who}} used the share code",
       "opened": "{{who}} opened the shared records",
-      "viewedDocument": "{{who}} viewed {{title}}",
+      "viewedDocument": "{{who}} viewed a shared document",
       "revoked": "{{who}} revoked the share",
       "qrScanned": "QR sharing with {{who}}",
       "codeEntered": "{{who}} entered the share code",
       "accessGranted": "{{who}} was given viewing access",
       "accessFailed": "{{who}} tried to open the share and was refused",
       "sessionClosed": "{{who}} closed the viewing session",
-      "sessionExpired": "{{who}}'s viewing session ended automatically"
+      "sessionExpired": "{{who}}'s viewing session ended automatically",
+      "codeConsumed": "The code was marked used after {{who}} redeemed it",
+      "codeReactivated": "{{who}} reactivated the share code",
+      "reactivatedCodeRedeemed": "{{who}} used the reactivated code"
     },
     "reasons": {
       "REVOKED": "the share was revoked",
@@ -107,5 +116,16 @@
     "declined": "No records shared.",
     "success": "Selected records shared with {{name}}.",
     "error": "Check your connection and try again."
+  },
+  "recovery": {
+    "explanation": "This code has already been used. You can reactivate it within 10 minutes if your doctor loses access.",
+    "availableFor": "Reactivate available for {{time}}",
+    "redeemWithin": "Doctor can redeem for {{time}}",
+    "button": "Reactivate code",
+    "title": "Reactivate this code?",
+    "body": "Only {{name}} can use the same code again for these records. The original viewing deadline still applies.",
+    "cancel": "Keep code used",
+    "done": "Code reactivated.",
+    "failed": "This code could not be reactivated. Check the recovery time and try again."
   }
 }

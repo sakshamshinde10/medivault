@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils/cn'
+import { useTranslation } from 'react-i18next'
 
 export function Input({ className, type = 'text', invalid = false, ...props }) {
   return (
@@ -18,9 +19,23 @@ export function Input({ className, type = 'text', invalid = false, ...props }) {
   )
 }
 
-export function Label({ className, ...props }) {
+export function RequiredMark() {
   return (
-    <label className={cn('mb-1.5 block text-small font-semibold text-ink', className)} {...props} />
+    <span aria-hidden="true" data-required-mark className="ml-1 text-[#DC2626] after:content-['*']" />
+  )
+}
+
+export function RequiredFieldsNote() {
+  const { t } = useTranslation('common')
+  return <p className="text-caption text-muted">{t('requiredFields')}</p>
+}
+
+export function Label({ className, children, required, ...props }) {
+  return (
+    <label className={cn('mb-1.5 block text-small font-semibold text-ink', className)} {...props}>
+      {children}
+      {required && <RequiredMark />}
+    </label>
   )
 }
 

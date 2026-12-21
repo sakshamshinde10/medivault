@@ -4,6 +4,7 @@ import path from 'node:path'
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createLocalStorage } from '../src/lib/storage.js'
+import { Prescription } from '../src/modules/doctor/doctor.model.js'
 import { buildApp, clearDb, patientBody, useTestDb, viewingApi, validProfile } from './helpers.js'
 import {
   bloodRaw,
@@ -43,7 +44,8 @@ async function setup() {
     phoneNumber: '9000000001',
     name: 'Dr. Rohan Kulkarni',
     email: 'dr@example.test',
-    password: 'Passw0rdOK',
+    password: 'SyntheticPatient42!',
+    confirmPassword: 'SyntheticPatient42!',
     registrationNumber: 'MH-12345',
   })
   const doctor2 = await register({
@@ -51,7 +53,8 @@ async function setup() {
     phoneNumber: '9000000002',
     name: 'Dr. Meera Rao',
     email: 'dr2@example.test',
-    password: 'Passw0rdOK',
+    password: 'SyntheticPatient42!',
+    confirmPassword: 'SyntheticPatient42!',
     registrationNumber: 'MH-67890',
   })
   const api = viewingApi(app)
@@ -439,8 +442,31 @@ describe('follow-ups', () => {
     clock.t = new Date('2026-06-20T10:00:00Z')
     const list = (await api('get', '/doctor/follow-ups', doctor)).body
     expect(list[0].status).toBe('overdue')
+    const fresh = await share({ expiresInHours: 1 })
+    expect(fresh.id).not.toBe(s.id)
     const done = await api('post', `/doctor/follow-ups/${a.id}/complete`, doctor)
     expect(done.body.status).toBe('completed')
+  })
+})
+
+it('omits retired prescription fields from new drafts and preserves values on historical rows', async () => {
+  const { api, doctor, share, rxBody } = await setup()
+  const s = await share()
+  const input = rxBody()
+  const { body: draft, status } = await api('post', `/doctor/shares/${s.id}/prescriptions`, doctor, {
+    ...input, medicines: [{ ...input.medicines[0], route: 'Oral', quantity: '30 tablets' }],
+  })
+  expect(status).toBe(201)
+  expect(draft.medicines[0]).toMatchObject({ route: '', quantity: '', dose: '1 tablet' })
+  const legacy = await Prescription.findById(draft.id)
+  Object.assign(legacy.medicines[0], { route: 'Oral', quantity: '30 tablets' })
+  await legacy.save()
+  const edited = await api('patch', `/doctor/prescriptions/${draft.id}`, doctor, {
+    medicines: [{ ...input.medicines[0], id: draft.medicines[0].id, instructions: 'Example update' }],
+  })
+  expect(edited.status).toBe(200)
+  expect(edited.body.medicines[0]).toMatchObject({
+    route: 'Oral', quantity: '30 tablets', instructions: 'Example update',
   })
 })
 

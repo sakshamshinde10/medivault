@@ -48,7 +48,7 @@ describe('register', () => {
     await register()
     const u = await User.findOne({ email: 'asha@example.test' }).select('+passwordHash')
     expect(u.passwordHash).toMatch(/^\$2[aby]\$/)
-    expect(u.passwordHash).not.toContain('Passw0rdOK')
+    expect(u.passwordHash).not.toContain('SyntheticPatient42!')
   })
 
   it('normalises email case and rejects duplicates with EMAIL_TAKEN', async () => {
@@ -88,7 +88,7 @@ describe('login', () => {
   it('signs in with correct credentials', async () => {
     const res = await request(app)
       .post('/api/v1/auth/login')
-      .send({ phoneNumber: '+91 98765-43210', password: 'Passw0rdOK' })
+      .send({ phoneNumber: '+91 98765-43210', password: 'SyntheticPatient42!' })
     expect(res.status).toBe(200)
     expect(res.body.token).toBeTruthy()
   })
@@ -225,7 +225,7 @@ describe('phone enrollment and persistent login', () => {
     expect((await register({ ...doctor, phoneNumber: '9876543211' })).status).toBe(201)
     const login = await request(app)
       .post('/api/v1/auth/login')
-      .send({ phoneNumber: '9876543211', password: 'Passw0rdOK' })
+      .send({ phoneNumber: '9876543211', password: 'SyntheticPatient42!' })
     expect(login.body.user.role).toBe('doctor')
   })
 
@@ -237,7 +237,7 @@ describe('phone enrollment and persistent login', () => {
         .post('/api/v1/auth/enroll-phone')
         .send({
           email: 'ASHA@example.test',
-          password: 'Passw0rdOK',
+          password: 'SyntheticPatient42!',
           phoneNumber: '9876543211',
           ...body,
         })
@@ -251,7 +251,7 @@ describe('phone enrollment and persistent login', () => {
       (
         await request(app).post('/api/v1/auth/login').send({
           email: 'asha@example.test',
-          password: 'Passw0rdOK',
+          password: 'SyntheticPatient42!',
         })
       ).status,
     ).toBe(422)
@@ -263,7 +263,7 @@ describe('phone enrollment and persistent login', () => {
       await register()
       const login = await request(app)
         .post('/api/v1/auth/login')
-        .send({ phoneNumber: '9876543210', password: 'Passw0rdOK', stayLoggedIn })
+        .send({ phoneNumber: '9876543210', password: 'SyntheticPatient42!', stayLoggedIn })
       expect(login.status).toBe(200)
       expect(/Max-Age=/.test(cookieOf(login))).toBe(stayLoggedIn)
       const rotated = await request(app)

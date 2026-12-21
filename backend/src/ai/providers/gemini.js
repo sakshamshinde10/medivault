@@ -1,4 +1,3 @@
-import { GoogleGenAI } from '@google/genai'
 import { ProcessingError } from '../../lib/processingError.js'
 import { EXPLAIN_SYSTEM_PROMPT } from '../explain/style.js'
 import { SYSTEM_PROMPT, USER_PROMPT } from '../extraction/prompt.js'
@@ -9,13 +8,13 @@ const DEFAULT_EMBEDDING_MODEL = 'gemini-embedding-001'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const statusOf = (err) => Number(err?.status ?? err?.code ?? err?.error?.code) || 0
 
-const withTimeout = (promise, ms) =>
-  Promise.race([
-    promise,
-    new Promise((_, reject) =>
-      setTimeout(() => reject(new ProcessingError('AI_ERROR', 'timeout')), ms),
-    ),
-  ])
+const withTimeout = (promise, ms) => {
+  let timer
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new ProcessingError('AI_ERROR', 'timeout')), ms)
+  })
+  return Promise.race([promise, deadline]).finally(() => clearTimeout(timer))
+}
 
 /** Parses JSON returned by a model, stripping accidental markdown fences if present. */
 function parseJsonText(text) {
@@ -36,7 +35,9 @@ export function createGeminiProvider({ apiKey, model, tasks = {}, logger }) {
   const clientFor = (task) => {
     const key = keyFor(task)
     if (!key) throw new ProcessingError('AI_UNAVAILABLE', `missing key for ${task}`)
-    if (!clients.has(key)) clients.set(key, new GoogleGenAI({ apiKey: key }))
+    if (!clients.has(key)) {
+      clients.set(key, import('@google/genai').then(({ GoogleGenAI }) => new GoogleGenAI({ apiKey: key })))
+    }
     return clients.get(key)
   }
   const modelFor = (task) =>
@@ -115,7 +116,7 @@ export function createGeminiProvider({ apiKey, model, tasks = {}, logger }) {
     const started = Date.now()
     for (let attempt = 0; ; attempt++) {
       try {
-        const response = await withTimeout(run(clientFor(task), selectedModel), ms)
+        const response = await withTimeout(run(await clientFor(task), selectedModel), ms)
         record(task, selectedModel, Date.now() - started, response)
         return response
       } catch (err) {
@@ -150,7 +151,7 @@ export function createGeminiProvider({ apiKey, model, tasks = {}, logger }) {
 
   async function generateExtraction(parts) {
     const selectedModel = modelFor('extraction')
-    const client = clientFor('extraction')
+    const client = await clientFor('extraction')
     const started = Date.now()
     let useSchema = true
     for (let attempt = 0; ; attempt++) {

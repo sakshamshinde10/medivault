@@ -69,6 +69,8 @@ const consultationSchema = new mongoose.Schema(
   opts,
 )
 consultationSchema.index({ patientId: 1, status: 1 })
+consultationSchema.index({ doctorId: 1, visitDate: -1, createdAt: -1 })
+consultationSchema.index({ patientId: 1, status: 1, visitDate: -1, finalisedAt: -1 })
 consultationSchema.plugin(fieldEncryptionPlugin, {
   fields: [
     'complaint',
@@ -152,6 +154,8 @@ const prescriptionSchema = new mongoose.Schema(
   opts,
 )
 prescriptionSchema.index({ patientId: 1, status: 1 })
+prescriptionSchema.index({ doctorId: 1, status: 1 })
+prescriptionSchema.index({ patientId: 1, status: 1, signedAt: -1 })
 prescriptionSchema.plugin(fieldEncryptionPlugin, {
   fields: [
     'diagnosis',

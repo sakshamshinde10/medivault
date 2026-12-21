@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { lazy, Suspense, useRef } from 'react'
 import {
   Ban,
   CheckCircle2,
@@ -26,11 +26,11 @@ import { selectUser } from '@/features/auth/authSlice'
 import { displayStatus } from '@/features/documents/documentStatus'
 import { DocumentRow } from '@/features/documents/components/DocumentRow'
 import { useGetDashboardQuery } from '@/features/health/healthApi'
-import { DoctorSyncPanel } from '@/features/prescriptions/DoctorSyncPanel'
-import { useGetSharesQuery } from '@/features/sharing/sharingApi'
 import { staggerIn } from '@/lib/animations/entrance'
 import { useGsapContext } from '@/lib/animations/useGsapContext'
 import { formatDate } from '@/lib/date/format'
+
+const DoctorSyncPanel = lazy(() => import('@/features/prescriptions/DoctorSyncPanel').then((m) => ({ default: m.DoctorSyncPanel })))
 
 function ShareHero({ active }) {
   const { t } = useTranslation('patient')
@@ -138,7 +138,6 @@ export default function DashboardPage() {
   const { t, i18n } = useTranslation('patient')
   const user = useSelector(selectUser)
   const { data, isLoading, isError, refetch } = useGetDashboardQuery()
-  const { data: shares } = useGetSharesQuery()
   const ref = useRef(null)
 
   useGsapContext(ref, () => staggerIn(ref.current, '[data-block]'), [data?.counts])
@@ -146,7 +145,7 @@ export default function DashboardPage() {
   const firstName = user?.name?.replace(/^Dr\.?\s+/i, '').split(' ')[0]
   const counts = data?.counts
   const confirmed = counts ? Math.max(0, counts.documents - counts.needsReview) : 0
-  const activeShares = shares?.filter((s) => s.status === 'active').length ?? 0
+  const activeShares = data?.activeShares ?? 0
 
   return (
     <div ref={ref}>
@@ -177,7 +176,6 @@ export default function DashboardPage() {
             date={new Date().toISOString()}
           />
         )}
-        <DoctorSyncPanel />
         {isLoading && <DashboardSkeleton />}
         {isError && (
           <Card>
@@ -289,6 +287,7 @@ export default function DashboardPage() {
           </div>
         )}
       </div>
+      {data && <Suspense fallback={null}><DoctorSyncPanel /></Suspense>}
     </div>
   )
 }

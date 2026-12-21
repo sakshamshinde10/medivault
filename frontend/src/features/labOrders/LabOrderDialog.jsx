@@ -58,7 +58,7 @@ function LabOrderForm({ onOpenChange, shareId, consultationId }) {
         <DialogDescription>{t('labOrders.newIntro')}</DialogDescription>
       </DialogHeader>
       <form noValidate onSubmit={submit} className="space-y-4">
-        <Field id="lab-patient" label={t('fields.patient')} error={targetError}>
+        <Field id="lab-patient" required label={t('fields.patient')} error={targetError}>
           <ShareSelect
             id="lab-patient"
             value={target}
@@ -85,6 +85,7 @@ function LabOrderForm({ onOpenChange, shareId, consultationId }) {
                 <div className="grid flex-1 gap-2 sm:grid-cols-2">
                   <Field
                     id={`test-${i}-name`}
+                    required
                     label={t('labOrders.testName', { n: i + 1 })}
                     error={errors.tests?.[i]?.name?.message && t(errors.tests[i].name.message)}
                   >

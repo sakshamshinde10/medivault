@@ -1,6 +1,7 @@
 import { z } from 'zod'
+import { newPassword } from '../../lib/passwordPolicy.js'
 
-const email = z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address.'))
+const email = z.string().trim().max(254).toLowerCase().pipe(z.email('Enter a valid email address.'))
 
 const phoneNumber = z
   .string()
@@ -28,14 +29,13 @@ export const registerSchema = z
           .transform(() => undefined),
       ])
       .optional(),
-    password: z
-      .string()
-      .min(8, 'Use at least 8 characters.')
-      .max(128)
-      .regex(/[A-Za-z]/, 'Include a letter.')
-      .regex(/\d/, 'Include a number.'),
+    password: newPassword,
+    confirmPassword: z.string().max(72),
     registrationNumber: z.string().trim().max(40).optional(),
     // The synthetic-data acknowledgement is collected and enforced in the client; not sent.
+  })
+  .refine((v) => v.password === v.confirmPassword, {
+    path: ['confirmPassword'], message: 'validation.passwordMismatch',
   })
   .refine((v) => v.role !== 'doctor' || Boolean(v.registrationNumber), {
     path: ['registrationNumber'],
@@ -53,4 +53,14 @@ export const enrollPhoneSchema = z.object({
   phoneNumber,
   password,
   stayLoggedIn,
+})
+
+const resetToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
+export const forgotPasswordSchema = z.object({ email, language: z.enum(['en', 'hi', 'mr']).default('en') })
+export const checkResetSchema = z.object({ token: resetToken })
+export const resetPasswordSchema = checkResetSchema.extend({
+  password: newPassword,
+  confirmPassword: z.string().max(72),
+}).refine((input) => input.password === input.confirmPassword, {
+  path: ['confirmPassword'], message: 'validation.passwordMismatch',
 })

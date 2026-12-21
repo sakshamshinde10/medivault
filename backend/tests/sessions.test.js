@@ -37,7 +37,8 @@ async function setup() {
     phoneNumber: '9000000001',
     name: 'Dr. Rohan Kulkarni',
     email: 'dr@example.test',
-    password: 'Passw0rdOK',
+    password: 'SyntheticPatient42!',
+    confirmPassword: 'SyntheticPatient42!',
     registrationNumber: 'MH-12345',
   })
   const doctor2 = await register({
@@ -45,7 +46,8 @@ async function setup() {
     phoneNumber: '9000000002',
     name: 'Dr. Meera Rao',
     email: 'dr2@example.test',
-    password: 'Passw0rdOK',
+    password: 'SyntheticPatient42!',
+    confirmPassword: 'SyntheticPatient42!',
     registrationNumber: 'MH-67890',
   })
   const api = (method, url, headers, body) => {
@@ -105,7 +107,10 @@ describe('opening a viewing session', () => {
     const stored = await ViewSession.findById(body.session.id)
     expect(stored.tokenHash).not.toBe(body.token)
     expect(JSON.stringify(stored)).not.toContain(body.token)
-    expect((await Share.findById(s.id)).codeHash).toMatch(/^[0-9a-f]{64}$/)
+    const storedShare = await Share.collection.findOne({ _id: s.id })
+    expect(storedShare.codeHash).toMatch(/^[0-9a-f]{64}$/)
+    expect(storedShare.encryptedCode).toMatch(/^__enc1:/)
+    expect(JSON.stringify(storedShare)).not.toContain(s.code)
   })
 
   it('refuses things that are not MediVault codes, and unknown ones', async () => {
@@ -195,7 +200,7 @@ describe('what a session allows', () => {
 })
 
 describe('ending a session', () => {
-  it('closes for good, keeps the patient share, and needs a fresh code to reopen', async () => {
+  it('closes for good and needs explicit patient approval to recover the same code', async () => {
     const { share, open, doctor, api, view, patient, log } = await setup()
     const s = await share()
     const { body } = await open(doctor, s.code)
@@ -207,7 +212,13 @@ describe('ending a session', () => {
 
     const read = await api('get', `/doctor/shares/${s.id}`, doctor).set(h)
     expect([read.status, read.body.code]).toEqual([410, 'SESSION_ENDED'])
-    expect((await api('get', '/shares', patient)).body[0].status).toBe('active')
+    expect((await api('get', '/shares', patient)).body[0]).toMatchObject({
+      status: 'consumed', sessionStatus: 'closed', canReactivate: true,
+    })
+    expect((await open(doctor, s.code)).body.code).toBe('CODE_USED')
+    expect((await api('post', `/shares/${s.id}/reactivate`, patient)).body).toMatchObject({
+      status: 'reactivated', code: s.code,
+    })
 
     const reopened = await open(doctor, s.code)
     expect(reopened.status).toBe(201)
@@ -216,16 +227,70 @@ describe('ending a session', () => {
     expect(
       (await api('get', `/doctor/shares/${s.id}`, doctor).set(view(reopened.body.token))).status,
     ).toBe(200)
-    expect(await log()).toEqual(expect.arrayContaining(['sessionClosed', 'qrScanned']))
+    expect(await log()).toEqual(expect.arrayContaining(['sessionClosed', 'codeReactivated', 'reactivatedCodeRedeemed']))
   })
 
-  it('replaces an earlier session when the doctor opens the same record again', async () => {
-    const { share, open, doctor, api, view } = await setup()
+  it('allows one concurrent redemption, then replaces only for the same doctor on recovery', async () => {
+    const { share, open, doctor, doctor2, api, view, patient, clock } = await setup()
     const s = await share()
-    const first = (await open(doctor, s.code)).body
-    await open(doctor, s.code)
-    const res = await api('get', `/doctor/shares/${s.id}`, doctor).set(view(first.token))
-    expect(res.body.code).toBe('SESSION_ENDED')
+    const attempts = await Promise.all([open(doctor, s.code), open(doctor2, s.code)])
+    expect(attempts.map((r) => r.status).sort()).toEqual([201, 410])
+    const winner = attempts[0].status === 201 ? doctor : doctor2
+    const other = winner === doctor ? doctor2 : doctor
+    const first = attempts.find((r) => r.status === 201).body
+    expect(await ViewSession.countDocuments({ shareId: s.id, status: 'active' })).toBe(1)
+    expect((await open(winner, s.code)).body.code).toBe('CODE_USED')
+    expect((await api('get', `/doctor/shares/${s.id}`, winner).set(view(first.token))).status).toBe(200)
+    const recoveryEnd = new Date(+clock.t + 10 * MIN).toISOString()
+    clock.t = new Date(+clock.t + 5 * MIN)
+    const readShare = () => api('get', '/shares', patient)
+    const reactivate = () => api('post', `/shares/${s.id}/reactivate`, patient)
+    expect((await readShare()).body[0]).toMatchObject({ recoveryExpiresAt: recoveryEnd, status: 'consumed' })
+    const recovery = await Promise.all([reactivate(), reactivate()])
+    expect(recovery.map((r) => r.status).sort()).toEqual([200, 410])
+    expect((await readShare()).body[0]).toMatchObject({ recoveryExpiresAt: recoveryEnd, status: 'reactivated' })
+    expect((await open(other, s.code)).status).toBe(404)
+    const replacement = await open(winner, s.code)
+    expect(replacement.status).toBe(201)
+    expect(replacement.body.session.expiresAt).toBe(first.session.expiresAt)
+    expect((await api('get', `/doctor/shares/${s.id}`, winner).set(view(first.token))).body.code).toBe('SESSION_ENDED')
+    expect(await ViewSession.countDocuments({ shareId: s.id, status: 'active' })).toBe(1)
+    expect((await reactivate()).body.code).toBe('RECOVERY_UNAVAILABLE')
+    expect((await open(winner, s.code)).body.code).toBe('CODE_USED')
+  })
+
+  it('rejects reactivation after ten minutes and after revocation', async () => {
+    const { share, open, doctor, api, patient, clock } = await setup()
+    const timed = await share()
+    const revoked = await share()
+    expect((await open(doctor, timed.code)).status).toBe(201)
+    expect((await open(doctor, revoked.code)).status).toBe(201)
+    const reactivate = (id) => api('post', `/shares/${id}/reactivate`, patient)
+    expect((await reactivate(revoked.id)).status).toBe(200)
+    expect((await api('post', `/shares/${revoked.id}/revoke`, patient)).body.canReactivate).toBe(false)
+    expect((await reactivate(revoked.id)).body.code).toBe('RECOVERY_UNAVAILABLE')
+    expect((await open(doctor, revoked.code)).body.code).toBe('REVOKED')
+    clock.t = new Date(+clock.t + 10 * MIN)
+    expect((await reactivate(timed.id)).body.code).toBe('RECOVERY_UNAVAILABLE')
+  })
+
+  it('migrates existing codes without unlocking used or revoked legacy shares', async () => {
+    const { share, open, doctor, api, patient, clock } = await setup()
+    const used = await share()
+    const revoked = await share()
+    await Share.collection.updateOne({ _id: used.id }, {
+      $set: { code: used.code, grants: [{ doctorId: 'legacy_doctor', doctorName: 'Legacy Doctor', at: clock.t }] },
+      $unset: { encryptedCode: '', codeHash: '' },
+    })
+    await Share.collection.updateOne({ _id: revoked.id }, {
+      $set: { code: revoked.code, revokedAt: clock.t }, $unset: { encryptedCode: '', codeHash: '' },
+    })
+    const listed = (await api('get', '/shares', patient)).body
+    expect(listed.find((entry) => entry.id === used.id)).toMatchObject({ status: 'consumed', canReactivate: false })
+    expect(listed.find((entry) => entry.id === revoked.id).status).toBe('revoked')
+    expect((await Share.collection.findOne({ _id: used.id })).code).not.toBe(used.code)
+    expect((await open(doctor, used.code)).body.code).toBe('CODE_USED')
+    expect((await open(doctor, revoked.code)).body.code).toBe('REVOKED')
   })
 
   it('ends on the very next request after the patient revokes', async () => {

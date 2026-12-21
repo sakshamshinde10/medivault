@@ -24,6 +24,11 @@ export function profileRoutes(config) {
   const router = Router()
   router.use(requireAuth(config), requireRole('patient'))
 
+  router.get('/profile/status', asyncHandler(async (req, res) => {
+    const profile = await PatientProfile.exists({ patientId: req.auth.id })
+    res.json({ complete: Boolean(profile) })
+  }))
+
   // null (not 404) before onboarding: the frontend uses it to send new patients to the form.
   router.get(
     '/profile',
@@ -62,6 +67,7 @@ export function profileRoutes(config) {
           $set: {
             'preferences.preferredLanguage': profile.preferredLanguage,
             'preferences.accessibility': accessibility,
+            profileComplete: true,
           },
         },
       )

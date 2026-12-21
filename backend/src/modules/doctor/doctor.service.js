@@ -91,7 +91,7 @@ export function createDoctorService({ shares, external = null, ai = null, now = 
    * that share must still be active. Direct consultations (no share) only verify the doctor.
    */
   async function live(doctorId, rec) {
-    if (rec.shareId) return shares.access(doctorId, rec.shareId)
+    if (rec.shareId) return shares.accessForOwnedWrite(doctorId, rec.shareId)
     const doctor = await shares.doctorOf(doctorId)
     return { share: null, doctor }
   }
@@ -357,9 +357,10 @@ export function createDoctorService({ shares, external = null, ai = null, now = 
 
   // ---- patients & dashboard --------------------------------------------------------------
 
-  async function patients(doctorId) {
+  async function patients(doctorId, limit) {
     const [granted, consultPatients] = await Promise.all([
-      Share.find({ 'grants.doctorId': doctorId }).sort({ expiresAt: -1 }),
+      Share.find({ 'grants.doctorId': doctorId })
+        .select('patientId patientName documentIds expiresAt revokedAt').sort({ expiresAt: -1 }).lean(),
       Consultation.aggregate([
         { $match: { doctorId } },
         {
@@ -402,14 +403,15 @@ export function createDoctorService({ shares, external = null, ai = null, now = 
         byPatient.get(c._id).patientCode = c.patientCode
       }
     }
-    const ids = [...byPatient.keys()]
+    const ids = [...byPatient.keys()].slice(0, limit)
     if (ids.length > 0) {
       const users = await User.find({ _id: inIds(ids) }).select('patientCode')
       for (const u of users) {
         if (byPatient.has(u._id) && u.patientCode) byPatient.get(u._id).patientCode = u.patientCode
       }
     }
-    return [...byPatient.values()].map((p) => {
+    return ids.map((id) => {
+      const p = byPatient.get(id)
       const active = p.shares.find((s) => s.status === 'active')
       return {
         ...p,
@@ -421,8 +423,10 @@ export function createDoctorService({ shares, external = null, ai = null, now = 
     })
   }
 
-  async function dashboard(doctorId) {
+  async function dashboard(doctorId, summary = false) {
     const t = today()
+    const recentQuery = Consultation.find({ doctorId }).sort({ visitDate: -1, createdAt: -1 }).limit(5)
+    if (summary) recentQuery.select('patientName patientCode visitDate diagnosis complaint status')
     const [
       me,
       granted,
@@ -438,20 +442,20 @@ export function createDoctorService({ shares, external = null, ai = null, now = 
       allPatients,
     ] = await Promise.all([
       profile(doctorId),
-      Share.find({ 'grants.doctorId': doctorId }),
-      Consultation.find({ doctorId, visitDate: t }).sort({ createdAt: -1 }),
-      Consultation.find({ doctorId }).sort({ visitDate: -1, createdAt: -1 }).limit(5),
+      summary ? [] : Share.find({ 'grants.doctorId': doctorId }).select('expiresAt revokedAt').lean(),
+      summary ? [] : Consultation.find({ doctorId, visitDate: t }).sort({ createdAt: -1 }),
+      recentQuery,
       Consultation.countDocuments({ doctorId }),
       Prescription.countDocuments({ doctorId, status: inIds(['signed', 'superseded']) }),
-      Prescription.countDocuments({ doctorId, status: 'draft' }),
-      FollowUp.find({ doctorId, status: 'scheduled' }).sort({ dueDate: 1 }),
-      DoctorAudit.find({ doctorId }).sort({ at: -1 }).limit(8),
-      LabOrder.countDocuments({ doctorId, status: inIds(['draft', 'issued']) }),
-      DoctorAudit.distinct('patientId', { doctorId, type: 'recordOpened' }),
-      patients(doctorId),
+      summary ? 0 : Prescription.countDocuments({ doctorId, status: 'draft' }),
+      summary ? [] : FollowUp.find({ doctorId, status: 'scheduled' }).sort({ dueDate: 1 }),
+      summary ? [] : DoctorAudit.find({ doctorId }).sort({ at: -1 }).limit(8),
+      summary ? 0 : LabOrder.countDocuments({ doctorId, status: inIds(['draft', 'issued']) }),
+      summary ? [] : DoctorAudit.distinct('patientId', { doctorId, type: 'recordOpened' }),
+      patients(doctorId, 5),
     ])
     const upcoming = fups.filter((f) => f.dueDate >= t)
-    return {
+    const result = {
       doctor: {
         name: me.name,
         registrationNumber: me.registrationNumber,
@@ -475,6 +479,16 @@ export function createDoctorService({ shares, external = null, ai = null, now = 
       todaysConsultations: todaysConsults.map(consultationJson),
       upcomingFollowUps: upcoming.slice(0, 5).map(followUpJson),
       recentActivity: recent.map(auditJson),
+    }
+    if (!summary) return result
+    return {
+      doctor: result.doctor,
+      counts: { totalConsultations, totalPrescriptionsIssued },
+      recentConsultations: recentConsults.map((c) => ({
+        id: c._id, patientName: c.patientName, patientCode: c.patientCode, visitDate: c.visitDate,
+        diagnosis: c.diagnosis, complaint: c.complaint, status: c.status,
+      })),
+      recentlyAccessedPatients: result.recentlyAccessedPatients.map(({ shares: _shares, ...patient }) => patient),
     }
   }
 
@@ -851,7 +865,13 @@ export function createDoctorService({ shares, external = null, ai = null, now = 
     }
     const { medicines, laboratoryTests, ...rest } = body
     Object.assign(rx, rest)
-    if (medicines) rx.medicines = withIds(medicines)
+    if (medicines) {
+      const previous = new Map(rx.medicines.map((medicine) => [medicine.id, medicine]))
+      rx.medicines = withIds(medicines).map((medicine) => {
+        const legacy = previous.get(medicine.id)
+        return { ...medicine, route: legacy?.route, quantity: legacy?.quantity }
+      })
+    }
     if (laboratoryTests) rx.laboratoryTests = withIds(laboratoryTests)
     await rx.save()
     return prescriptionJson(rx)
@@ -943,7 +963,9 @@ export function createDoctorService({ shares, external = null, ai = null, now = 
       diagnosis: old.diagnosis,
       advice: old.advice,
       followUpDate: old.followUpDate ?? '',
-      medicines: old.medicines.map((m) => ({ ...m.toObject(), id: `i_${newId()}` })),
+      medicines: old.medicines.map((m) => ({
+        ...m.toObject(), id: `i_${newId()}`, route: '', quantity: '',
+      })),
       laboratoryTests: (old.laboratoryTests ?? []).map((t) => ({ ...t.toObject(), id: `i_${newId()}` })),
       supersedesId: old._id,
     })
@@ -1011,11 +1033,13 @@ export function createDoctorService({ shares, external = null, ai = null, now = 
   }
 
   /** Finalised consultations visible to the patient (private drafts & internal notes excluded). */
-  async function patientConsultations(patientId) {
-    const list = await Consultation.find({
+  async function patientConsultations(patientId, summary = false) {
+    const query = Consultation.find({
       patientId,
       status: 'finalised',
     }).sort({ visitDate: -1, finalisedAt: -1 })
+    if (summary) query.limit(3).select('doctorName visitDate complaint diagnosis plan finalisedAt')
+    const list = await query
     return list.map((c) => ({
       id: c._id,
       source: 'doctorEntered',
@@ -1037,18 +1061,22 @@ export function createDoctorService({ shares, external = null, ai = null, now = 
   }
 
   /** Laboratory tests requested inside signed prescriptions (plus legacy issued lab orders). */
-  async function patientLabTests(patientId) {
-    const [signedRx, legacyOrders] = await Promise.all([
-      Prescription.find({
+  async function patientLabTests(patientId, summary = false) {
+    const rxQuery = Prescription.find({
         patientId,
         status: 'signed',
         signedAt: mongoose.trusted({ $ne: null }),
-      }).sort({ signedAt: -1 }),
-      LabOrder.find({
+        ...(summary && { 'laboratoryTests.0': mongoose.trusted({ $exists: true }) }),
+      }).sort({ signedAt: -1 }).select('number signedAt doctorName laboratoryTests')
+    const legacyQuery = LabOrder.find({
         patientId,
         status: inIds(['issued', 'completed']),
-      }).sort({ issuedAt: -1 }),
-    ])
+      }).sort({ issuedAt: -1 })
+    if (summary) {
+      rxQuery.limit(5)
+      legacyQuery.limit(5).select('number issuedAt doctorName tests clinicalNote urgency status')
+    }
+    const [signedRx, legacyOrders] = await Promise.all([rxQuery, legacyQuery])
     const fromRx = signedRx.flatMap((rx) =>
       (rx.laboratoryTests ?? []).map((t) => ({
         id: `${rx._id}:${t.id}`,
@@ -1083,9 +1111,10 @@ export function createDoctorService({ shares, external = null, ai = null, now = 
         source: 'doctorEntered',
       })),
     )
-    return [...fromRx, ...fromOrders].sort((a, b) =>
+    const sorted = [...fromRx, ...fromOrders].sort((a, b) =>
       (b.requestedAt ?? '').localeCompare(a.requestedAt ?? ''),
     )
+    return summary ? sorted.slice(0, 5) : sorted
   }
 
   async function patientNotifications(patientId) {

@@ -164,10 +164,13 @@ export function AskPanel() {
         })}
         className="mt-4"
       >
-        <Label htmlFor="ask-input">{t('ask.label')}</Label>
+        <Label htmlFor="ask-input" required>
+          {t('ask.label')}
+        </Label>
         <div className="flex gap-2">
           <Input
             id="ask-input"
+            required
             autoComplete="off"
             placeholder={t('ask.placeholder')}
             invalid={Boolean(errors.question)}

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ROLES } from '@/lib/constants'
+import { matchingPasswords, newPasswordSchema } from './password'
 
 /*
  * Messages are i18n keys (namespace "auth"); components translate them.
@@ -34,20 +35,19 @@ export const registerSchema = z
     name: z.string().trim().min(2, 'validation.nameRequired'),
     phoneNumber,
     email: z.union([email, z.string().trim().length(0)]),
-    password: z
-      .string()
-      .min(8, 'validation.passwordShort')
-      .regex(/[A-Za-z]/, 'validation.passwordLetter')
-      .regex(/\d/, 'validation.passwordNumber'),
+    password: newPasswordSchema,
     confirmPassword: z.string().min(1, 'validation.confirmRequired'),
     registrationNumber: z.string().trim().optional(),
     consent: z.boolean().refine((v) => v === true, 'validation.consentRequired'),
   })
-  .refine((v) => v.password === v.confirmPassword, {
-    path: ['confirmPassword'],
-    message: 'validation.passwordMismatch',
-  })
+  .refine((v) => v.password === v.confirmPassword, matchingPasswords)
   .refine((v) => v.role !== ROLES.DOCTOR || Boolean(v.registrationNumber), {
     path: ['registrationNumber'],
     message: 'validation.registrationRequired',
   })
+
+export const forgotPasswordSchema = z.object({ email })
+export const resetPasswordSchema = z.object({
+  password: newPasswordSchema,
+  confirmPassword: z.string().min(1, 'validation.confirmRequired'),
+}).refine((v) => v.password === v.confirmPassword, matchingPasswords)

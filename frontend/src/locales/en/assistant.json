@@ -1,6 +1,6 @@
 {
   "heading": "AI assistant",
-  "subtitle": "Ask about your records or understand a report in plain language.",
+  "subtitle": "Ask me about your health, prescriptions, lab reports and medical records.",
   "disclaimer": "The assistant can explain your records or answer general health questions. Check record-based answers against the linked sources. AI can make mistakes. Ask a clinician about medical decisions.",
   "aiProcessingNotice": "Your question and relevant record details may be sent to an external AI provider to generate an answer. Use synthetic records in this prototype.",
   "error": "Something went wrong. Please try again.",
@@ -151,5 +151,6 @@
     "records": "How many documents have I uploaded?",
     "missing": "What information is missing from my records?",
     "bloodGroup": "What is my blood group?"
-  }
+  },
+  "scopeNote": "I’ve answered the healthcare part of your question. The other request is outside MedPass’s scope."
 }

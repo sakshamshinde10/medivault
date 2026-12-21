@@ -1,4 +1,5 @@
 import { combineReducers, configureStore } from '@reduxjs/toolkit'
+import { setupListeners } from '@reduxjs/toolkit/query'
 import authReducer, { loadPersistedAuth, persistAuth, signedOut } from '@/features/auth/authSlice'
 import { listenForLogout } from '@/features/auth/logoutSignal'
 import uploadQueueReducer from '@/features/documents/uploadQueueSlice'
@@ -44,6 +45,7 @@ export const store = configureStore({
     },
   },
   middleware: (getDefault) => getDefault().concat(baseApi.middleware),
+  devTools: import.meta.env.DEV,
 })
 
 // Persist credentials on change and drop cached responses when either session ends.
@@ -61,10 +63,14 @@ store.subscribe(() => {
     lastViewing = viewing
     persistViewing(viewing)
   }
-  if (signedOutHere || viewingEndedHere) store.dispatch(baseApi.util.resetApiState())
+  if (signedOutHere || viewingEndedHere) {
+    for (const query of store.dispatch(baseApi.util.getRunningQueriesThunk())) query.abort()
+    store.dispatch(baseApi.util.resetApiState())
+  }
 })
 
 if (typeof window !== 'undefined') {
+  const stopApiListeners = setupListeners(store.dispatch)
   const stopListening = listenForLogout(() => store.dispatch(signedOut()))
-  import.meta.hot?.dispose(stopListening)
+  import.meta.hot?.dispose(() => { stopListening(); stopApiListeners() })
 }

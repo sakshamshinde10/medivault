@@ -3,11 +3,13 @@ import { signedOut, tokenRefreshed } from '@/features/auth/authSlice'
 import { viewingEnded } from '@/features/viewing/viewingSlice'
 
 export const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api/v1'
+export const authTimeout = 65_000
 
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: apiUrl,
   // The refresh token is an httpOnly cookie; the browser only sends it when asked to.
   credentials: 'include',
+  timeout: 25_000,
   prepareHeaders: (headers, { getState, arg }) => {
     const { token } = getState().auth
     if (token) headers.set('Authorization', `Bearer ${token}`)
@@ -26,8 +28,8 @@ let refreshing = null
 
 async function refreshSession(api, extra) {
   const auth = api.getState().auth
-  const result = await rawBaseQuery({ url: '/auth/refresh', method: 'POST' }, api, extra)
-  if (result.data?.token && api.getState().auth === auth) {
+  const result = await rawBaseQuery({ url: '/auth/refresh', method: 'POST', timeout: authTimeout }, api, extra)
+  if (result.data?.token && result.data.user?.id === auth.user?.id && api.getState().auth === auth) {
     api.dispatch(tokenRefreshed(result.data))
     return true
   }
@@ -41,7 +43,9 @@ const realBaseQuery = async (args, api, extra) => {
   const code = result.error?.status === 401 ? result.error.data?.code : null
 
   if (code === 'TOKEN_EXPIRED') {
-    if (!auth.token || api.getState().auth !== auth) return result
+    const current = api.getState().auth
+    if (!current.token || current.user?.id !== auth.user?.id) return result
+    if (current.token !== auth.token) return rawBaseQuery(args, api, extra)
     refreshing ??= refreshSession(api, extra).finally(() => {
       refreshing = null
     })
@@ -50,7 +54,7 @@ const realBaseQuery = async (args, api, extra) => {
         result = await rawBaseQuery(args, api, extra)
       }
     } else if (api.getState().auth === auth) api.dispatch(signedOut())
-  } else if (code === 'UNAUTHENTICATED' && api.getState().auth === auth) {
+  } else if (['UNAUTHENTICATED', 'AUTH_REVOKED'].includes(code) && api.getState().auth === auth) {
     api.dispatch(signedOut())
   }
   return result

@@ -8,10 +8,12 @@ export function createSupabaseStorage({
   url,
   serviceKey,
   bucket = 'documents',
+  maxUploadBytes,
   fetchImpl = fetch,
 }) {
   const base = `${url.replace(/\/+$/, '')}/storage/v1`
   const headers = { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey }
+  let bucketReady
   // Keys are server-generated (usr_x/abc.pdf); encode each segment anyway.
   const objectUrl = (key) =>
     `${base}/object/${bucket}/${key.split('/').map(encodeURIComponent).join('/')}`
@@ -20,8 +22,11 @@ export function createSupabaseStorage({
   async function send(path, init, attempts = 3) {
     for (let i = 1; ; i++) {
       try {
-        const res = await fetchImpl(path, { ...init, headers: { ...headers, ...init?.headers } })
+        const res = await fetchImpl(path, {
+          ...init, headers: { ...headers, ...init?.headers }, signal: AbortSignal.timeout(15_000),
+        })
         if (res.status < 500 || i >= attempts) return res
+        await res.body?.cancel()
       } catch (err) {
         if (i >= attempts) throw err
       }
@@ -38,11 +43,15 @@ export function createSupabaseStorage({
     return res
   }
 
-  return {
-    /** Creates the private bucket if it does not exist. Safe to call on every start. */
-    async ensureBucket(maxBytes) {
+  async function ensureBucket(maxBytes) {
       const res = await send(`${base}/bucket/${bucket}`, {})
-      if (res.status === 200) return
+      if (res.status === 200) {
+        const details = await res.json().catch(() => null)
+        if (details?.public) throw new Error('Supabase document bucket must be private')
+        return
+      }
+      await res.body?.cancel()
+      if (res.status !== 404) throw new Error(`Could not check Supabase bucket: ${res.status}`)
       await call(
         `${base}/bucket`,
         {
@@ -57,8 +66,19 @@ export function createSupabaseStorage({
         },
         [200, 201],
       )
-    },
+  }
+  function ready() {
+    if (!maxUploadBytes) return undefined
+    bucketReady ??= ensureBucket(maxUploadBytes).catch((error) => {
+      bucketReady = undefined
+      throw error
+    })
+    return bucketReady
+  }
+  return {
+    ensureBucket,
     async put(key, buffer, contentType = 'application/octet-stream') {
+      await ready()
       await call(
         objectUrl(key),
         {
@@ -75,14 +95,17 @@ export function createSupabaseStorage({
       )
     },
     async stream(key) {
+      await ready()
       const res = await call(objectUrl(key), { method: 'GET' })
       return Readable.fromWeb(res.body)
     },
     async read(key) {
+      await ready()
       const res = await call(objectUrl(key), { method: 'GET' })
       return Buffer.from(await res.arrayBuffer())
     },
     async remove(key) {
+      await ready()
       const res = await send(objectUrl(key), { method: 'DELETE' })
       if (![200, 204, 400, 404].includes(res.status))
         throw new Error(`Supabase delete ${res.status}`)

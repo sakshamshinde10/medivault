@@ -1,14 +1,15 @@
 {
   "list": {
     "heading": "My Documents",
-    "subtitle": "Your medical records, all in one place.",
+    "subtitle": "Upload medical prescriptions, laboratory reports, discharge summaries and other healthcare-related documents.",
     "title": "Your uploaded documents",
     "empty": {
       "title": "No documents yet",
       "body": "Add a prescription, lab report or discharge summary to get started."
     },
     "remove": "Remove",
-    "dismiss": "Remove {{name}} from the list"
+    "dismiss": "Remove {{name}} from the list",
+    "loadMore": "Load more"
   },
   "upload": {
     "aiProcessingNotice": "External AI services process uploaded files to extract details. Use synthetic records in this prototype.",
@@ -98,15 +99,17 @@
     "showInDocument": "Show in document",
     "restore": "Restore",
     "restoreField": "Restore the original value of {{field}}",
-    "conflictLink": "Compare them on your timeline"
+    "conflictLink": "Compare them on your timeline",
+    "medicalReview": "Some content needs your review. Check the extracted details against the original."
   },
   "state": {
     "edited": "Edited by you",
     "rejected": "Rejected"
   },
   "processing": {
-    "title": "Reading your document…",
-    "body": "This usually takes a few seconds. You can leave this page and come back."
+    "title": "Checking medical relevance",
+    "preparing": "Preparing document for review",
+    "body": "We’re checking the document’s contents. Medical documents are extracted and prepared for review."
   },
   "notFound": {
     "title": "We couldn't find this document",
@@ -121,13 +124,15 @@
     "retry": "Try again",
     "retrying": "Trying again…",
     "reasons": {
-      "NOT_MEDICAL": "This does not look like a medical document. Please upload a prescription, lab report or discharge summary.",
+      "NOT_MEDICAL": "This document does not appear to contain relevant medical information. Please upload a prescription, laboratory report, discharge summary or another healthcare-related document.",
       "UNREADABLE": "The text was too hard to read. A clearer photo or the original PDF usually helps.",
       "AI_UNAVAILABLE": "The reading service is not available right now. Please try again later.",
       "AI_ERROR": "Something went wrong while reading this document. Please try again.",
       "INVALID_OUTPUT": "Something went wrong while reading this document. Please try again.",
-      "INTERRUPTED": "Reading was interrupted. Please try again."
-    }
+      "INTERRUPTED": "Reading was interrupted. Please try again.",
+      "UNCERTAIN_DOCUMENT": "We couldn’t be sure this is a medical document. Try uploading a clearer copy."
+    },
+    "uploadAgain": "Choose a file to upload"
   },
   "status": {
     "processing": "Processing",
