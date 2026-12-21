@@ -9,7 +9,6 @@ import { PatientProfile } from '../profile/profile.model.js'
 import { buildEvidence, buildRecordCatalog } from './evidence.js'
 import { INTENT_SYSTEM, intentSchema, scopeResponse } from './intent.js'
 import { ANSWER_SYSTEM_PROMPT, buildAnswerPrompt } from './prompt.js'
-import { computeAssistantScore } from './scoring.js'
 
 const TOP_K = 4
 const MIN_SIMILARITY = 0.35
@@ -377,7 +376,6 @@ export function createAssistantService({ ai, vectors, logger }) {
 
     const llmStart = Date.now()
     let verdict = null
-    let usedAttempt = 0
     let hint = ''
     for (let attempt = 0; attempt < 2; attempt++) {
       let rawAnswer
@@ -393,7 +391,6 @@ export function createAssistantService({ ai, vectors, logger }) {
       const check = validateAnswer({ raw: rawAnswer, sources, plan })
       if (check.ok) {
         verdict = check
-        usedAttempt = attempt
         break
       }
       hint = `\n\nCORRECTION NEEDED: ${check.reason}`
@@ -443,13 +440,6 @@ export function createAssistantService({ ai, vectors, logger }) {
                 ? 'notFound'
                 : 'text'
 
-    const evidenceScore = computeAssistantScore({
-      responseType,
-      usedSources,
-      attempt: usedAttempt,
-      uncertaintyNote: verdict.uncertaintyNote,
-    })
-
     return {
       type: responseType,
       language: plan.language,
@@ -466,7 +456,6 @@ export function createAssistantService({ ai, vectors, logger }) {
       citations,
       uncertain,
       uncertaintyNote: verdict.uncertaintyNote,
-      evidenceScore,
       suggestions: verdict.followUps,
       topic: { type: responseType },
       timing: {

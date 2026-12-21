@@ -272,7 +272,6 @@ export function buildEvidence({
           page: doc.sourcePages?.[field?.line] ?? null,
           section: `lab:${lab.key}`,
           verification: vStatus,
-          confidence: typeof field?.confidence === 'number' ? field.confidence : null,
           content: parts.join('\n'),
         })
       }
@@ -321,11 +320,7 @@ export function buildEvidence({
         const vStatus = entry.fields.every((f) => f.state === 'confirmed' || f.state === 'edited')
           ? 'patient_confirmed'
           : 'ai_extracted'
-        const fieldConfs = entry.fields
-          .map((f) => f.confidence)
-          .filter((c) => typeof c === 'number' && Number.isFinite(c))
-        const minConf = fieldConfs.length > 0 ? Math.min(...fieldConfs) : null
-        const lowConf = minConf != null && minConf < 0.7
+        const lowConf = entry.fields.some((f) => f.confidence != null && f.confidence < 0.7)
         const line = lineRef(entry.nameField.line)
         const lines = [
           `Document: ${entry.doc.title} (${entry.doc.type}, dated ${entry.doc.date}${entry.doc.facility ? `, ${entry.doc.facility}` : ''})`,
@@ -354,7 +349,6 @@ export function buildEvidence({
           page: null,
           section: `med:${norm(med.name)}`,
           verification: med.conflict?.status === 'open' ? 'conflict' : vStatus,
-          confidence: minConf,
           content: lines.join('\n'),
         })
       }
@@ -377,7 +371,6 @@ export function buildEvidence({
           page: null,
           section: `dx:${f.id}`,
           verification: vStatus,
-          confidence: typeof f.confidence === 'number' ? f.confidence : null,
           content: [
             `Document: ${doc.title} (${doc.type}, dated ${doc.date}${doc.facility ? `, ${doc.facility}` : ''})`,
             `Recorded diagnosis / condition: ${f.value}`,
@@ -482,7 +475,6 @@ export function buildEvidence({
       page: p.page ?? null,
       section: `chunk:${p.id}`,
       verification: docVerification(doc),
-      similarity: typeof p.similarity === 'number' ? p.similarity : null,
       content: [
         `Document passage from ${doc.title} (${doc.type}, dated ${doc.date}${lineRange ? `, ${lineRange}` : ''}) [${verificationLabel(docVerification(doc))}]:`,
         p.content,
