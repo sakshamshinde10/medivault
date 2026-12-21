@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { FieldError, Label } from '@/components/ui/input'
+import { FieldError, Label, RequiredMark } from '@/components/ui/input'
 import { dismissConflictSchema, resolveConflictSchema } from '@/lib/validation/timeline'
 import { formatDate } from '@/lib/date/format'
 import { cn } from '@/lib/utils/cn'
@@ -44,6 +44,7 @@ function ConflictForm({ conflict, mode, docTitles, busy, onSubmit, onCancel }) {
         <fieldset>
           <legend className="mb-2 text-small font-semibold text-ink">
             {t('dialog.choiceLegend')}
+            <RequiredMark />
           </legend>
           <div className="space-y-2">
             {options.map((option) => (
@@ -53,6 +54,7 @@ function ConflictForm({ conflict, mode, docTitles, busy, onSubmit, onCancel }) {
               >
                 <input
                   type="radio"
+                  required
                   value={option.value}
                   aria-invalid={Boolean(errors.choice) || undefined}
                   className="mt-1 size-4 accent-teal-700"
@@ -70,11 +72,12 @@ function ConflictForm({ conflict, mode, docTitles, busy, onSubmit, onCancel }) {
       )}
 
       <div>
-        <Label htmlFor="conflict-note">
+        <Label htmlFor="conflict-note" required={!resolving}>
           {resolving ? t('dialog.noteOptional') : t('dialog.noteRequired')}
         </Label>
         <textarea
           id="conflict-note"
+          required={!resolving}
           rows={3}
           aria-invalid={Boolean(errors.note) || undefined}
           aria-describedby={errors.note ? 'conflict-note-error' : undefined}

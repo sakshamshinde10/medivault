@@ -10,115 +10,102 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { openErrorKey } from '../useOpenRecord'
-import { parseShareCode } from '../shareCode'
+import { useVerifyQrMutation } from '@/features/sharing/sharingApi'
 
-const SCAN_EVERY_MS = 180
-
-/** What the browser can do: camera access and a built-in QR decoder (no library, no upload). */
-const capability = () => {
-  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return 'noCamera'
-  if (typeof window.BarcodeDetector === 'undefined') return 'noDecoder'
-  return 'ok'
-}
-
-/**
- * Live camera preview with a scanning frame. Frames are decoded on this device only; nothing
- * from the camera is stored or sent. Any failure falls back to typing the code.
- *
- * phase: starting | scanning | verifying | error | denied | unavailable | unsupported
- */
-export function QrScannerDialog({ open, onOpenChange, onCode }) {
+// Decode on the device, including browsers without BarcodeDetector.
+export function QrScannerDialog({ onOpenChange, onCode }) {
   const { t } = useTranslation('clinic')
   const videoRef = useRef(null)
   const [phase, setPhase] = useState('starting')
   const [errorKey, setErrorKey] = useState(null)
   const [attempt, setAttempt] = useState(0)
-  const handled = useRef(false)
-
+  const [verify] = useVerifyQrMutation()
   const close = useCallback(() => onOpenChange(false), [onOpenChange])
 
   useEffect(() => {
-    if (!open) return undefined
     let cancelled = false
-    let stream = null
-    let timer = null
-    const videoEl = videoRef.current
-    handled.current = false
-    const fail = (next) => !cancelled && setPhase(next)
-
-    const supported = capability()
-    if (supported !== 'ok') {
-      queueMicrotask(() => fail(supported === 'noCamera' ? 'unavailable' : 'unsupported'))
-      return undefined
+    let stream
+    let timer
+    let video
+    const stop = () => {
+      clearTimeout(timer)
+      stream?.getTracks().forEach((track) => track.stop())
+      if (video) video.srcObject = null
     }
-
     const run = async () => {
       try {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error()
         stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: 'environment' } },
           audio: false,
         })
-      } catch (error) {
-        const denied = error?.name === 'NotAllowedError' || error?.name === 'SecurityError'
-        fail(denied ? 'denied' : 'unavailable')
-        return
-      }
-      if (cancelled) return stream.getTracks().forEach((track) => track.stop())
-      const video = videoRef.current
-      if (!video) return stream.getTracks().forEach((track) => track.stop())
-      video.srcObject = stream
-      try {
+        if (cancelled || !videoRef.current) return stop()
+        video = videoRef.current
+        video.srcObject = stream
         await video.play()
-      } catch {
-        /* autoplay blocked: the user can still see nothing, so treat as unavailable */
-        return fail('unavailable')
-      }
-      setPhase('scanning')
-      setErrorKey(null)
-
-      const detector = new window.BarcodeDetector({ formats: ['qr_code'] })
-      const tick = async () => {
-        if (cancelled || handled.current) return
-        try {
-          if (video.readyState >= 2) {
-            const [hit] = await detector.detect(video)
-            if (hit?.rawValue && !handled.current) {
-              const code = parseShareCode(hit.rawValue)
-              if (!code) {
-                setErrorKey('NOT_MedPass')
-              } else {
-                handled.current = true
-                setPhase('verifying')
+        const { default: decode } = await import('jsqr')
+        if (cancelled) return
+        setPhase('scanning')
+        const canvas = document.createElement('canvas')
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })
+        const unavailable = () => {
+          stop()
+          if (!cancelled) setPhase('unavailable')
+        }
+        stream.getVideoTracks()[0]?.addEventListener('ended', unavailable, { once: true })
+        const tick = async () => {
+          if (cancelled) return
+          if (video.readyState >= 2 && video.videoWidth) {
+            const side = Math.min(video.videoWidth, video.videoHeight)
+            const size = Math.min(720, side)
+            canvas.width = canvas.height = size
+            ctx.drawImage(
+              video,
+              (video.videoWidth - side) / 2,
+              (video.videoHeight - side) / 2,
+              side,
+              side,
+              0,
+              0,
+              size,
+              size,
+            )
+            const hit = decode(ctx.getImageData(0, 0, size, size).data, size, size, {
+              inversionAttempts: 'dontInvert',
+            })
+            if (hit) {
+              const token = /^medpass:doctor:([A-Za-z0-9_-]{43})$/.exec(hit.data)?.[1]
+              if (!token) setErrorKey('QR_INVALID')
+              else {
+                stop()
                 setErrorKey(null)
-                try {
-                  await onCode(code)
-                  // On success the page navigates away; closing keeps the camera released.
-                  if (!cancelled) close()
-                } catch (error) {
-                  setErrorKey(openErrorKey(error))
+                setPhase('verifying')
+                const { data, error } = await verify(token)
+                if (cancelled) return
+                if (data) onCode({ ...data, token })
+                else {
+                  setErrorKey(error.status === 429 ? 'TOO_MANY' : (error.data?.code ?? 'GENERIC'))
                   setPhase('error')
                 }
                 return
               }
             }
           }
-        } catch {
-          /* a frame that cannot be read is skipped */
+          timer = setTimeout(() => tick().catch(unavailable), 180)
         }
-        timer = setTimeout(tick, SCAN_EVERY_MS)
+        await tick()
+      } catch (e) {
+        stop()
+        if (!cancelled)
+          setPhase(['NotAllowedError', 'SecurityError'].includes(e.name) ? 'denied' : 'unavailable')
       }
-      tick()
     }
-    run()
-
+    timer = setTimeout(run, 0)
     return () => {
       cancelled = true
-      clearTimeout(timer)
-      stream?.getTracks().forEach((track) => track.stop())
-      if (videoEl) videoEl.srcObject = null
+      stop()
     }
-  }, [open, attempt, onCode, close])
+  }, [attempt, onCode, verify])
 
   const retry = () => {
     setPhase('starting')
@@ -130,14 +117,14 @@ export function QrScannerDialog({ open, onOpenChange, onCode }) {
   const blocked = phase === 'denied' || phase === 'unavailable' || phase === 'unsupported'
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{t('scan.title')}</DialogTitle>
           <DialogDescription>{t('scan.instructions')}</DialogDescription>
         </DialogHeader>
 
-        {blocked ? (
+        {phase === 'error' ? null : blocked ? (
           <div role="alert" className="rounded-lg border border-line bg-subtle p-5 text-center">
             <CameraOff className="mx-auto size-8 text-muted" aria-hidden="true" />
             <p className="mt-3 text-body font-semibold text-ink">{t(`scan.${phase}.title`)}</p>
@@ -182,7 +169,7 @@ export function QrScannerDialog({ open, onOpenChange, onCode }) {
           {errorKey && (
             <p role="alert" className="flex items-start justify-center gap-1.5 text-conflict-fg">
               <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              {t(`scan.errors.${errorKey}`)}
+              {t(`scan.errors.${errorKey}`, { defaultValue: t('scan.errors.GENERIC') })}
             </p>
           )}
         </div>

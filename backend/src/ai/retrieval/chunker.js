@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { safeSourceText } from '../extraction/sourceSafety.js'
 
 const LINES_PER_CHUNK = 6
 
@@ -15,7 +16,7 @@ const stateLabel = (state) => {
  */
 export function chunkDocument(doc) {
   const values = doc.fields
-    .filter((f) => f.state !== 'rejected' && f.value !== null && f.value !== '')
+    .filter((f) => f.state !== 'rejected' && f.value !== null && safeSourceText(f.value))
     .map((f) => {
       const unit = f.unit ? ` ${f.unit}` : ''
       const ref = f.reference ? ` (range ${f.reference})` : ''
@@ -23,19 +24,34 @@ export function chunkDocument(doc) {
       const line = f.line >= 0 ? ` [Line ${f.line + 1}]` : ''
       return `${f.key}: ${f.value}${unit}${ref}${status}${line}`
     })
-  const head = [doc.title, doc.type, doc.facility, doc.date].filter(Boolean).join(' | ')
-  const texts = [`${head}\n${values.join('\n')}`.trim()]
-  for (let i = 0; i < doc.sourceText.length; i += LINES_PER_CHUNK) {
-    const slice = doc.sourceText.slice(i, i + LINES_PER_CHUNK)
+  const head = [doc.title, doc.type, doc.facility, doc.date]
+    .map(safeSourceText)
+    .filter(Boolean)
+    .join(' | ')
+  const texts = [{ content: `${head}\n${values.join('\n')}`.trim() }]
+  const sourceText = doc.medicalRelevance ? doc.sourceText.map(safeSourceText) : []
+  for (let i = 0; i < sourceText.length; i += LINES_PER_CHUNK) {
+    const slice = sourceText.slice(i, i + LINES_PER_CHUNK)
     const body = slice.join('\n').trim()
     if (body) {
       const startLine = i + 1
       const endLine = i + slice.length
-      texts.push(`${head} [Lines ${startLine}-${endLine}]\n${body}`)
+      const pages = doc.sourcePages?.slice(i, i + slice.length) ?? []
+      const page =
+        pages[0] && pages.length === slice.length && pages.every((p) => p === pages[0])
+          ? pages[0]
+          : null
+      texts.push({
+        content: `${head} [Lines ${startLine}-${endLine}]\n${body}`,
+        page,
+        lineRange: `Lines ${startLine}-${endLine}`,
+      })
     }
   }
   return {
-    hash: createHash('sha1').update(texts.join('\u0000')).digest('hex'),
-    chunks: texts.map((content, n) => ({ id: `${doc._id}:${n}`, content })),
+    hash: createHash('sha1')
+      .update(texts.map((t) => t.content).join('\u0000'))
+      .digest('hex'),
+    chunks: texts.map((chunk, n) => ({ id: `${doc._id}:${n}`, ...chunk })),
   }
 }

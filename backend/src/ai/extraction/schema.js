@@ -33,6 +33,11 @@ const fieldList = z.preprocess(
 
 /** What we accept from the model. It is validated here: the model is never trusted. */
 export const modelOutputSchema = z.object({
+  relevance: z.enum(['medical', 'non_medical', 'partial', 'unreadable', 'uncertain']),
+  classificationConfidence: z.number().min(0).max(1),
+  readable: z.boolean(),
+  manualReview: z.boolean(),
+  rejectionReason: text(120),
   isMedicalDocument: z.boolean(),
   documentType: z.enum([...DOCUMENT_TYPES, 'other']),
   title: text(120),
@@ -40,6 +45,7 @@ export const modelOutputSchema = z.object({
   documentDate: text(20),
   language: text(20),
   sourceLines: z.array(z.string().max(400)).max(300),
+  sourcePages: z.array(z.number().int().min(1).max(300).nullable()).max(300).default([]),
   fields: fieldList.default([]),
   warnings: z.array(z.string().max(200)).max(10).default([]),
 })
@@ -51,6 +57,14 @@ export const modelOutputSchema = z.object({
 export const modelOutputJsonSchema = {
   type: 'object',
   properties: {
+    relevance: {
+      type: 'string',
+      enum: ['medical', 'non_medical', 'partial', 'unreadable', 'uncertain'],
+    },
+    classificationConfidence: { type: 'number' },
+    readable: { type: 'boolean' },
+    manualReview: { type: 'boolean' },
+    rejectionReason: { type: 'string', nullable: true },
     isMedicalDocument: { type: 'boolean' },
     documentType: { type: 'string', enum: [...DOCUMENT_TYPES, 'other'] },
     title: { type: 'string', nullable: true },
@@ -58,6 +72,7 @@ export const modelOutputJsonSchema = {
     documentDate: { type: 'string', nullable: true },
     language: { type: 'string', nullable: true },
     sourceLines: { type: 'array', items: { type: 'string' } },
+    sourcePages: { type: 'array', items: { type: 'integer', nullable: true } },
     fields: {
       type: 'array',
       items: {
@@ -75,5 +90,14 @@ export const modelOutputJsonSchema = {
     },
     warnings: { type: 'array', items: { type: 'string' } },
   },
-  required: ['isMedicalDocument', 'documentType', 'sourceLines', 'fields'],
+  required: [
+    'relevance',
+    'classificationConfidence',
+    'readable',
+    'manualReview',
+    'isMedicalDocument',
+    'documentType',
+    'sourceLines',
+    'fields',
+  ],
 }

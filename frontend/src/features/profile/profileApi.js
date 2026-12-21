@@ -1,4 +1,5 @@
 import { baseApi } from '@/app/store/baseApi'
+import { profileCompleted } from '@/features/auth/authSlice'
 
 export const profileApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
@@ -7,12 +8,17 @@ export const profileApi = baseApi.injectEndpoints({
       transformResponse: (response) => response.profile,
       providesTags: ['Profile'],
     }),
+    getProfileStatus: build.query({
+      query: () => '/patient/profile/status',
+      transformResponse: (response) => response.complete,
+    }),
     saveProfile: build.mutation({
       query: (body) => ({ url: '/patient/profile', method: 'PUT', body }),
       // Write the saved profile straight into the cache so guards never see a gap.
       async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled
+          dispatch(profileCompleted())
           dispatch(profileApi.util.upsertQueryData('getProfile', undefined, data.profile))
           dispatch(
             profileApi.util.upsertQueryData('getPreferences', undefined, {
@@ -53,6 +59,7 @@ export const profileApi = baseApi.injectEndpoints({
 
 export const {
   useGetProfileQuery,
+  useGetProfileStatusQuery,
   useSaveProfileMutation,
   useGetPreferencesQuery,
   useUpdatePreferencesMutation,

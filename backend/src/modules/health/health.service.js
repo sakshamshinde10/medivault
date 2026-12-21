@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto'
+import mongoose from 'mongoose'
 import { explain, buildFacts, explainable } from '../../ai/explain/explain.js'
 import { AppError, badRequest, conflict as conflictError, notFound } from '../../lib/errors.js'
 import { User } from '../auth/user.model.js'
 import { Prescription } from '../doctor/doctor.model.js'
 import { MedicalDocument, deriveStatus } from '../documents/document.model.js'
 import { PatientProfile, profileJson } from '../profile/profile.model.js'
+import { Share } from '../sharing/share.model.js'
+import { decryptFieldsInDoc } from '../../lib/crypto/fieldEncryption.js'
 import { Conflict, conflictJson } from './conflict.model.js'
 import {
   conditionsFrom,
@@ -94,33 +97,41 @@ export function createHealthService({ writer, now = () => new Date() }) {
   }
 
   async function dashboard(patientId) {
-    const [all, conflicts, profile] = await Promise.all([
-      load(patientId).sort({ date: -1, createdAt: -1 }),
-      Conflict.find({ patientId }),
-      PatientProfile.findOne({ patientId }).select('gender'),
+    const [all, conflicts, profile, activeShares] = await Promise.all([
+      load(patientId).select('title type facility date status fields.key fields.value fields.unit fields.reference fields.state')
+        .sort({ date: -1, createdAt: -1 }).lean(),
+      Conflict.countDocuments({ patientId, status: 'open' }),
+      PatientProfile.findOne({ patientId }).select('gender').lean(),
+      Share.countDocuments({ patientId, revokedAt: null, expiresAt: mongoose.trusted({ $gt: now() }),
+        $or: [{ qrDoctorId: mongoose.trusted({ $ne: null }) }, { 'grants.0': mongoose.trusted({ $exists: false }) }] }),
     ])
     const docs = readable(all)
-    const hemoglobin = labSeries(docs, { gender: profile?.gender }).find(
+    const labs = docs.map((doc) => decryptFieldsInDoc(
+      { ...doc, fields: doc.fields.filter((field) => field.key === 'hemoglobin') },
+      ['fields[].value', 'fields[].unit', 'fields[].reference'],
+    ))
+    const hemoglobin = labSeries(labs, { gender: profile?.gender }).find(
       (l) => l.key === 'hemoglobin',
     )
     return {
       counts: {
         documents: docs.length,
         needsReview: docs.filter((d) => ['needsReview', 'conflict'].includes(d.status)).length,
-        conflicts: conflicts.filter((c) => c.status === 'open').length,
+        conflicts,
         gaps: findGaps(docs, now()).length,
       },
       recentDocuments: docs.slice(0, 4).map((d) => ({
         id: d._id,
         title: d.title,
         type: d.type,
-        facility: d.facility,
+        facility: decryptFieldsInDoc({ facility: d.facility }, ['facility']).facility,
         date: d.date,
         status: d.status,
         fieldCount: d.fields.length,
         reviewedCount: d.fields.filter((f) => f.state !== 'extracted').length,
       })),
       hemoglobin: hemoglobin ?? null,
+      activeShares,
     }
   }
 

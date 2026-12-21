@@ -1,7 +1,10 @@
 /** Extracted values grouped the way a patient thinks about them. Unknown keys fall under "medical". */
 export const GROUPS = [
   { id: 'details', keys: ['prescriber', 'reportDate', 'prescriptionDate', 'dischargeDate'] },
-  { id: 'medical', keys: ['diagnosis', 'medication', 'dose', 'frequency', 'followUp'] },
+  {
+    id: 'medical',
+    keys: ['diagnosis', 'modality', 'bodyPart', 'notes', 'medication', 'dose', 'frequency', 'followUp'],
+  },
   { id: 'results', keys: ['hemoglobin', 'wbc', 'platelets'] },
 ]
 

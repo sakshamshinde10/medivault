@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { EXTENSION, sniffMime } from '../../lib/fileSniff.js'
 import { AppError, conflict, notFound } from '../../lib/errors.js'
+import { prefixedId } from '../../lib/ids.js'
 import { ProcessingError } from '../../lib/processingError.js'
 import { DATE_KEYS } from '../../ai/extraction/catalog.js'
 import { parseLooseDate, plausibleDate } from '../../ai/extraction/dates.js'
@@ -8,6 +9,20 @@ import { normaliseExtraction } from '../../ai/extraction/normalise.js'
 import { DocumentAudit, MedicalDocument, deriveStatus } from './document.model.js'
 
 const MAX_DOCUMENTS = 300
+const STAGING_BYTES = 64 * 1024 * 1024
+const STATUS_TTL = 15 * 60_000
+const uploadId = prefixedId('doc')
+const failureCode = (err) => (err instanceof ProcessingError ? err.code : 'AI_ERROR')
+
+function extractedFields(result, extractor) {
+  return {
+    ...result,
+    model: extractor.model ?? extractor.name,
+    processedAt: new Date(),
+    failureCode: null,
+    status: 'needsReview',
+  }
+}
 
 export function createDocumentService({
   storage,
@@ -16,6 +31,32 @@ export function createDocumentService({
   logger,
   onChange = async () => {},
 }) {
+  const staging = new Map()
+  let stagedBytes = 0
+
+  function temporary(patientId, id) {
+    const item = staging.get(id)
+    return item?.patientId === patientId ? item : null
+  }
+
+  const temporaryList = (patientId) =>
+    [...staging.values()].filter((item) => item.patientId === patientId)
+
+  function forget(id) {
+    const item = staging.get(id)
+    if (!item) return
+    clearTimeout(item.timer)
+    staging.delete(id)
+  }
+
+  async function sync(patientId) {
+    try {
+      await onChange(patientId)
+    } catch {
+      logger?.warn('document post-processing sync failed')
+    }
+  }
+
   /** Reads the stored file, asks the model, saves the result. Never throws: it records failure. */
   async function process(documentId) {
     const doc = await MedicalDocument.findById(documentId)
@@ -24,34 +65,15 @@ export function createDocumentService({
       const buffer = await storage.read(doc.fileKey)
       const raw = await extractor.extract({ buffer, mimeType: doc.mimeType })
       const result = normaliseExtraction(raw, { uploadedAt: doc.createdAt })
-      Object.assign(doc, {
-        type: result.type,
-        title: result.title,
-        facility: result.facility,
-        date: result.date,
-        language: result.language,
-        sourceText: result.sourceText,
-        fields: result.fields,
-        warnings: result.warnings,
-        model: extractor.model ?? extractor.name,
-        processedAt: new Date(),
-        failureCode: null,
-        status: 'needsReview',
-      })
+      Object.assign(doc, extractedFields(result, extractor))
       doc.status = deriveStatus(doc)
     } catch (err) {
-      const code = err instanceof ProcessingError ? err.code : 'AI_ERROR'
-      if (!(err instanceof ProcessingError))
-        logger?.error({ err: err.message }, 'processing crashed')
-      logger?.warn({ documentId, code }, 'document processing failed')
+      const code = failureCode(err)
+      logger?.warn({ documentId, code }, 'legacy document processing failed')
       Object.assign(doc, { status: 'failed', failureCode: code })
     }
     await doc.save()
-    try {
-      await onChange(doc.patientId)
-    } catch (err) {
-      logger?.warn({ documentId, err: err.message }, 'post-processing sync failed')
-    }
+    await sync(doc.patientId)
   }
 
   const enqueue = (documentId) => queue.add(() => process(documentId))
@@ -65,47 +87,103 @@ export function createDocumentService({
       throw new AppError(409, 'You have reached the document limit.', 'DOCUMENT_LIMIT')
     }
     const sha256 = createHash('sha256').update(file.buffer).digest('hex')
-    const existing = await MedicalDocument.findOne({ patientId, sha256, deletedAt: null }).select('_id')
+    const existing = await MedicalDocument.findOne({ patientId, sha256, deletedAt: null }).select(
+      '_id',
+    )
     if (existing) {
       throw new AppError(409, 'This file is already in your records.', 'DUPLICATE', {
         documentId: existing._id,
       })
     }
 
-    const fileKey = `${patientId}/${randomBytes(12).toString('hex')}.${EXTENSION[mimeType]}`
-    await storage.put(fileKey, file.buffer, mimeType)
-    let doc
-    try {
-      doc = await MedicalDocument.create({
-        patientId,
-        fileKey,
-        fileName: String(file.originalname ?? 'document').slice(-120),
-        mimeType,
-        size: file.buffer.length,
-        sha256,
+    const pending = temporaryList(patientId).filter((item) => item.status === 'processing')
+    const duplicate = pending.find((item) => item.sha256 === sha256)
+    if (duplicate)
+      throw new AppError(409, 'This file is already being checked.', 'DUPLICATE', {
+        documentId: duplicate._id,
       })
-    } catch (err) {
-      // Avoid orphaned files in persistent storage when the database write fails.
-      await storage.remove(fileKey).catch((cleanErr) => {
-        logger?.warn({ fileKey, err: cleanErr.message }, 'orphan file cleanup failed')
-      })
-      if (err?.code === 11000) {
-        const dup = await MedicalDocument.findOne({ patientId, sha256 }).select('_id')
-        throw new AppError(409, 'This file is already in your records.', 'DUPLICATE', {
-          ...(dup ? { documentId: dup._id } : {}),
-        })
-      }
-      throw err
+    if (
+      pending.length >= 4 ||
+      staging.size >= 1000 ||
+      stagedBytes + file.buffer.length > STAGING_BYTES
+    ) {
+      throw new AppError(
+        429,
+        'Document processing is busy. Please try again shortly.',
+        'UPLOAD_BUSY',
+      )
     }
-    await DocumentAudit.create({
+    const item = {
+      _id: uploadId(),
       patientId,
-      documentId: doc._id,
-      action: 'uploaded',
-      title: doc.fileName,
+      mimeType,
+      size: file.buffer.length,
       sha256,
-    }).catch((err) => logger?.warn({ err: err.message }, 'document upload audit failed'))
-    enqueue(doc._id)
-    return doc
+      fileName: String(file.originalname ?? 'document').slice(-120),
+      status: 'processing',
+      processingStage: 'checking',
+      temporary: true,
+      createdAt: new Date(),
+      fields: [],
+      warnings: [],
+    }
+    const buffer = file.buffer
+    stagedBytes += buffer.length
+    staging.set(item._id, item)
+    queue.add(async () => {
+      let fileKey
+      let persisted = false
+      try {
+        const raw = await extractor.extract({ buffer, mimeType })
+        const result = normaliseExtraction(raw, { uploadedAt: item.createdAt })
+        item.processingStage = 'preparing'
+        fileKey = `${patientId}/${randomBytes(12).toString('hex')}.${EXTENSION[mimeType]}`
+        await storage.put(fileKey, buffer, mimeType)
+        const doc = new MedicalDocument({
+          _id: item._id,
+          patientId,
+          fileKey,
+          fileName: item.fileName,
+          mimeType,
+          size: item.size,
+          sha256,
+          ...extractedFields(result, extractor),
+        })
+        doc.status = deriveStatus(doc)
+        await doc.save()
+        persisted = true
+        forget(item._id)
+        await DocumentAudit.create({
+          patientId,
+          documentId: doc._id,
+          action: 'uploaded',
+          title: doc.fileName,
+          sha256,
+        }).catch(() => logger?.warn('document upload audit failed'))
+        await sync(patientId)
+      } catch (err) {
+        if (fileKey && !persisted)
+          await storage
+            .remove(fileKey)
+            .catch(() => logger?.warn('upload rollback storage cleanup failed'))
+        const code = err?.code === 11000 ? 'DUPLICATE' : failureCode(err)
+        logger?.warn({ documentId: item._id, code }, 'document intake did not complete')
+        // Keep only short-lived generic status. The original, filename and extracted data are discarded.
+        Object.assign(item, {
+          status: 'failed',
+          failureCode: code,
+          fileName: null,
+          sha256: null,
+          size: 0,
+        })
+        item.timer = setTimeout(() => forget(item._id), STATUS_TTL)
+        item.timer.unref()
+      } finally {
+        stagedBytes -= buffer.length
+        buffer.fill(0)
+      }
+    })
+    return item
   }
 
   async function getOwned(patientId, documentId) {
@@ -116,6 +194,8 @@ export function createDocumentService({
   }
 
   async function updateField(patientId, documentId, fieldId, body) {
+    if (temporary(patientId, documentId))
+      throw conflict('This document is not available for review.', 'NOT_READY')
     const doc = await getOwned(patientId, documentId)
     if (doc.status === 'processing' || doc.status === 'failed') {
       throw conflict('This document has not been read yet.', 'NOT_READY')
@@ -146,10 +226,13 @@ export function createDocumentService({
 
   /** Confirms every value that was found. Values that were not found stay as "not available". */
   async function confirmAll(patientId, documentId) {
+    if (temporary(patientId, documentId))
+      throw conflict('This document is not available for review.', 'NOT_READY')
     const doc = await getOwned(patientId, documentId)
     if (doc.status === 'processing' || doc.status === 'failed') {
       throw conflict('This document has not been read yet.', 'NOT_READY')
     }
+    doc.medicalReviewRequired = false
     for (const f of doc.fields) {
       if (f.state === 'extracted' && f.value != null) f.state = 'confirmed'
     }
@@ -160,6 +243,8 @@ export function createDocumentService({
   }
 
   async function retry(patientId, documentId) {
+    if (temporary(patientId, documentId))
+      throw conflict('Please upload the file again.', 'UPLOAD_AGAIN')
     const doc = await getOwned(patientId, documentId)
     if (doc.status !== 'failed')
       throw conflict('This document does not need another try.', 'NOT_FAILED')
@@ -171,6 +256,13 @@ export function createDocumentService({
   }
 
   async function remove(patientId, documentId) {
+    const item = temporary(patientId, documentId)
+    if (item) {
+      if (item.status === 'processing')
+        throw conflict('Wait for the document check to finish.', 'NOT_READY')
+      forget(documentId)
+      return
+    }
     const doc = await getOwned(patientId, documentId)
     const deletedAt = new Date()
     const originalSha256 = doc.originalSha256 ?? doc.sha256
@@ -212,6 +304,8 @@ export function createDocumentService({
 
   return {
     upload,
+    temporary,
+    temporaryList,
     stream,
     getOwned,
     updateField,

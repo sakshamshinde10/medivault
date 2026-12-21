@@ -42,10 +42,11 @@ const schema = z
     ENCRYPTION_KEY_ID: z.string().default('v1'),
     ENCRYPTION_PREVIOUS_KEYS: optional(z.string()),
     ACCESS_TOKEN_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
-    SESSION_IDLE_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
-    SESSION_MAX_MINUTES: z.coerce.number().int().min(1).max(480).default(60),
     REFRESH_TOKEN_DAYS: z.coerce.number().int().min(1).max(90).default(14),
     BCRYPT_COST: z.coerce.number().int().min(4).max(14).optional(),
+    RESEND_API_KEY: optional(z.string().min(1)),
+    PASSWORD_RESET_FROM: optional(z.string().max(254)),
+    PASSWORD_RESET_FRONTEND_URL: optional(z.url()),
   })
   // The signing secret is mandatory everywhere except automated tests.
   .refine((v) => v.NODE_ENV === 'test' || v.JWT_ACCESS_SECRET, {
@@ -54,6 +55,21 @@ const schema = z
   })
   // Production must be fully configured: no local-disk uploads (hosts wipe them), no http origins.
   .superRefine((v, ctx) => {
+    const recovery = [v.RESEND_API_KEY, v.PASSWORD_RESET_FROM, v.PASSWORD_RESET_FRONTEND_URL]
+    if (recovery.some(Boolean)) {
+      if (!recovery.every(Boolean)) {
+        ctx.addIssue({ code: 'custom', path: ['PASSWORD_RESET_FRONTEND_URL'], message: 'Set RESEND_API_KEY, PASSWORD_RESET_FROM, and PASSWORD_RESET_FRONTEND_URL together.' })
+      }
+      if (URL.canParse(v.PASSWORD_RESET_FRONTEND_URL)) {
+        const site = new URL(v.PASSWORD_RESET_FRONTEND_URL)
+        const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(site.hostname)
+        const allowed = v.CORS_ORIGINS.split(',').map((origin) => origin.trim()).includes(site.origin)
+        if (!allowed || site.username || site.password ||
+            (site.protocol !== 'https:' && !(site.protocol === 'http:' && loopback && v.NODE_ENV !== 'production'))) {
+          ctx.addIssue({ code: 'custom', path: ['PASSWORD_RESET_FRONTEND_URL'], message: 'Use a trusted CORS origin with HTTPS (local HTTP is allowed in development).' })
+        }
+      }
+    }
     if (v.NODE_ENV !== 'production') return
     const need = (ok, path, message) =>
       ok || ctx.addIssue({ code: 'custom', path: [path], message })
@@ -85,6 +101,9 @@ export function loadConfig(source = process.env) {
     isTest: env.NODE_ENV === 'test',
     port: env.PORT,
     logLevel: env.LOG_LEVEL,
+    passwordReset: env.RESEND_API_KEY ? Object.freeze({
+      apiKey: env.RESEND_API_KEY, from: env.PASSWORD_RESET_FROM, frontendUrl: env.PASSWORD_RESET_FRONTEND_URL,
+    }) : null,
     corsOrigins: env.CORS_ORIGINS.split(',')
       .map((s) => s.trim())
       .filter(Boolean),
@@ -115,10 +134,6 @@ export function loadConfig(source = process.env) {
       bucket: env.SUPABASE_BUCKET,
     },
     maxUploadBytes: env.MAX_UPLOAD_MB * 1024 * 1024,
-    viewing: Object.freeze({
-      idleSeconds: env.SESSION_IDLE_MINUTES * 60,
-      maxSeconds: env.SESSION_MAX_MINUTES * 60,
-    }),
     auth: Object.freeze({
       accessSecret: env.JWT_ACCESS_SECRET ?? 'test-only-secret-test-only-secret-0000',
       accessTtlSeconds: env.ACCESS_TOKEN_MINUTES * 60,

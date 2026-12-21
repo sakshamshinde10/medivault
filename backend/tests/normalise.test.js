@@ -60,8 +60,7 @@ describe('normaliseExtraction', () => {
     const raw = bloodRaw()
     raw.fields[1].value = '13.9' // the page says 10.2
     const result = normaliseExtraction(raw, { uploadedAt: NOW })
-    expect(result.fields[1]).toMatchObject({ value: '13.9', line: -1 })
-    expect(result.fields[1].confidence).toBeLessThanOrEqual(0.5)
+    expect(result.fields[1]).toMatchObject({ value: null, line: -1, confidence: 0 })
     expect(result.warnings).toContain('NOT_IN_SOURCE:hemoglobin')
   })
 

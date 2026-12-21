@@ -7,6 +7,7 @@ import { Conflict } from '../health/conflict.model.js'
 import { labReference, parseRange, positionOf, readable } from '../health/derive.js'
 import { PatientProfile } from '../profile/profile.model.js'
 import { buildEvidence, buildRecordCatalog } from './evidence.js'
+import { INTENT_SYSTEM, intentSchema, scopeResponse } from './intent.js'
 import { ANSWER_SYSTEM_PROMPT, buildAnswerPrompt } from './prompt.js'
 import { computeAssistantScore } from './scoring.js'
 
@@ -14,48 +15,19 @@ const TOP_K = 4
 const MIN_SIMILARITY = 0.35
 const ALLOWED_LANGS = new Set(['en', 'hi', 'mr'])
 
-// Lightweight retrieval-scope hints (ONLY chooses which DB slices / vector search to load —
-// NEVER generates answers or templates; Gemini always produces every response dynamically).
-const URGENT_HINT =
-  /chest pain|can.?t breathe|cannot breathe|difficulty breathing|short(ness)? of breath|unconscious|severe bleeding|heart attack|stroke|seizure|suicid|overdose|सीने में दर्द|सांस (लेने|नहीं)|छातीत दुखत|श्वास घेता/i
-const GENERAL_HINT =
-  /^(what is|what are|what causes|why does|why do|how do|how can|how to|is it normal|can i|should i|symptoms of|treatment for|cure for|क्या है|कैसे|क्यों|म्हणजे काय|कसे|का होते)/i
-const PERSONAL_HINT =
-  /\b(my|mine|me|i|latest|previous|earlier|last|compare|report|result|reading|prescri|uploaded|record|document)\b|मेरा|मेरी|मेरे|माझ|मला|मी|रिपोर्ट|अहवाल/i
-const HI_SCRIPT = /[\u0900-\u097F]/
-const MR_WORDS = /आहे|माझ|तुमच|अहवाल|कागदपत्र|औषध|कसे|काही/
-
-function detectLanguage(question, preferredLanguage) {
-  if (HI_SCRIPT.test(question)) return MR_WORDS.test(question) ? 'mr' : preferredLanguage === 'mr' ? 'mr' : 'hi'
-  return preferredLanguage
-}
-
-function planRetrieval(question, history, preferredLanguage) {
-  const q = String(question ?? '')
-  const language = detectLanguage(q, preferredLanguage)
-  const urgentWarning = URGENT_HINT.test(q)
-  const isGeneral = GENERAL_HINT.test(q.trim()) && !PERSONAL_HINT.test(q)
-  if (isGeneral) {
-    return {
-      kind: 'general_education',
-      language,
-      domains: [],
-      labKeys: [],
-      medicationTerms: [],
-      compareHistory: false,
-      needsVectorSearch: false,
-      searchQuery: '',
-      urgentWarning,
-    }
-  }
-
-  const allText = `${q} ${history.slice(-2).map((h) => h.text).join(' ')}`.toLowerCase()
+// Retrieval hints refine evidence selection after the semantic intent check.
+function planRetrieval(question) {
+  const allText = question.toLowerCase()
   const domains = new Set()
   const labKeys = []
 
   if (/blood\s*group|blood\s*type|ब्लड ग्रुप|रक्त ?गट|रक्त ?समूह/.test(allText)) domains.add('bloodGroup')
   if (/allerg|एलर्जी|ॲलर्जी|अलर्जी|ऍलर्जी/.test(allText)) domains.add('allergies')
-  if (/hb|ha?emoglobin|wbc|white blood|platelet|blood\s*report|cbc|lab|test|हीमोग्लोबिन|हिमोग्लोबिन|प्लेटलेट/.test(allText)) {
+  if (
+    /hb|ha?emoglobin|wbc|white blood|platelet|blood\s*report|cbc|lab|test|हीमोग्लोबिन|हिमोग्लोबिन|प्लेटलेट/.test(
+      allText,
+    )
+  ) {
     domains.add('labs')
     if (/hb|ha?emoglobin|हीमोग्लोबिन|हिमोग्लोबिन/.test(allText)) labKeys.push('hemoglobin')
     if (/wbc|white blood/.test(allText)) labKeys.push('wbc')
@@ -68,11 +40,16 @@ function planRetrieval(question, history, preferredLanguage) {
     domains.add('conflicts')
     domains.add('medications')
   }
-  if (/diagnos|condition|diabet|sugar|anaemi|anemi|निदान|आजार|बीमारी/.test(allText)) domains.add('conditions')
+  if (/diagnos|condition|diabet|sugar|anaemi|anemi|निदान|आजार|बीमारी/.test(allText))
+    domains.add('conditions')
   if (/hospital|admit|discharge|surgery|visit|अस्पताल|डिस्चार्ज|रुग्णालय/.test(allText)) {
     domains.add('hospitalVisits')
   }
-  if (/how many|uploaded|documents?|files?|records?|pending|confirm|missing|incomplete|gap/.test(allText)) {
+  if (
+    /how many|uploaded|documents?|files?|records?|pending|confirm|missing|incomplete|gap/.test(
+      allText,
+    )
+  ) {
     domains.add('documents')
     domains.add('missingInfo')
   }
@@ -85,22 +62,19 @@ function planRetrieval(question, history, preferredLanguage) {
     domains.add('documents')
   }
 
-  const compareHistory = /compar|previous|earlier|before|trend|better|worse|change|पिछ|तुलना|पूर्वी|आधी/.test(allText)
+  const compareHistory =
+    /compar|previous|earlier|before|trend|better|worse|change|पिछ|तुलना|पूर्वी|आधी/.test(allText)
   // Skip expensive embedding calls only for pure blood-group / allergies lookups.
   const profileOnly =
     domains.size > 0 &&
     [...domains].every((d) => d === 'bloodGroup' || d === 'allergies' || d === 'profile')
 
   return {
-    kind: 'patient_records',
-    language,
     domains: [...domains],
     labKeys,
     medicationTerms: [],
     compareHistory,
     needsVectorSearch: !profileOnly,
-    searchQuery: q.slice(0, 240),
-    urgentWarning,
   }
 }
 
@@ -125,10 +99,14 @@ function normaliseHistory(history) {
     .filter(Boolean)
 }
 
-function validateAnswer({ raw, sources, plan, question, history }) {
+function validateAnswer({ raw, sources, plan }) {
   const answer = typeof raw?.answer === 'string' ? raw.answer.trim() : ''
   if (!answer || answer.length > 2500) {
-    return { ok: false, retry: true, reason: 'Answer must be a non-empty string under 2500 characters.' }
+    return {
+      ok: false,
+      retry: true,
+      reason: 'Answer must be a non-empty string under 2500 characters.',
+    }
   }
 
   const validSourceIds = new Set(sources.map((s) => s.id))
@@ -150,7 +128,17 @@ function validateAnswer({ raw, sources, plan, question, history }) {
         ? 'general'
         : 'records'
 
-  if (answerType === 'records' && raw?.found !== false && sources.length > 0) {
+  const withoutRecords = ['general_education', 'application'].includes(plan.kind)
+  if (withoutRecords && !['general', 'clarification'].includes(answerType)) {
+    return { ok: false, reason: 'Return a general answer without patient records.' }
+  }
+  if (!withoutRecords && answerType === 'general') {
+    return {
+      ok: false,
+      reason: 'Answer from the provided records or say the information is missing.',
+    }
+  }
+  if (['records', 'mixed'].includes(answerType) && raw?.found !== false) {
     if (citedSourceIds.length === 0) {
       return {
         ok: false,
@@ -158,18 +146,16 @@ function validateAnswer({ raw, sources, plan, question, history }) {
         reason: 'Cite at least one <source> id in citedSourceIds for patient-record answers.',
       }
     }
-    const allowedNumbersText = [
-      ...sources.map((s) => s.content),
-      question,
-      ...history.map((h) => h.text),
-      plan.urgentWarning ? '112' : '',
-    ].join('\n')
+    const allowedNumbersText = sources
+      .filter((s) => citedSourceIds.includes(s.id))
+      .map((s) => s.content)
+      .join('\n')
     const invented = unknownNumbers(answer, allowedNumbersText)
     if (invented.length > 0) {
       return {
         ok: false,
         retry: true,
-        reason: `Remove or fix numbers not found in the retrieved sources: ${invented.join(', ')}.`,
+        reason: `Remove numbers absent from the cited sources or cite their supporting evidence: ${invented.join(', ')}.`,
       }
     }
   }
@@ -214,6 +200,7 @@ function buildCitations(sources, citedSourceIds) {
       })
     } else if (!bySource.get(key).lineRange && s.lineRange) {
       bySource.get(key).lineRange = s.lineRange
+      if (s.page != null) bySource.get(key).page = s.page
     }
   }
   return [...bySource.values()]
@@ -222,6 +209,7 @@ function buildCitations(sources, citedSourceIds) {
 export function createAssistantService({ ai, vectors, logger }) {
   const pending = new Set()
   const chains = new Map()
+  const indexed = new Set()
 
   // Strictly exclude soft-deleted documents from both answers and vector indexing.
   const loadDocs = async (patientId) =>
@@ -250,12 +238,14 @@ export function createAssistantService({ ai, vectors, logger }) {
       patientId,
       docs.map((d) => d._id),
     )
+    if (indexed.size >= 512) indexed.delete(indexed.values().next().value)
+    indexed.add(patientId)
   }
 
   function scheduleReindex(patientId) {
     const run = (chains.get(patientId) ?? Promise.resolve())
       .then(() => reindexNow(patientId))
-      .catch((err) => logger?.warn({ err: err.message }, 'search index update failed'))
+      .catch(() => logger?.warn('search index update failed'))
     chains.set(patientId, run)
     pending.add(run)
     run.finally(() => {
@@ -274,15 +264,19 @@ export function createAssistantService({ ai, vectors, logger }) {
       const [embedding] = await ai.embed([query], 'RETRIEVAL_QUERY')
       const embedMs = Date.now() - tEmbed
       const tSearch = Date.now()
-      const hits = await vectors.search(patientId, embedding, TOP_K)
+      let hits = await vectors.search(patientId, embedding, TOP_K)
+      if (hits.length === 0 && !indexed.has(patientId)) {
+        await (chains.get(patientId) ?? scheduleReindex(patientId))
+        if (indexed.has(patientId)) hits = await vectors.search(patientId, embedding, TOP_K)
+      }
       const searchMs = Date.now() - tSearch
       return {
         passages: hits.filter((h) => h.similarity >= MIN_SIMILARITY),
         embedMs,
         searchMs,
       }
-    } catch (err) {
-      logger?.warn({ err: err.message }, 'vector retrieval skipped')
+    } catch {
+      logger?.warn('vector retrieval skipped')
       return { passages: [], embedMs: Date.now() - tEmbed, searchMs: 0 }
     }
   }
@@ -294,59 +288,93 @@ export function createAssistantService({ ai, vectors, logger }) {
       'AI_UNAVAILABLE',
     )
 
-  // ---- fast single-pass dynamic Gemini assistant pipeline -----------------------------------
-
   async function ask(patientId, question, { history: rawHistory = [], language: reqLang } = {}) {
     const totalStart = Date.now()
-    const history = normaliseHistory(rawHistory)
-    const fallbackLang = ALLOWED_LANGS.has(reqLang) ? reqLang : 'en'
-    const plan = planRetrieval(question, history, fallbackLang)
-
-    // Run independent DB loads AND conditional pgvector search in parallel!
-    const dbStart = Date.now()
-    const [docs, profile, userRow, conflicts, processing, vectorResult] = await Promise.all([
-      loadDocs(patientId),
-      PatientProfile.findOne({ patientId }),
-      User.findById(patientId).select('preferences'),
-      Conflict.find({ patientId }),
-      MedicalDocument.exists({ patientId, status: 'processing', deletedAt: null }),
-      plan.needsVectorSearch
-        ? retrievePassages(plan.searchQuery, patientId)
-        : Promise.resolve({ passages: [], embedMs: 0, searchMs: 0 }),
-    ])
-    const dbMs = Date.now() - dbStart
-
-    const savedLang = profile?.preferredLanguage ?? userRow?.preferences?.preferredLanguage
+    const user = ALLOWED_LANGS.has(reqLang)
+      ? null
+      : await User.findById(patientId).select('preferences')
+    const savedLanguage = user?.preferences?.preferredLanguage
     const preferredLanguage = ALLOWED_LANGS.has(reqLang)
       ? reqLang
-      : ALLOWED_LANGS.has(savedLang)
-        ? savedLang
+      : ALLOWED_LANGS.has(savedLanguage)
+        ? savedLanguage
         : 'en'
-    plan.language = detectLanguage(question, preferredLanguage)
-
+    let intent
+    try {
+      intent = intentSchema.parse(
+        await ai.understand({
+          system: INTENT_SYSTEM,
+          prompt: JSON.stringify({
+            question,
+            preferredLanguage,
+            history: normaliseHistory(rawHistory)
+              .filter((turn) => turn.role === 'user')
+              .map((turn) => turn.text),
+          }),
+        }),
+      )
+    } catch {
+      logger?.warn('assistant intent classification unavailable')
+      throw unavailableError()
+    }
+    const { language } = intent
+    if (['unrelated', 'ambiguous', 'urgent'].includes(intent.kind))
+      return scopeResponse(intent.kind, language)
+    if (!intent.medicalQuestion) return scopeResponse('ambiguous', language)
+    const medicalQuestion = intent.medicalQuestion
+    const application = intent.kind === 'application'
+    const withoutRecords = application || intent.kind === 'general' || intent.scope === 'general'
+    const plan = planRetrieval(medicalQuestion)
+    plan.kind = application
+      ? 'application'
+      : withoutRecords
+        ? 'general_education'
+        : intent.scope === 'mixed'
+          ? 'mixed'
+          : 'patient_records'
+    plan.language = language
+    const dbStart = Date.now()
+    const emptyVector = { passages: [], embedMs: 0, searchMs: 0 }
+    const [docs, profile, conflicts, processing, vectorResult] = withoutRecords
+      ? [[], null, [], false, emptyVector]
+      : await Promise.all([
+          loadDocs(patientId),
+          PatientProfile.findOne({ patientId }),
+          Conflict.find({ patientId }),
+          MedicalDocument.exists({ patientId, status: 'processing', deletedAt: null }),
+          plan.needsVectorSearch
+            ? retrievePassages(medicalQuestion, patientId)
+            : Promise.resolve(emptyVector),
+        ])
+    const dbMs = Date.now() - dbStart
     const hasProcessing = Boolean(processing)
     const catalog = buildRecordCatalog({ docs, profile, conflicts, hasProcessing })
-    const activePassages =
-      docs.length > 0
-        ? vectorResult.passages.filter((p) => docs.some((d) => d._id === p.documentId))
-        : []
+    const documentsById = new Map(docs.map((doc) => [doc._id, doc]))
+    const currentChunks = new Map()
+    const activePassages = vectorResult.passages.flatMap((hit) => {
+      const doc = documentsById.get(hit.documentId)
+      if (!doc) return []
+      if (!currentChunks.has(doc._id)) currentChunks.set(doc._id, chunkDocument(doc).chunks)
+      const chunk = currentChunks
+        .get(doc._id)
+        .find((entry) => entry.id === hit.id && entry.content === hit.content)
+      return chunk ? [{ ...chunk, documentId: doc._id }] : []
+    })
 
-    const sources =
-      plan.kind === 'general_education'
-        ? []
-        : buildEvidence({ plan, docs, profile, conflicts, hasProcessing, passages: activePassages })
+    const sources = withoutRecords
+      ? []
+      : buildEvidence({ plan, docs, profile, conflicts, hasProcessing, passages: activePassages })
 
     const basePrompt = buildAnswerPrompt({
-      question,
+      question: medicalQuestion,
       plan,
       sources,
       catalog,
-      history,
+      history: [],
       language: plan.language,
       hasProcessing,
     })
 
-    // Single dynamic Gemini call (saves an entire round-trip compared to sequential understand -> answer).
     const llmStart = Date.now()
     let verdict = null
     let usedAttempt = 0
@@ -358,11 +386,11 @@ export function createAssistantService({ ai, vectors, logger }) {
           system: ANSWER_SYSTEM_PROMPT,
           prompt: `${basePrompt}${hint}`,
         })
-      } catch (err) {
-        logger?.warn({ err: err.message, code: err.code }, 'answer generation failed')
+      } catch {
+        logger?.warn('answer generation failed')
         throw unavailableError()
       }
-      const check = validateAnswer({ raw: rawAnswer, sources, plan, question, history })
+      const check = validateAnswer({ raw: rawAnswer, sources, plan })
       if (check.ok) {
         verdict = check
         usedAttempt = attempt
@@ -402,17 +430,18 @@ export function createAssistantService({ ai, vectors, logger }) {
         ? 'unconfirmed'
         : null
 
-    const responseType = plan.urgentWarning
-      ? 'urgent'
-      : verdict.answerType === 'general'
-        ? 'general'
-        : verdict.answerType === 'mixed'
-          ? 'mixed'
-          : verdict.answerType === 'clarification'
-            ? 'clarification'
-            : !verdict.found
-              ? 'notFound'
-              : 'text'
+    const responseType =
+      application && verdict.answerType === 'general'
+        ? 'application'
+        : verdict.answerType === 'general'
+          ? 'general'
+          : verdict.answerType === 'mixed'
+            ? 'mixed'
+            : verdict.answerType === 'clarification'
+              ? 'clarification'
+              : !verdict.found
+                ? 'notFound'
+                : 'text'
 
     const evidenceScore = computeAssistantScore({
       responseType,
@@ -426,6 +455,7 @@ export function createAssistantService({ ai, vectors, logger }) {
       language: plan.language,
       data: {
         answer: verdict.answer,
+        outsideScope: intent.hasUnrelatedPart,
         ...(responseType === 'notFound'
           ? {
               reason:

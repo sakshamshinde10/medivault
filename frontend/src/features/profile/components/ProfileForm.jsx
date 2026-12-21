@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { accessibilitySet, toastAdded, languageChanged } from '@/app/store/uiSlice'
 import { Button } from '@/components/ui/button'
 import { ChronoSelect } from '@/components/ui/chrono-select'
-import { Input } from '@/components/ui/input'
+import { Input, RequiredFieldsNote } from '@/components/ui/input'
 import { LANGUAGES } from '@/lib/constants'
 import {
   ACCESSIBILITY_OPTIONS,
@@ -57,22 +57,25 @@ export function ProfileForm({ initialValues, onSaved }) {
 
   return (
     <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+      <RequiredFieldsNote />
       <FormSection id="pf-s1" title={t('personal.title')}>
         <Field
           id="pf-fullName"
+          required
           label={t('personal.fullName')}
           error={err('fullName')}
           className="sm:col-span-2"
         >
           <Input {...props('fullName')} autoComplete="name" {...register('fullName')} />
         </Field>
-        <Field id="pf-dateOfBirth" label={t('personal.dob')} error={err('dateOfBirth')}>
+        <Field id="pf-dateOfBirth" required label={t('personal.dob')} error={err('dateOfBirth')}>
           <Controller
             control={control}
             name="dateOfBirth"
             render={({ field }) => (
               <ChronoSelect
                 id="pf-dateOfBirth"
+                required
                 value={field.value}
                 onChange={field.onChange}
                 max={new Date().toISOString().slice(0, 10)}
@@ -84,7 +87,7 @@ export function ProfileForm({ initialValues, onSaved }) {
             )}
           />
         </Field>
-        <Field id="pf-gender" label={t('personal.gender')} error={err('gender')}>
+        <Field id="pf-gender" required label={t('personal.gender')} error={err('gender')}>
           <Select {...props('gender')} {...register('gender')}>
             <option value="">{t('select')}</option>
             {GENDERS.map((g) => (
@@ -96,6 +99,7 @@ export function ProfileForm({ initialValues, onSaved }) {
         </Field>
         <Field
           id="pf-contactPhone"
+          required
           label={t('personal.contactPhone')}
           hint={t('personal.contactPhoneHint')}
           error={err('contactPhone')}
@@ -143,6 +147,7 @@ export function ProfileForm({ initialValues, onSaved }) {
         </Field>
         <Field
           id="pf-weightKg"
+          required
           label={t('physical.weight')}
           hint={t('physical.weightHint')}
           error={err('weightKg')}
@@ -160,16 +165,17 @@ export function ProfileForm({ initialValues, onSaved }) {
       <FormSection id="pf-s3" title={t('location.title')}>
         <Field
           id="pf-address"
+          required
           label={t('location.address')}
           error={err('address')}
           className="sm:col-span-2"
         >
           <Input {...props('address')} autoComplete="street-address" {...register('address')} />
         </Field>
-        <Field id="pf-city" label={t('location.city')} error={err('city')}>
+        <Field id="pf-city" required label={t('location.city')} error={err('city')}>
           <Input {...props('city')} autoComplete="address-level2" {...register('city')} />
         </Field>
-        <Field id="pf-state" label={t('location.state')} error={err('state')}>
+        <Field id="pf-state" required label={t('location.state')} error={err('state')}>
           <Select {...props('state')} autoComplete="address-level1" {...register('state')}>
             <option value="">{t('select')}</option>
             {INDIAN_STATES.map((s) => (
@@ -179,7 +185,7 @@ export function ProfileForm({ initialValues, onSaved }) {
             ))}
           </Select>
         </Field>
-        <Field id="pf-pinCode" label={t('location.pin')} error={err('pinCode')}>
+        <Field id="pf-pinCode" required label={t('location.pin')} error={err('pinCode')}>
           <Input
             {...props('pinCode')}
             inputMode="numeric"
@@ -203,11 +209,17 @@ export function ProfileForm({ initialValues, onSaved }) {
       </FormSection>
 
       <FormSection id="pf-s5" title={t('emergency.title')} intro={t('emergency.intro')}>
-        <Field id="pf-emergencyName" label={t('emergency.name')} error={err('emergencyName')}>
+        <Field
+          id="pf-emergencyName"
+          required
+          label={t('emergency.name')}
+          error={err('emergencyName')}
+        >
           <Input {...props('emergencyName')} {...register('emergencyName')} />
         </Field>
         <Field
           id="pf-emergencyRelationship"
+          required
           label={t('emergency.relationship')}
           error={err('emergencyRelationship')}
         >
@@ -222,6 +234,7 @@ export function ProfileForm({ initialValues, onSaved }) {
         </Field>
         <Field
           id="pf-emergencyPhone"
+          required
           label={t('emergency.phone')}
           hint={t('emergency.phoneHint')}
           error={err('emergencyPhone')}
@@ -239,6 +252,7 @@ export function ProfileForm({ initialValues, onSaved }) {
       <FormSection id="pf-s6" title={t('preferences.title')}>
         <Field
           id="pf-preferredLanguage"
+          required
           label={t('preferences.language')}
           error={err('preferredLanguage')}
         >

@@ -1,14 +1,14 @@
-import { useState } from 'react'
+import { useReducer, useState } from 'react'
 import { Link2 } from 'lucide-react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { FieldError, Input, Label } from '@/components/ui/input'
+import { FieldError, Input, Label, RequiredMark } from '@/components/ui/input'
 import { useGetDocumentsQuery } from '@/features/documents/documentsApi'
 import { formatDate } from '@/lib/date/format'
 import { createShareSchema } from '@/lib/validation/sharing'
 import { useCreateShareMutation } from '../sharingApi'
-import {
+import draftReducer, {
   customExpiryChanged,
   documentToggled,
   expiryPresetChanged,
@@ -29,14 +29,22 @@ const PRESETS = [
 const checkbox =
   'mt-0.5 size-5 shrink-0 rounded-sm border-line-strong accent-teal-600 focus-visible:ring-4 focus-visible:ring-teal-600/20'
 
-export function CreateShareForm({ onCreated }) {
+export function CreateShareForm({ onCreated, qr, onDecline }) {
   const { t, i18n } = useTranslation('sharing')
-  const dispatch = useDispatch()
-  const draft = useSelector(selectShareDraft)
+  const manualDispatch = useDispatch()
+  const manualDraft = useSelector(selectShareDraft)
+  const [qrDraft, qrDispatch] = useReducer(draftReducer, {
+    ...draftReducer(undefined, shareDraftReset()),
+    includeProfile: false,
+    includeTimeline: false,
+    expiryPreset: '1h',
+  })
+  const dispatch = qr ? qrDispatch : manualDispatch
+  const draft = qr ? qrDraft : manualDraft
   const { data: documents = [], isLoading } = useGetDocumentsQuery('all')
-  const [create, { isLoading: creating, isError }] = useCreateShareMutation()
+  const [create, { isLoading: creating, isError, error }] = useCreateShareMutation()
   const [errors, setErrors] = useState({})
-  const shareable = documents.filter((d) => d.status !== 'processing')
+  const shareable = documents.filter((d) => !['processing', 'failed'].includes(d.status))
 
   const hours =
     draft.expiryPreset === 'custom'
@@ -58,6 +66,7 @@ export function CreateShareForm({ onCreated }) {
     setErrors({})
     try {
       const share = await create({
+        token: qr?.token,
         documentIds: draft.selectedDocumentIds,
         includeTimeline: draft.includeTimeline,
         includeProfile: draft.includeProfile,
@@ -77,11 +86,17 @@ export function CreateShareForm({ onCreated }) {
       onSubmit={submit}
       className="rounded-lg border border-line bg-surface p-5 md:p-6"
     >
-      <h2 className="text-h3">{t('create.title')}</h2>
-      <p className="mt-1 text-body text-muted">{t('create.intro')}</p>
+      <h2 className="text-h3">
+        {qr ? t('qr.review', { name: qr.doctorName }) : t('create.title')}
+      </h2>
+      <p className="mt-1 text-body text-muted">{t(qr ? 'qr.intro' : 'create.intro')}</p>
 
       <fieldset className="mt-5">
-        <legend className="text-small font-semibold text-ink">{t('create.documents')}</legend>
+        <legend className="text-small font-semibold text-ink">
+          {t('create.documents')}
+          <RequiredMark />
+          <span className="sr-only"> {t('validation.documents')}</span>
+        </legend>
         {isLoading && <p className="mt-2 text-small text-muted">{t('create.loading')}</p>}
         {!isLoading && shareable.length === 0 && (
           <p className="mt-2 text-body text-muted">{t('create.noDocuments')}</p>
@@ -151,7 +166,10 @@ export function CreateShareForm({ onCreated }) {
       </label>
 
       <fieldset className="mt-5">
-        <legend className="text-small font-semibold text-ink">{t('create.expiry')}</legend>
+        <legend className="text-small font-semibold text-ink">
+          {t('create.expiry')}
+          <RequiredMark />
+        </legend>
         <div className="mt-2 flex flex-wrap gap-2">
           {PRESETS.map((p) => (
             <label
@@ -160,6 +178,7 @@ export function CreateShareForm({ onCreated }) {
             >
               <input
                 type="radio"
+                required
                 name="expiry"
                 className="sr-only"
                 checked={draft.expiryPreset === p.id}
@@ -171,9 +190,12 @@ export function CreateShareForm({ onCreated }) {
         </div>
         {draft.expiryPreset === 'custom' && (
           <div className="mt-3 max-w-48">
-            <Label htmlFor="share-hours">{t('create.customHours')}</Label>
+            <Label htmlFor="share-hours" required>
+              {t('create.customHours')}
+            </Label>
             <Input
               id="share-hours"
+              required
               type="number"
               inputMode="numeric"
               min={1}
@@ -189,14 +211,32 @@ export function CreateShareForm({ onCreated }) {
 
       {isError && (
         <p role="alert" className="mt-4 text-body text-conflict-fg">
-          {t('create.error')}
+          {qr
+            ? t('clinic:scan.errors.' + error?.data?.code, { defaultValue: t('qr.error') })
+            : t('create.error')}
         </p>
       )}
-      <Button type="submit" className="mt-6" loading={creating}>
+      <Button
+        type="submit"
+        className="mt-6 h-auto max-w-full py-3 whitespace-normal"
+        loading={creating}
+      >
         <Link2 aria-hidden="true" />
-        {t('create.submit')}
+        {qr ? t('qr.confirm', { name: qr.doctorName }) : t('create.submit')}
       </Button>
-      <p className="mt-3 text-caption text-muted">{t('create.note')}</p>
+      {qr ? (
+        <Button
+          className="mt-3"
+          type="button"
+          variant="secondary"
+          disabled={creating}
+          onClick={onDecline}
+        >
+          {t('qr.decline')}
+        </Button>
+      ) : (
+        <p className="mt-3 text-caption text-muted">{t('create.note')}</p>
+      )}
     </form>
   )
 }

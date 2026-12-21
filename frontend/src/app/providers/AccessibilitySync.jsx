@@ -7,8 +7,8 @@ import {
   preferencesReset,
   selectAccessibility,
 } from '@/app/store/uiSlice'
-import { selectUser } from '@/features/auth/authSlice'
-import { useGetPreferencesQuery } from '@/features/profile/profileApi'
+import { selectAuth } from '@/features/auth/authSlice'
+import { profileApi } from '@/features/profile/profileApi'
 
 const ATTRS = {
   largeText: 'data-a11y-large-text',
@@ -27,13 +27,14 @@ const ATTRS = {
  */
 export function AccessibilitySync() {
   const dispatch = useDispatch()
-  const user = useSelector(selectUser)
+  const { user, verified } = useSelector(selectAuth)
   const accessibility = useSelector(selectAccessibility)
   const { pathname } = useLocation()
-  const isPatient = user?.role === 'patient'
+  const isPatient = verified && user?.role === 'patient'
   const inPatientPortal = pathname.startsWith('/app')
 
-  const { data: prefs } = useGetPreferencesQuery(undefined, { skip: !isPatient })
+  const { data } = profileApi.endpoints.getPreferences.useQueryState()
+  const prefs = isPatient ? data ?? user.preferences : null
 
   // Hydrate Redux from persisted DB preferences whenever patient session loads.
   useEffect(() => {

@@ -17,7 +17,9 @@
     "bloodReport": "Blood report",
     "prescription": "Prescription",
     "dischargeSummary": "Discharge summary",
-    "labResult": "Lab result"
+    "labResult": "Lab result",
+    "imaging": "Medical scan / X-ray",
+    "medicalRecord": "Medical record"
   },
   "gap": "No documents on file for {{month}}.",
   "reference": "Ref",

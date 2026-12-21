@@ -50,9 +50,12 @@ export function PatientLookupCard({ compact = false }) {
       <form noValidate onSubmit={handleSubmit} className={compact ? '' : 'mt-4'}>
         <div className="flex flex-wrap items-start gap-2">
           <div className="min-w-56 flex-1">
-            <Label htmlFor="patient-id-lookup">MedPass Patient ID</Label>
+            <Label htmlFor="patient-id-lookup" required>
+              MedPass Patient ID
+            </Label>
             <Input
               id="patient-id-lookup"
+              required
               value={code}
               autoComplete="off"
               autoCapitalize="characters"
@@ -83,7 +86,7 @@ export function PatientLookupCard({ compact = false }) {
             <p className="mt-1 inline-block rounded border border-navy-900/20 bg-navy-900/5 px-2 py-0.5 font-mono text-caption font-bold text-navy-900">
               {data.patientCode}
             </p>
-            <p className="mt-1 flex items-center gap-1.5 text-small text-body">
+            <p className="mt-1 flex items-center gap-1.5 text-body text-small">
               <CheckCircle2 className="size-3.5 text-teal-700" aria-hidden="true" />
               {data.note}
             </p>

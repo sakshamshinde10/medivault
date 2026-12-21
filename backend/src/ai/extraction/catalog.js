@@ -5,12 +5,20 @@
  * Layout order matters: '@meds' marks where repeated medication groups go. A medicine is always
  * stored as consecutive medication / dose / frequency fields, so later steps can pair them.
  */
-export const DOCUMENT_TYPES = ['bloodReport', 'prescription', 'dischargeSummary']
+export const DOCUMENT_TYPES = [
+  'bloodReport',
+  'prescription',
+  'dischargeSummary',
+  'imaging',
+  'medicalRecord',
+]
 
 export const LAYOUT = {
   bloodReport: ['reportDate', 'hemoglobin', 'wbc', 'platelets'],
   prescription: ['prescriber', 'prescriptionDate', '@meds'],
   dischargeSummary: ['dischargeDate', 'diagnosis', '@meds', 'followUp'],
+  imaging: ['reportDate', 'modality', 'bodyPart', 'notes'],
+  medicalRecord: ['reportDate', 'diagnosis', 'notes', 'followUp'],
 }
 
 export const MED_FIELDS = {
@@ -32,6 +40,8 @@ export const DEFAULT_TITLE = {
   bloodReport: 'Blood report',
   prescription: 'Prescription',
   dischargeSummary: 'Discharge summary',
+  imaging: 'Medical scan / X-ray',
+  medicalRecord: 'Medical record',
 }
 
 export const MAX_MEDICINES = 15

@@ -14,7 +14,7 @@ const MARK = {
  * High-quality printable prescription layout with separate Medicines and Laboratory Investigations
  * sections. Draft or unsigned sheets carry a watermark; signature appears only once signed.
  */
-export function PrescriptionSheet({ rx, doctor, patient }) {
+export function PrescriptionSheet({ rx, doctor, patient, showHistoricalFields = true }) {
   const { t, i18n } = useTranslation('clinic')
   const lang = i18n.language
   const mark = MARK[rx.status]
@@ -120,9 +120,11 @@ export function PrescriptionSheet({ rx, doctor, patient }) {
                     <td className="py-2 pr-2">{i + 1}</td>
                     <td className="py-2 pr-2 font-semibold">
                       {m.name}
-                      {(m.strength || m.form || m.route) && (
+                      {(m.strength || m.form || (showHistoricalFields && m.route)) && (
                         <span className="block font-normal text-muted">
-                          {[m.strength, m.form, m.route].filter(Boolean).join(' · ')}
+                          {[m.strength, m.form, showHistoricalFields && m.route]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </span>
                       )}
                       {(m.genericName || m.brandName) && (
@@ -138,7 +140,7 @@ export function PrescriptionSheet({ rx, doctor, patient }) {
                     </td>
                     <td className="py-2 pr-2">
                       {m.dose}
-                      {m.quantity && (
+                      {showHistoricalFields && m.quantity && (
                         <span className="block text-caption text-muted">Qty: {m.quantity}</span>
                       )}
                     </td>

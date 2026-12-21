@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { viewingStarted } from './viewingSlice'
 import { useCloseSessionMutation, useOpenSessionMutation } from './viewingApi'
 
-const KNOWN = ['INVALID_CODE', 'REVOKED', 'EXPIRED', 'NO_DOCUMENTS']
+const KNOWN = ['INVALID_CODE', 'REVOKED', 'EXPIRED', 'NO_DOCUMENTS', 'CODE_USED']
 
 /** Which message to show for a failed open; unknown failures get the generic one. */
 export const openErrorKey = (error) => {
@@ -24,17 +24,23 @@ export function useOpenRecord() {
   const [openSession, { isLoading }] = useOpenSessionMutation()
   const [closeSession] = useCloseSessionMutation()
 
-  const open = useCallback(
-    async (code, method) => {
+  const accept = useCallback(
+    async ({ token, session }) => {
+      const skew = Date.parse(session.serverTime) - Date.now()
       const earlier = store.getState().viewing.session
-      const { token, session } = await openSession({ code, method }).unwrap()
-      // Opening another record while one is open ends the first properly.
       if (earlier) await closeSession(earlier.id)
-      dispatch(viewingStarted({ token, session }))
+      dispatch(viewingStarted({ token, session, skew }))
       navigate(`/doctor/view/${session.id}`, { replace: true })
     },
-    [closeSession, dispatch, navigate, openSession, store],
+    [closeSession, dispatch, navigate, store],
   )
 
-  return { open, isLoading }
+  const open = useCallback(
+    async (code, method) => {
+      await accept(await openSession({ code, method }).unwrap())
+    },
+    [accept, openSession],
+  )
+
+  return { open, accept, isLoading }
 }

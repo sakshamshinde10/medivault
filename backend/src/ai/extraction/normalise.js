@@ -9,6 +9,7 @@ import {
   MED_FIELDS,
   NUMERIC_KEYS,
 } from './catalog.js'
+import { safeSourceText } from './sourceSafety.js'
 import { parseLooseDate, plausibleDate } from './dates.js'
 
 const clean = (v, max) => {
@@ -31,7 +32,7 @@ function ground(field, lines, warnings) {
   const found = needle ? lines.findIndex((_, i) => holds(i)) : -1
   if (found >= 0) return { ...field, line: found }
   warnings.push(`NOT_IN_SOURCE:${field.key}`)
-  return { ...field, line: -1, confidence: Math.min(field.confidence, 0.5) }
+  return { ...field, value: null, unit: null, reference: null, line: -1, confidence: 0 }
 }
 
 function tidyValue(key, value, unit) {
@@ -43,27 +44,42 @@ function tidyValue(key, value, unit) {
 
 /** Turns validated model output into the stored document shape. Throws ProcessingError. */
 export function normaliseExtraction(raw, { uploadedAt = new Date() } = {}) {
+  if (raw.relevance === 'unreadable') throw new ProcessingError('UNREADABLE')
+  if (raw.relevance === 'non_medical') throw new ProcessingError('NOT_MEDICAL')
+  if (raw.readable === false) throw new ProcessingError('UNREADABLE')
+  if (raw.relevance === 'uncertain' || raw.classificationConfidence < 0.65) {
+    throw new ProcessingError('UNCERTAIN_DOCUMENT')
+  }
   if (!raw.isMedicalDocument || !DOCUMENT_TYPES.includes(raw.documentType)) {
     throw new ProcessingError('NOT_MEDICAL')
   }
   const type = raw.documentType
-  const lines = raw.sourceLines.map((l) => l.trimEnd()).filter((l, i, a) => l || a[i - 1])
-  if (lines.filter((l) => l.trim()).length < 2) throw new ProcessingError('UNREADABLE')
+  const lines = raw.sourceLines.map(safeSourceText)
+  const readableLines = lines.filter((line) => line.trim()).length
+  const manualReview = Boolean(raw.manualReview || raw.relevance === 'partial')
+  // Raw X-rays/MRI/CT/ultrasound images often contain zero printed text lines.
+  if (type !== 'imaging' && (readableLines === 0 || (readableLines < 2 && !manualReview))) {
+    throw new ProcessingError('UNREADABLE')
+  }
 
-  const warnings = [...raw.warnings.map((w) => clean(w, 200)).filter(Boolean)]
+  const warnings = raw.warnings.filter((w) => /^[A-Z_]{2,60}$/.test(w))
+  if (manualReview) warnings.push('MEDICAL_REVIEW_REQUIRED')
+  if (type === 'imaging' && !warnings.includes('RADIOLOGY_REVIEW_REQUIRED')) {
+    warnings.push('RADIOLOGY_REVIEW_REQUIRED')
+  }
   const allowed = ALLOWED_KEYS[type]
 
   const parsed = raw.fields
     .filter((f) => allowed.has(f.key))
     .map((f) => {
-      const value = clean(f.value, 300)
-      const t = tidyValue(f.key, value, clean(f.unit, 40))
+      const value = clean(safeSourceText(f.value), 300)
+      const t = tidyValue(f.key, value, clean(safeSourceText(f.unit), 40))
       return ground(
         {
           key: f.key,
           value: t.value,
           unit: t.unit,
-          reference: clean(f.reference, 60),
+          reference: clean(safeSourceText(f.reference), 60),
           confidence: value == null ? 0 : clamp01(f.confidence),
           line: Number.isInteger(f.line) ? f.line : -1,
         },
@@ -119,13 +135,23 @@ export function normaliseExtraction(raw, { uploadedAt = new Date() } = {}) {
   const found = candidates.map(parseLooseDate).find((d) => plausibleDate(d, uploadedAt))
   if (!found) warnings.push('DATE_FROM_UPLOAD')
 
+  const safeLines =
+    lines.length > 0
+      ? lines
+      : type === 'imaging'
+        ? [clean(safeSourceText(raw.title), 120) ?? DEFAULT_TITLE.imaging]
+        : lines
+
   return {
     type,
-    title: clean(raw.title, 120) ?? DEFAULT_TITLE[type],
-    facility: clean(raw.facility, 160),
+    title: clean(safeSourceText(raw.title), 120) ?? DEFAULT_TITLE[type],
+    facility: clean(safeSourceText(raw.facility), 160),
     date: found ?? uploadedAt.toISOString().slice(0, 10),
     language: clean(raw.language, 20),
-    sourceText: lines,
+    sourceText: safeLines,
+    sourcePages: raw.sourcePages?.length === lines.length ? raw.sourcePages : [],
+    medicalRelevance: raw.relevance ?? 'medical',
+    medicalReviewRequired: manualReview,
     fields,
     warnings: [...new Set(warnings)].slice(0, 20),
   }

@@ -99,14 +99,14 @@ function Amendments({ consultation }) {
         )}
         <form noValidate onSubmit={submit} className="mt-4 space-y-3">
           <Field
-            id="am-text"
+            id="am-text" required
             label={t('consultations.correction')}
             error={errors.text && t(errors.text.message)}
           >
             <Textarea id="am-text" rows={3} invalid={Boolean(errors.text)} {...register('text')} />
           </Field>
           <Field
-            id="am-reason"
+            id="am-reason" required
             label={t('consultations.reason')}
             error={errors.reason && t(errors.reason.message)}
           >
@@ -373,7 +373,7 @@ export default function ConsultationEditorPage() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
-                id="visit-date"
+                id="visit-date" required
                 label={t('consultations.visitDate')}
                 error={errors.visitDate && t(errors.visitDate.message)}
               >
@@ -382,7 +382,7 @@ export default function ConsultationEditorPage() {
                   name="visitDate"
                   render={({ field }) => (
                     <ChronoSelect
-                      id="visit-date"
+                      id="visit-date" required
                       value={field.value}
                       onChange={field.onChange}
                       disabled={locked || blocked}

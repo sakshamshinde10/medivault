@@ -19,6 +19,7 @@ export function ListField({ name, control, register, error }) {
   return (
     <Field
       id={id}
+      required={!none}
       className="sm:col-span-2"
       label={t(`medical.${name}.label`)}
       hint={t(`medical.${name}.hint`)}

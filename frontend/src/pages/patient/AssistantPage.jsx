@@ -1,12 +1,11 @@
 import { useState } from 'react'
-import { ClipboardList, FileSearch, MessageSquareText, ShieldAlert } from 'lucide-react'
+import { FileSearch, MessageSquareText, ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { TabPanel, Tabs } from '@/components/ui/tabs'
 import { AskPanel } from '@/features/chat/components/AskPanel'
 import { ExplainPanel } from '@/features/chat/components/ExplainPanel'
-import { VisitSummaryPanel } from '@/features/chat/components/VisitSummaryPanel'
 
-const panels = { ask: AskPanel, explain: ExplainPanel, summary: VisitSummaryPanel }
+const panels = { ask: AskPanel, explain: ExplainPanel }
 
 export default function AssistantPage() {
   const { t } = useTranslation('assistant')
@@ -16,7 +15,6 @@ export default function AssistantPage() {
   const tabs = [
     { id: 'ask', label: t('tabs.ask'), icon: MessageSquareText },
     { id: 'explain', label: t('tabs.explain'), icon: FileSearch },
-    { id: 'summary', label: t('tabs.summary'), icon: ClipboardList },
   ]
 
   return (
@@ -33,10 +31,11 @@ export default function AssistantPage() {
         <ShieldAlert className="mt-0.5 size-4 shrink-0 text-info-fg" aria-hidden="true" />
         {t('disclaimer')}
       </p>
+      <p className="mt-3 text-small text-muted">{t('aiProcessingNotice')}</p>
 
       <Tabs tabs={tabs} value={tab} onChange={setTab} label={t('tabs.label')} className="mt-6" />
       <TabPanel label={tabs.find((x) => x.id === tab).label}>
-        <Panel onNavigate={setTab} />
+        <Panel />
       </TabPanel>
     </div>
   )

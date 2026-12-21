@@ -31,5 +31,7 @@
     "title": "Page not found",
     "body": "The page you are looking for doesn't exist or has moved.",
     "action": "Back to home"
-  }
+  },
+  "requiredFields": "Fields marked with * are required.",
+  "requiredField": "Required field."
 }

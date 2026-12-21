@@ -26,7 +26,7 @@ export const doctorApi = baseApi.injectEndpoints({
       providesTags: (_r, _e, { shareId }) => [{ type: 'DoctorShare', id: shareId }, 'Audit'],
     }),
     getDoctorDashboard: build.query({
-      query: () => '/doctor/dashboard',
+      query: () => '/doctor/dashboard?view=summary',
       providesTags: ['Dashboard'],
     }),
     getPatients: build.query({

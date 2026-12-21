@@ -1,8 +1,10 @@
-import { randomInt } from 'node:crypto'
+import { createHmac, randomBytes, randomInt } from 'node:crypto'
 import mongoose from 'mongoose'
 import { AppError, forbidden, gone, notFound } from '../../lib/errors.js'
 import { currentViewing } from '../../lib/requestContext.js'
 import { hashToken } from '../../lib/tokens.js'
+import { decryptString, encryptString } from '../../lib/crypto/envelope.js'
+import { getKeyManager } from '../../lib/crypto/kms.js'
 import { ViewSession } from './session.model.js'
 import { MedicalDocument } from '../documents/document.model.js'
 import { Conflict } from '../health/conflict.model.js'
@@ -13,6 +15,7 @@ import { AccessLog, Share, statusOf } from './share.model.js'
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // no 0/O/1/I: easy to read aloud or copy
 const HOUR = 3_600_000
 export const MAX_SHARE_HOURS = 24 * 30
+export const RECOVERY_MS = 10 * 60_000
 
 // sanitizeFilter neutralises operators; this one is built by us, from ids we already hold.
 const inIds = (ids) => mongoose.trusted({ $in: ids })
@@ -22,20 +25,76 @@ const makeCode = () => {
   return `MV-${chunk()}-${chunk()}`
 }
 
+const codeDigest = (code, key) =>
+  createHmac('sha256', key).update('medpass:manual-share:').update(code).digest('hex')
+const codeForPatient = (share) =>
+  share.qrDoctorId ? null : share.encryptedCode ? decryptString(share.encryptedCode) : share.code
+
+export function manualCodeStatus(share, now) {
+  const permission = statusOf(share, now)
+  if (permission !== 'active' || share.qrDoctorId) return permission
+  if (!share.firstRedeemedAt) return share.grants.length ? 'consumed' : 'active'
+  if (!share.reactivatedAt || share.recoveredAt) return 'consumed'
+  return share.recoveryExpiresAt > now && share.originalSessionExpiresAt > now
+    ? 'reactivated'
+    : 'expired'
+}
+
 export function createShareService({ now = () => new Date(), audit = async () => {} } = {}) {
   const log = (patientId, shareId, type, actor, extra = {}) =>
     AccessLog.create({ patientId, shareId, type, actor, at: now(), ...extra })
 
+  async function protectLegacyCode(share) {
+    if (share.qrDoctorId || share.encryptedCode) return
+    const codeHash = codeDigest(share.code, getKeyManager().getActiveKey().key)
+    const encryptedCode = encryptString(share.code)
+    await Share.updateOne(
+      { _id: share._id, encryptedCode: null },
+      { code: `manual:${codeHash}`, codeHash, encryptedCode },
+    )
+    share.encryptedCode = encryptedCode
+  }
+
   async function present(share) {
+    await protectLegacyCode(share)
     const docs = await MedicalDocument.find({
       patientId: share.patientId,
       _id: inIds(share.documentIds),
     }).select('title date')
     const byId = new Map(docs.map((d) => [d._id, d]))
+    const time = now()
+    const status = manualCodeStatus(share, time)
+    const firstGrant =
+      share.grants.find((grant) => grant.doctorId === share.originalDoctorId) ?? share.grants[0]
+    const session =
+      !share.qrDoctorId && share.currentSessionId
+        ? await ViewSession.findById(share.currentSessionId)
+        : null
+    let sessionStatus = session?.status ?? null
+    if (sessionStatus === 'active' && (session.expiresAt <= time || share.expiresAt <= time)) {
+      sessionStatus = 'expired'
+      const result = await ViewSession.updateOne(
+        { _id: session._id, status: 'active' },
+        { status: 'expired', endedAt: time },
+      )
+      if (result.modifiedCount) {
+        await log(share.patientId, share._id, 'sessionExpired', firstGrant.doctorName, {
+          doctorId: session.doctorId,
+          reason: 'TIME_LIMIT',
+          at: session.expiresAt,
+        })
+      }
+    }
+    const recoveryAvailable =
+      status === 'consumed' &&
+      !share.reactivatedAt &&
+      share.recoveryExpiresAt > time &&
+      share.originalSessionExpiresAt > time
     return {
       id: share._id,
-      code: share.code,
-      status: statusOf(share, now()),
+      code: codeForPatient(share),
+      status,
+      serverTime: time.toISOString(),
       createdAt: share.createdAt.toISOString(),
       expiresAt: share.expiresAt.toISOString(),
       revokedAt: share.revokedAt?.toISOString() ?? null,
@@ -48,6 +107,20 @@ export function createShareService({ now = () => new Date(), audit = async () =>
         date: byId.get(id)?.date ?? null,
       })),
       viewers: [...new Set(share.grants.map((g) => g.doctorName))],
+      doctorName: share.qrDoctorId ? null : (firstGrant?.doctorName ?? null),
+      redeemedAt: share.qrDoctorId ? null : (share.firstRedeemedAt ?? firstGrant?.at ?? null),
+      recoveryExpiresAt: share.recoveryExpiresAt ?? null,
+      reactivatedAt: share.reactivatedAt ?? null,
+      recoveredAt: share.recoveredAt ?? null,
+      sessionStatus,
+      sessionExpiresAt: session?.expiresAt ?? null,
+      canReactivate: recoveryAvailable,
+      canRevoke:
+        statusOf(share, time) === 'active' &&
+        (['active', 'reactivated'].includes(status) ||
+          recoveryAvailable ||
+          sessionStatus === 'active' ||
+          (!share.currentSessionId && share.grants.length > 0)),
     }
   }
 
@@ -61,6 +134,7 @@ export function createShareService({ now = () => new Date(), audit = async () =>
   async function create(
     patientId,
     { documentIds, expiresInHours, includeTimeline, includeProfile, purpose },
+    qrDoctorId,
   ) {
     const unique = [...new Set(documentIds)]
     // Only the patient's own, successfully read documents can be shared.
@@ -75,12 +149,18 @@ export function createShareService({ now = () => new Date(), audit = async () =>
     let code
     for (let attempt = 0; attempt < 5 && !share; attempt++) {
       try {
-        code = makeCode()
+        code = qrDoctorId ? 'QR-' + randomBytes(24).toString('hex') : makeCode()
+        if (!qrDoctorId && (await findByCode(code))) continue
+        const codeHash = qrDoctorId
+          ? hashToken(code)
+          : codeDigest(code, getKeyManager().getActiveKey().key)
         share = await Share.create({
           patientId,
           patientName: user.name,
-          code: code,
-          codeHash: hashToken(code),
+          code: qrDoctorId ? code : `manual:${codeHash}`,
+          encryptedCode: qrDoctorId ? undefined : encryptString(code),
+          qrDoctorId,
+          codeHash,
           documentIds: unique,
           includeTimeline,
           includeProfile: Boolean(includeProfile),
@@ -99,34 +179,60 @@ export function createShareService({ now = () => new Date(), audit = async () =>
   }
 
   async function revoke(patientId, shareId) {
-    const share = await Share.findOne({ _id: shareId, patientId })
+    const time = now()
+    const owner = { _id: shareId, patientId }
+    const revoked = await Share.findOneAndUpdate(
+      { ...owner, revokedAt: null, expiresAt: mongoose.trusted({ $gt: time }) },
+      { revokedAt: time },
+      { returnDocument: 'after' },
+    )
+    const share = revoked ?? (await Share.findOne(owner))
     if (!share) throw notFound('Share not found.')
-    if (statusOf(share, now()) === 'active') {
-      share.revokedAt = now()
-      await share.save()
-      await log(patientId, share._id, 'revoked', 'patient')
+    if (revoked) {
       await ViewSession.updateMany(
         { shareId: share._id, status: 'active' },
-        { status: 'revoked', endedAt: now() },
+        { status: 'revoked', endedAt: time },
       )
+      await log(patientId, share._id, 'revoked', 'patient', { doctorId: share.originalDoctorId })
     }
     return present(share)
   }
 
+  async function reactivate(patientId, shareId) {
+    const time = now()
+    const live = mongoose.trusted({ $gt: time })
+    const owner = { _id: shareId, patientId, qrDoctorId: null }
+    const share = await Share.findOneAndUpdate(
+      {
+        ...owner,
+        revokedAt: null,
+        expiresAt: live,
+        recoveryExpiresAt: live,
+        originalSessionExpiresAt: live,
+        reactivatedAt: null,
+      },
+      { reactivatedAt: time },
+      { returnDocument: 'after' },
+    )
+    if (!share) {
+      if (!(await Share.exists(owner))) throw notFound('Share not found.')
+      throw gone('Reactivation is no longer available for this code.', 'RECOVERY_UNAVAILABLE')
+    }
+    await log(patientId, share._id, 'codeReactivated', 'patient', {
+      doctorId: share.originalDoctorId,
+      at: time,
+    })
+    return present(share)
+  }
+
   async function accessLog(patientId) {
-    const [entries, shares] = await Promise.all([
-      AccessLog.find({ patientId }).sort({ at: -1 }).limit(500),
-      Share.find({ patientId }).select('code'),
-    ])
-    const codes = new Map(shares.map((s) => [s._id, s.code]))
+    const entries = await AccessLog.find({ patientId }).sort({ at: -1 }).limit(500)
     return entries.map((e) => ({
       id: e._id,
       shareId: e.shareId,
-      shareCode: codes.get(e.shareId) ?? null,
       type: e.type,
       actor: e.actor,
       at: e.at.toISOString(),
-      ...(e.documentTitle ? { documentTitle: e.documentTitle } : {}),
       ...(e.reason ? { reason: e.reason } : {}),
     }))
   }
@@ -156,7 +262,7 @@ export function createShareService({ now = () => new Date(), audit = async () =>
     if (ctx?.error) throw ctx.error
     if (!ctx?.session || ctx.session.shareId !== share._id) {
       throw forbidden(
-        'Open this record again with the patient�s QR code or share code.',
+        'Request patient approval again or enter a valid share code.',
         'SESSION_REQUIRED',
       )
     }
@@ -166,7 +272,9 @@ export function createShareService({ now = () => new Date(), audit = async () =>
   /** Share lookup by hash first (new shares), then the legacy plain code. */
   async function findByCode(rawCode) {
     const code = String(rawCode).trim().toUpperCase()
-    return (await Share.findOne({ codeHash: hashToken(code) })) ?? (await Share.findOne({ code }))
+    const keys = getKeyManager()
+    const hashes = keys.listKeyIds().map((id) => codeDigest(code, keys.getKey(id)))
+    return Share.findOne({ qrDoctorId: null, $or: [{ codeHash: inIds(hashes) }, { code }] })
   }
 
   async function grant(doctor, share) {
@@ -195,15 +303,6 @@ export function createShareService({ now = () => new Date(), audit = async () =>
     return { id: doctorId, name: user.name }
   }
 
-  async function redeem(doctorId, rawCode) {
-    const doctor = await doctorOf(doctorId)
-    const share = await findByCode(rawCode)
-    if (!share) throw notFound('We could not find a share with that code.', 'INVALID_CODE')
-    requireActive(share)
-    await grant(doctor, share)
-    return { shareId: share._id }
-  }
-
   async function openShare(doctorId, shareId) {
     const doctor = await doctorOf(doctorId)
     const share = await granted(doctor.id, shareId)
@@ -229,7 +328,9 @@ export function createShareService({ now = () => new Date(), audit = async () =>
           .map((c) => ({
             id: c._id,
             subject: c.subject,
-            sides: c.sides.map(({ documentId, date, value }) => ({ documentId, date, value })),
+            sides: c.sides
+              .filter((side) => allowed.includes(side.documentId))
+              .map(({ documentId, date, value }) => ({ documentId, date, value })),
           })),
         gaps: findGaps(readable(all), now()),
       }
@@ -261,11 +362,13 @@ export function createShareService({ now = () => new Date(), audit = async () =>
     if (!share.documentIds.includes(documentId) || !session.documentIds.includes(documentId)) {
       throw forbidden('This document is not part of the share.')
     }
-    const doc = await MedicalDocument.findOne({ _id: documentId, patientId: share.patientId, deletedAt: null })
-    if (!doc || ['processing', 'failed'].includes(doc.status)) throw notFound('Document not found.')
-    await log(share.patientId, share._id, 'viewedDocument', doctor.name, {
-      documentTitle: doc.title,
+    const doc = await MedicalDocument.findOne({
+      _id: documentId,
+      patientId: share.patientId,
+      deletedAt: null,
     })
+    if (!doc || ['processing', 'failed'].includes(doc.status)) throw notFound('Document not found.')
+    await log(share.patientId, share._id, 'viewedDocument', doctor.name, { doctorId: doctor.id })
     await audit(doctor.id, share, 'documentAccessed', { label: doc.title, refId: doc._id })
     return {
       id: doc._id,
@@ -305,18 +408,36 @@ export function createShareService({ now = () => new Date(), audit = async () =>
     return { share, doctor }
   }
 
+  async function accessForOwnedWrite(doctorId, shareId) {
+    const active = currentViewing()?.session
+    if (!active || active.shareId === shareId) return access(doctorId, shareId)
+    const original = await granted(doctorId, shareId)
+    requireActive(original)
+    const { share: approval, doctor } = await access(doctorId, active.shareId)
+    if (
+      approval.patientId !== original.patientId ||
+      (original.includeProfile && !approval.includeProfile) ||
+      (original.includeTimeline && !approval.includeTimeline) ||
+      !original.documentIds.every((id) => active.documentIds.includes(id))
+    ) {
+      throw forbidden('Request patient approval again for these records.', 'SESSION_REQUIRED')
+    }
+    return { share: original, doctor }
+  }
+
   const grantedShareOf = async (doctorId, shareId) => granted(doctorId, shareId)
 
   return {
     list,
     create,
     revoke,
+    reactivate,
     accessLog,
     doctorShares,
-    redeem,
     openShare,
     openDocument,
     access,
+    accessForOwnedWrite,
     granted: grantedShareOf,
     statusOf: (share) => statusOf(share, now()),
     doctorOf,
@@ -324,5 +445,6 @@ export function createShareService({ now = () => new Date(), audit = async () =>
     findByCode,
     grant,
     requireActive,
+    protectLegacyCode,
   }
 }

@@ -29,11 +29,12 @@ function EditForm({ field, label, onSave, onCancel }) {
       className="mt-2 flex flex-wrap items-start gap-2"
     >
       <div className="min-w-44 flex-1">
-        <Label htmlFor={`${field.id}-input`} className="sr-only">
+        <Label htmlFor={`${field.id}-input`} required>
           {t('review.editLabel', { field: label })}
         </Label>
         <Input
           id={`${field.id}-input`}
+          required
           invalid={Boolean(errors.value)}
           aria-describedby={errors.value ? `${field.id}-error` : undefined}
           {...register('value')}

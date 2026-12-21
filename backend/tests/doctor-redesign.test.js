@@ -55,9 +55,11 @@ async function setup() {
   const p2 = await reg(patientBody({ email: 'second@example.test', name: 'Second Patient' }))
   const doc = await reg({
     role: 'doctor',
+    phoneNumber: '9000000001',
     name: 'Dr. Meera Rao',
     email: 'dr.rao@example.test',
-    password: 'Passw0rdOK',
+    password: 'SyntheticPatient42!',
+    confirmPassword: 'SyntheticPatient42!',
     registrationNumber: 'MMC-2026-001',
     consent: true,
   })
@@ -82,7 +84,7 @@ describe('MediVault Patient ID & direct clinical workflow', () => {
     await User.collection.updateOne({ _id: p1.user.id }, { $unset: { patientCode: '' } })
     const login = await request(app)
       .post('/api/v1/auth/login')
-      .send({ email: p1.user.email, password: patientBody().password })
+      .send({ phoneNumber: p1.user.phoneNumber, password: patientBody().password })
     expect(login.status).toBe(200)
     expect(login.body.user.patientCode).toMatch(/^MV-PAT-[A-HJ-NP-Z2-9]{8}$/)
   })

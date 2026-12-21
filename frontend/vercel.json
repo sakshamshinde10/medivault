@@ -1,5 +1,24 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
+  "rewrites": [
+    {
+      "source": "/(features|how-it-works|security|about|login|register|forgot-password|reset-password|app|doctor)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/app/(profile|passport|assistant|share|settings|timeline|documents|prescriptions)",
+      "destination": "/index.html"
+    },
+    { "source": "/app/documents/:id", "destination": "/index.html" },
+    {
+      "source": "/doctor/(patients|consultations|prescriptions|lab-orders|follow-ups|documents|audit|profile)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/doctor/(view|shares|consultations|prescriptions|lab-orders|documents)/:id",
+      "destination": "/index.html"
+    },
+    { "source": "/doctor/shares/:id/consultations/new", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -7,7 +26,18 @@
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "X-Frame-Options", "value": "DENY" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" }
+        { "key": "Permissions-Policy", "value": "camera=(self), microphone=(), geolocation=()" }
+      ]
+    },
+    {
+      "source": "/assets/:path*",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    },
+    {
+      "source": "/(forgot-password|reset-password)",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" },
+        { "key": "Referrer-Policy", "value": "no-referrer" }
       ]
     }
   ]

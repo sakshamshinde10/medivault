@@ -2,8 +2,8 @@ import { createHash, randomBytes } from 'node:crypto'
 import jwt from 'jsonwebtoken'
 import { unauthorized } from './errors.js'
 
-export const signAccessToken = (config, user) =>
-  jwt.sign({ role: user.role }, config.auth.accessSecret, {
+export const signAccessToken = (config, user, version = user.authVersion ?? 0) =>
+  jwt.sign({ role: user.role, version }, config.auth.accessSecret, {
     subject: user.id,
     expiresIn: config.auth.accessTtlSeconds,
     algorithm: 'HS256',
@@ -12,7 +12,7 @@ export const signAccessToken = (config, user) =>
 export function verifyAccessToken(config, token) {
   try {
     const p = jwt.verify(token, config.auth.accessSecret, { algorithms: ['HS256'] })
-    return { id: p.sub, role: p.role }
+    return { id: p.sub, role: p.role, version: p.version ?? 0 }
   } catch (err) {
     // The frontend refreshes silently on TOKEN_EXPIRED and signs out on anything else.
     if (err.name === 'TokenExpiredError')

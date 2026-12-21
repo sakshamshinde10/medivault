@@ -8,7 +8,10 @@ import { useGetAccessLogQuery } from '../sharingApi'
 
 export function AccessLog() {
   const { t, i18n } = useTranslation('sharing')
-  const { data, isLoading, isError, refetch } = useGetAccessLogQuery()
+  const { data, isLoading, isError, refetch } = useGetAccessLogQuery(undefined, {
+    pollingInterval: 5000,
+    skipPollingIfUnfocused: true,
+  })
 
   if (isLoading) return <Skeleton className="h-40 w-full" aria-busy="true" />
   if (isError) return <ErrorState onRetry={refetch} />
@@ -29,7 +32,6 @@ export function AccessLog() {
           </p>
           <p className="text-small text-muted">
             <time dateTime={e.at}>{formatDateTime(e.at, i18n.language)}</time>
-            {e.shareCode && ` · ${e.shareCode}`}
           </p>
         </li>
       ))}

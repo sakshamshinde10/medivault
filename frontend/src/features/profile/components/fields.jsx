@@ -1,4 +1,4 @@
-import { forwardRef } from 'react'
+import { Children, cloneElement, forwardRef, isValidElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FieldError, Label } from '@/components/ui/input'
 import { cn } from '@/lib/utils/cn'
@@ -7,15 +7,21 @@ const control =
   'w-full rounded-md border bg-surface px-3.5 text-[15px] text-ink shadow-xs focus-visible:border-teal-600 focus-visible:ring-4 focus-visible:ring-teal-600/15 focus-visible:outline-none md:text-sm'
 
 /** Label, control and error with the ids wired up for assistive tech. */
-export function Field({ id, label, hint, optional, error, className, children }) {
+export function Field({ id, label, hint, optional, required, error, className, children }) {
   const { t } = useTranslation('profile')
   return (
     <div className={className}>
-      <Label htmlFor={id}>
+      <Label htmlFor={id} required={required}>
         {label}
         {optional && <span className="ml-1.5 font-normal text-muted">({t('optional')})</span>}
       </Label>
-      {children}
+      {required
+        ? Children.map(children, (child) =>
+            isValidElement(child) && child.props.id === id
+              ? cloneElement(child, { required: true })
+              : child,
+          )
+        : children}
       {hint && !error && (
         <p id={`${id}-hint`} className="mt-1.5 text-caption text-muted">
           {hint}

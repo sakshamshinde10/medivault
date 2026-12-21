@@ -22,7 +22,10 @@ beforeAll(async () => {
 afterAll(() => cleanup())
 beforeEach(clearDb)
 
-const register = (over) => request(app).post('/api/v1/auth/register').send(patientBody(over))
+const register = (over) =>
+  request(app)
+    .post('/api/v1/auth/register')
+    .send(patientBody({ phoneNumber: '9876543210', ...over }))
 
 describe('register', () => {
   it('creates an account, returns the public user and a token, sets an httpOnly cookie', async () => {
@@ -45,12 +48,12 @@ describe('register', () => {
     await register()
     const u = await User.findOne({ email: 'asha@example.test' }).select('+passwordHash')
     expect(u.passwordHash).toMatch(/^\$2[aby]\$/)
-    expect(u.passwordHash).not.toContain('Passw0rdOK')
+    expect(u.passwordHash).not.toContain('SyntheticPatient42!')
   })
 
   it('normalises email case and rejects duplicates with EMAIL_TAKEN', async () => {
     await register({ email: 'Asha@Example.Test' })
-    const dup = await register({ email: 'asha@example.test' })
+    const dup = await register({ email: 'asha@example.test', phoneNumber: '9876543211' })
     expect(dup.status).toBe(409)
     expect(dup.body.code).toBe('EMAIL_TAKEN')
   })
@@ -85,18 +88,18 @@ describe('login', () => {
   it('signs in with correct credentials', async () => {
     const res = await request(app)
       .post('/api/v1/auth/login')
-      .send({ email: 'ASHA@example.test', password: 'Passw0rdOK' })
+      .send({ phoneNumber: '+91 98765-43210', password: 'SyntheticPatient42!' })
     expect(res.status).toBe(200)
     expect(res.body.token).toBeTruthy()
   })
 
-  it('gives the same error for a wrong password and an unknown email', async () => {
+  it('gives the same error for a wrong password and an unknown phone number', async () => {
     const wrong = await request(app)
       .post('/api/v1/auth/login')
-      .send({ email: 'asha@example.test', password: 'nope' })
+      .send({ phoneNumber: '9876543210', password: 'nope' })
     const unknown = await request(app)
       .post('/api/v1/auth/login')
-      .send({ email: 'who@example.test', password: 'nope' })
+      .send({ phoneNumber: '9876543211', password: 'nope' })
     expect(wrong.status).toBe(401)
     expect(unknown.status).toBe(401)
     expect(wrong.body).toEqual(unknown.body)
@@ -106,7 +109,7 @@ describe('login', () => {
   it('does not accept operator objects as the password (NoSQL injection)', async () => {
     const res = await request(app)
       .post('/api/v1/auth/login')
-      .send({ email: { $ne: '' }, password: { $ne: '' } })
+      .send({ phoneNumber: { $ne: '' }, password: { $ne: '' } })
     expect(res.status).toBe(422)
   })
 })
@@ -208,4 +211,67 @@ describe('logout', () => {
   it('succeeds even when already signed out', async () => {
     expect((await request(app).post('/api/v1/auth/logout')).status).toBe(200)
   })
+})
+
+describe('phone enrollment and persistent login', () => {
+  it('accepts multiple accounts without email and enforces phone uniqueness across roles', async () => {
+    const patient = await register({ email: '' })
+    expect(patient.status).toBe(201)
+    expect(patient.body.user.email).toBeUndefined()
+    const doctor = { role: 'doctor', registrationNumber: 'MH-123', email: undefined }
+    const duplicate = await register({ ...doctor, phoneNumber: '+91 (98765) 43210' })
+    expect(duplicate.status).toBe(409)
+    expect(duplicate.body.code).toBe('PHONE_TAKEN')
+    expect((await register({ ...doctor, phoneNumber: '9876543211' })).status).toBe(201)
+    const login = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ phoneNumber: '9876543211', password: 'SyntheticPatient42!' })
+    expect(login.body.user.role).toBe('doctor')
+  })
+
+  it('enrolls an email-only account once and keeps its original identity', async () => {
+    const old = await register()
+    await User.updateOne({ _id: old.body.user.id }, { $unset: { phoneNumber: '' } })
+    const enroll = (body) =>
+      request(app)
+        .post('/api/v1/auth/enroll-phone')
+        .send({
+          email: 'ASHA@example.test',
+          password: 'SyntheticPatient42!',
+          phoneNumber: '9876543211',
+          ...body,
+        })
+    expect((await enroll({ password: 'wrong' })).status).toBe(401)
+    const result = await enroll()
+    expect(result.body.user.id).toBe(old.body.user.id)
+    expect(result.body.user.patientCode).toBe(old.body.user.patientCode)
+    expect(result.body.user.phoneNumber).toBe('+919876543211')
+    expect((await enroll({ phoneNumber: '9876543212' })).status).toBe(401)
+    expect(
+      (
+        await request(app).post('/api/v1/auth/login').send({
+          email: 'asha@example.test',
+          password: 'SyntheticPatient42!',
+        })
+      ).status,
+    ).toBe(422)
+  })
+
+  it.each([true, false])(
+    'preserves the cookie persistence choice (%s) after refresh',
+    async (stayLoggedIn) => {
+      await register()
+      const login = await request(app)
+        .post('/api/v1/auth/login')
+        .send({ phoneNumber: '9876543210', password: 'SyntheticPatient42!', stayLoggedIn })
+      expect(login.status).toBe(200)
+      expect(/Max-Age=/.test(cookieOf(login))).toBe(stayLoggedIn)
+      const rotated = await request(app)
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', cookieValue(login))
+      expect(rotated.status).toBe(200)
+      expect(rotated.body.stayLoggedIn).toBe(stayLoggedIn)
+      expect(/Max-Age=/.test(cookieOf(rotated))).toBe(stayLoggedIn)
+    },
+  )
 })

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useRef, useState } from 'react'
 import { FileStack, Upload } from 'lucide-react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useTranslation } from 'react-i18next'
@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DocumentListItem, UploadingItem } from '@/features/documents/components/DocumentListItem'
 import { UploadDropzone } from '@/features/documents/components/UploadDropzone'
-import { useGetDocumentsQuery } from '@/features/documents/documentsApi'
+import { documentsApi, useGetDocumentsQuery } from '@/features/documents/documentsApi'
 import { fileRemoved, selectUploadItems } from '@/features/documents/uploadQueueSlice'
 import { useUploader } from '@/features/documents/useUploader'
 
@@ -18,17 +18,17 @@ export default function DocumentsPage() {
   const inputRef = useRef(null)
   const addFiles = useUploader()
   const queue = useSelector(selectUploadItems)
-  const { data, isLoading, isError, refetch } = useGetDocumentsQuery('all')
+  const [limit, setLimit] = useState(20)
+  const cached = documentsApi.endpoints.getDocuments.useQueryState({ limit })
+  const checking =
+    queue.some((item) => item.documentId) || cached.data?.some((doc) => doc.status === 'processing')
+  const { data, isLoading, isFetching, isError, refetch } = useGetDocumentsQuery({ limit }, {
+    pollingInterval: checking ? 1500 : 0,
+  })
 
   // A file in the queue is replaced by its real document as soon as the list has it.
   const known = new Set(data?.map((d) => d.id))
   const sending = queue.filter((item) => !item.documentId || !known.has(item.documentId))
-  useEffect(() => {
-    const ids = new Set(data?.map((d) => d.id))
-    for (const item of queue) {
-      if (item.documentId && ids.has(item.documentId)) dispatch(fileRemoved(item.id))
-    }
-  }, [data, queue, dispatch])
 
   const empty = data && data.length === 0 && sending.length === 0
 
@@ -38,6 +38,7 @@ export default function DocumentsPage() {
         <div>
           <h1 className="text-h1">{t('list.heading')}</h1>
           <p className="mt-1 max-w-2xl text-body-lg text-muted">{t('list.subtitle')}</p>
+          <p className="mt-2 max-w-2xl text-small text-muted">{t('upload.aiProcessingNotice')}</p>
         </div>
         <Button size="lg" onClick={() => inputRef.current?.click()}>
           <Upload aria-hidden="true" />
@@ -76,10 +77,17 @@ export default function DocumentsPage() {
                   onDismiss={() => dispatch(fileRemoved(item.id))}
                 />
               ))}
-              {data.map((doc) => (
+              {data.slice(0, limit).map((doc) => (
                 <DocumentListItem key={doc.id} document={doc} />
               ))}
             </ul>
+          )}
+          {data?.length > limit && limit < 300 && (
+            <div className="border-t border-line p-4">
+              <Button variant="secondary" loading={isFetching} onClick={() => setLimit(Math.min(300, limit + 20))}>
+                {t('list.loadMore')}
+              </Button>
+            </div>
           )}
         </div>
       </section>

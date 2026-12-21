@@ -66,18 +66,16 @@ export const fakeExtractor = (
     uncertaintyNote: null,
     followUps: [],
   }),
-  understander = async () => ({
-    kind: 'patient_records',
-    language: 'en',
-    domains: ['labs', 'medications', 'conditions', 'allergies', 'bloodGroup', 'hospitalVisits', 'documents'],
-    labKeys: [],
-    medicationTerms: [],
-    compareHistory: false,
-    needsVectorSearch: true,
-    searchQuery: '',
-    clarificationQuestion: null,
-    urgentWarning: false,
-  }),
+  understander = async (prompt) => {
+    const { question, preferredLanguage } = JSON.parse(prompt)
+    const kind =
+      question === 'What is hemoglobin?'
+        ? 'general'
+        : question === 'I have severe chest pain'
+          ? 'urgent'
+          : 'records'
+    return { kind, language: preferredLanguage, medicalQuestion: question }
+  },
 ) => {
   const calls = []
   const prompts = []

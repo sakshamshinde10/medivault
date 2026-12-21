@@ -152,6 +152,7 @@ export default function ClinicalDocPage() {
               <h2 className="text-h4">{t('documents.edit')}</h2>
               <Field
                 id="cdp-title"
+                required
                 label={t('documents.titleField')}
                 error={errors.title && t(errors.title.message)}
               >
@@ -162,6 +163,7 @@ export default function ClinicalDocPage() {
               </Field>
               <Field
                 id="cdp-body"
+                required
                 label={t('documents.body')}
                 error={errors.body && t(errors.body.message)}
               >

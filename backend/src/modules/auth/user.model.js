@@ -17,11 +17,16 @@ const userSchema = new mongoose.Schema(
   {
     _id: { type: String, default: prefixedId('usr') },
     name: { type: String, required: true, trim: true, maxlength: 80 },
-    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    email: { type: String, lowercase: true, trim: true },
+    phoneNumber: { type: String, unique: true, sparse: true },
     passwordHash: { type: String, required: true, select: false },
+    authVersion: { type: Number, default: 0 },
+    resetTokenHash: { type: String, select: false },
+    resetExpiresAt: { type: Date, select: false },
     role: { type: String, enum: ['patient', 'doctor'], required: true },
     patientCode: { type: String, unique: true, sparse: true, uppercase: true, trim: true },
     registrationNumber: { type: String, trim: true, maxlength: 40 },
+    profileComplete: Boolean,
     preferences: {
       preferredLanguage: { type: String, enum: ['en', 'hi', 'mr'], default: 'en' },
       accessibility: { type: [String], default: [] },
@@ -29,6 +34,9 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true, toJSON: cleanJson },
 )
+
+userSchema.index({ email: 1 }, { unique: true, sparse: true, name: 'email_optional_unique' })
+userSchema.index({ resetTokenHash: 1 }, { unique: true, sparse: true })
 
 export const User = mongoose.models.User ?? mongoose.model('User', userSchema)
 
@@ -58,7 +66,13 @@ export const publicUser = (u) => ({
   id: u.id ?? u._id,
   name: u.name,
   email: u.email,
+  phoneNumber: u.phoneNumber,
   role: u.role,
+  ...(u.profileComplete !== undefined && { profileComplete: u.profileComplete }),
+  preferences: {
+    preferredLanguage: u.preferences?.preferredLanguage ?? 'en',
+    accessibility: u.preferences?.accessibility ?? [],
+  },
   ...(u.role === 'patient' && u.patientCode ? { patientCode: u.patientCode } : {}),
   ...(u.role === 'doctor' && u.registrationNumber
     ? { registrationNumber: u.registrationNumber }

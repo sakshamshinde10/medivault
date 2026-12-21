@@ -17,7 +17,9 @@
     "bloodReport": "रक्त तपासणी अहवाल",
     "prescription": "प्रिस्क्रिप्शन",
     "dischargeSummary": "डिस्चार्ज सारांश",
-    "labResult": "लॅब निकाल"
+    "labResult": "लॅब निकाल",
+    "imaging": "मेडिकल स्कॅन / एक्स-रे",
+    "medicalRecord": "वैद्यकीय नोंद"
   },
   "gap": "{{month}} साठी कोणतेही दस्तऐवज उपलब्ध नाहीत.",
   "reference": "संदर्भ",

@@ -1,0 +1,7 @@
+{
+  "name": "mediipass-qa",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "playwright test" },
+  "devDependencies": { "@playwright/test": "1.61.1" }
+}

@@ -15,7 +15,10 @@ function RichAnswer({ text, className }) {
   return (
     <div className={cn('space-y-2.5 text-body', className)}>
       {blocks.map((block, bi) => {
-        const lines = block.split('\n').map((l) => l.trim()).filter(Boolean)
+        const lines = block
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean)
         const isList = lines.every((l) => /^[-•*]\s+/.test(l))
         if (isList) {
           return (
@@ -138,6 +141,9 @@ function EvidenceScoreBadge({ score }) {
 export function AnswerView({ result }) {
   const { t } = useTranslation('assistant')
   const answer = result?.data?.answer ?? ''
+  const scopeNote = result?.data?.outsideScope ? (
+    <p className="mt-2 text-small text-muted">{t('scopeNote')}</p>
+  ) : null
 
   if (result?.type === 'urgent') {
     return (
@@ -158,6 +164,7 @@ export function AnswerView({ result }) {
         <Info className="mt-1 size-4 shrink-0 text-muted" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <RichAnswer text={answer || t(`answers.notFound.${reason ?? 'notInRecords'}`)} />
+          {scopeNote}
           {(reason === 'noDocuments' || reason === 'notInRecords') && (
             <div className="mt-3 flex flex-wrap gap-2">
               <Button asChild variant="secondary" size="sm">
@@ -188,6 +195,7 @@ export function AnswerView({ result }) {
         </p>
       )}
       <RichAnswer text={answer} />
+      {scopeNote}
       {(result?.uncertaintyNote || result?.uncertain) && (
         <p
           className={cn(

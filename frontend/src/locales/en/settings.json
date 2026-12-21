@@ -28,14 +28,6 @@
         "title": "High contrast",
         "description": "Stronger contrast between text, borders, buttons, links and backgrounds (WCAG AA+)."
       },
-      "screenReader": {
-        "title": "Screen reader support",
-        "description": "Enhanced ARIA labels, focus indicators and live announcements for navigation and errors."
-      },
-      "hearingSupport": {
-        "title": "Hearing support",
-        "description": "Clear visual labels, high-visibility borders and longer display times for alerts and notifications."
-      },
       "mobilitySupport": {
         "title": "Mobility support",
         "description": "Larger click and touch targets, wider spacing, bold keyboard focus rings and reduced motion."

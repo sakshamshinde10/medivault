@@ -6,10 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { toastAdded } from '@/app/store/uiSlice'
 import { EmptyState } from '@/components/feedback/EmptyState'
 import { ErrorState } from '@/components/feedback/ErrorState'
-import {
-  MedicalDateBadge,
-  SourceInformationBadge,
-} from '@/components/medical/MedicalHighlights'
+import { MedicalDateBadge, SourceInformationBadge } from '@/components/medical/MedicalHighlights'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DeleteDocumentDialog } from '@/features/documents/components/DocumentListItem'
@@ -27,7 +24,7 @@ import { groupFields } from '@/features/documents/reviewGroups'
 import { staggerIn } from '@/lib/animations/entrance'
 import { useGsapContext } from '@/lib/animations/useGsapContext'
 
-function Processing({ documentId }) {
+function Processing({ documentId, stage }) {
   const { t } = useTranslation('documents')
   // Same cache entry as the page; polling stops when this view unmounts.
   useGetDocumentQuery(documentId, { pollingInterval: 1200 })
@@ -35,15 +32,15 @@ function Processing({ documentId }) {
     <div className="rounded-lg border border-line bg-surface" role="status">
       <EmptyState
         icon={Loader2}
-        title={t('processing.title')}
-        description={t('processing.body')}
+        title={t(stage === 'preparing' ? 'processing.preparing' : 'processing.title')}
+        description={stage === 'preparing' ? undefined : t('processing.body')}
         className="[&_svg]:animate-spin"
       />
     </div>
   )
 }
 
-function Failed({ documentId, code }) {
+function Failed({ documentId, code, temporary }) {
   const { t } = useTranslation('documents')
   const [retry, { isLoading }] = useRetryDocumentMutation()
   const reason = t(`failed.reasons.${code}`, { defaultValue: t('failed.reasons.AI_ERROR') })
@@ -51,9 +48,15 @@ function Failed({ documentId, code }) {
     <div className="rounded-lg border border-line bg-surface" role="alert">
       <EmptyState icon={AlertCircle} title={t('failed.title')} description={reason} />
       <div className="flex justify-center pb-8">
-        <Button variant="secondary" loading={isLoading} onClick={() => retry(documentId)}>
-          {isLoading ? t('failed.retrying') : t('failed.retry')}
-        </Button>
+        {temporary ? (
+          <Button asChild variant="secondary">
+            <Link to="/app/documents">{t('failed.uploadAgain')}</Link>
+          </Button>
+        ) : (
+          <Button variant="secondary" loading={isLoading} onClick={() => retry(documentId)}>
+            {isLoading ? t('failed.retrying') : t('failed.retry')}
+          </Button>
+        )}
       </div>
     </div>
   )
@@ -192,6 +195,7 @@ export default function DocumentReviewPage() {
               size="sm"
               className="text-conflict-fg hover:bg-conflict-bg hover:text-conflict-fg"
               onClick={() => setDeleteOpen(true)}
+              disabled={status === 'processing'}
             >
               <Trash2 aria-hidden="true" />
               Remove document
@@ -200,14 +204,19 @@ export default function DocumentReviewPage() {
 
           {status === 'processing' ? (
             <div className="mt-8">
-              <Processing documentId={documentId} />
+              <Processing documentId={documentId} stage={doc.processingStage} />
             </div>
           ) : status === 'failed' ? (
             <div className="mt-8">
-              <Failed documentId={documentId} code={doc.failureCode} />
+              <Failed documentId={documentId} code={doc.failureCode} temporary={doc.temporary} />
             </div>
           ) : (
             <div className="mt-8 space-y-6">
+              {doc.warnings?.includes('MEDICAL_REVIEW_REQUIRED') && status !== 'confirmed' && (
+                <p role="note" className="rounded-md bg-warning-bg p-3 text-warning-fg">
+                  {t('review.medicalReview')}
+                </p>
+              )}
               {justConfirmed && status === 'confirmed' && <Success />}
 
               {doc.status === 'conflict' && (

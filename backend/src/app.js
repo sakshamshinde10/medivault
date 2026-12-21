@@ -5,6 +5,7 @@ import express from 'express'
 import helmet from 'helmet'
 import pino from 'pino'
 import pinoHttp from 'pino-http'
+import compression from 'compression'
 import { createAiProviders } from './ai/providers/factory.js'
 import { createMemoryVectorStore, createSupabaseVectorStore } from './ai/retrieval/vectorStore.js'
 import { createEncryptedStorage } from './lib/encryptedStorage.js'
@@ -26,6 +27,7 @@ import { createExternalLookup } from './modules/medicines/external.js'
 import { createDoctorService } from './modules/doctor/doctor.service.js'
 import { recordAudit } from './modules/doctor/doctor.model.js'
 import { createSessionService } from './modules/sharing/session.service.js'
+import { qrRoutes } from './modules/sharing/qr.routes.js'
 import { sessionRoutes, viewingContext } from './modules/sharing/session.routes.js'
 import { shareRoutes } from './modules/sharing/share.routes.js'
 import { createShareService } from './modules/sharing/share.service.js'
@@ -49,7 +51,7 @@ export function createApp(config, deps = {}) {
   const rawStorage =
     deps.storage ??
     (supaUrl && serviceKey
-      ? createSupabaseStorage({ url: supaUrl, serviceKey, bucket })
+      ? createSupabaseStorage({ url: supaUrl, serviceKey, bucket, maxUploadBytes: config.maxUploadBytes })
       : createLocalStorage(config.uploadDir))
   // All uploaded medical files are encrypted with AES-256-GCM before storage.
   const storage = deps.storage ? rawStorage : createEncryptedStorage(rawStorage)
@@ -83,7 +85,8 @@ export function createApp(config, deps = {}) {
     pinoHttp({
       logger,
       genReqId: (req, res) => {
-        const id = req.headers['x-request-id'] ?? randomUUID()
+        const candidate = req.headers['x-request-id']
+        const id = typeof candidate === 'string' && /^[0-9a-f-]{36}$/i.test(candidate) ? candidate : randomUUID()
         res.setHeader('x-request-id', id)
         return id
       },
@@ -97,6 +100,11 @@ export function createApp(config, deps = {}) {
     }),
   )
   app.use(helmet())
+  app.use(compression({
+    threshold: 2048,
+    filter: (req, res) => !req.path.startsWith('/api/v1/auth/') &&
+      String(res.getHeader('Content-Type')).startsWith('application/json') && compression.filter(req, res),
+  }))
   // Medical data: browsers and proxies must not keep copies of API responses.
   app.use((_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store')
@@ -117,7 +125,9 @@ export function createApp(config, deps = {}) {
   app.use('/api/v1', apiLimiter(config))
 
   app.use('/api/v1', systemRoutes({ vectors }))
-  app.use('/api/v1/auth', authRoutes(config))
+  const auth = authRoutes(config, { logger, mailer: deps.resetMailer, now: deps.resetClock })
+  app.use('/api/v1/auth', auth.router)
+  app.locals.passwordReset = auth.recovery
   app.use('/api/v1/patient', profileRoutes(config))
 
   app.use('/api/v1', healthRoutes(config, health, aiLimiter(config)))
@@ -128,14 +138,15 @@ export function createApp(config, deps = {}) {
       recordAudit(doctorId, share, type, { ...extra, at: clock() }),
   })
   const sessionService = createSessionService({
-    config,
     now: clock,
     shares: shareService,
     storage,
   })
+  app.use('/api/v1', qrRoutes(config, shareService, sessionService, clock, strictLimiter(config)))
   const viewing = viewingContext(sessionService)
-  app.use('/api/v1', sessionRoutes(config, sessionService, strictLimiter(config)))
-  app.use('/api/v1', shareRoutes(config, shareService, strictLimiter(config), viewing))
+  const redeemLimiter = strictLimiter(config)
+  app.use('/api/v1', sessionRoutes(config, sessionService, redeemLimiter))
+  app.use('/api/v1', shareRoutes(config, shareService, sessionService, redeemLimiter, viewing))
   app.use(
     '/api/v1',
     doctorRoutes(
