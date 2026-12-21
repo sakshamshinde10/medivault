@@ -119,9 +119,26 @@ export function MedicineReview({ shareId, name, medicineDetails, diagnosis, othe
               <Icon className="size-4 shrink-0" aria-hidden="true" />
               {meta.label}
             </p>
-            <span className="rounded-full border border-current/25 bg-white/70 px-2 py-0.5 text-caption font-semibold">
-              {data.aiEnhanced ? 'AI-assisted + reference check' : 'Reference check only'}
-            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {data.evidenceScore && (
+                <span
+                  title={(data.evidenceScore.factors ?? []).join(' • ') || 'All checks covered'}
+                  className={cn(
+                    'rounded-full border bg-white/80 px-2 py-0.5 text-caption font-semibold',
+                    data.evidenceScore.level === 'high'
+                      ? 'border-success-line text-success-fg'
+                      : data.evidenceScore.level === 'medium'
+                        ? 'border-warning-line text-warning-fg'
+                        : 'border-conflict-line text-conflict-fg',
+                  )}
+                >
+                  Check coverage: {data.evidenceScore.value}/100
+                </span>
+              )}
+              <span className="rounded-full border border-current/25 bg-white/70 px-2 py-0.5 text-caption font-semibold">
+                {data.aiEnhanced ? 'AI-assisted + reference check' : 'Reference check only'}
+              </span>
+            </div>
           </div>
           <div className="text-ink">
             {data.aiSummary && <p className="mt-2 text-small font-medium">{data.aiSummary}</p>}

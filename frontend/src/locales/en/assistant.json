@@ -121,6 +121,29 @@
     "conflict": "Your records disagree on part of this.",
     "unconfirmed": "This answer includes information that you haven't confirmed yet."
   },
+  "evidenceScore": {
+    "label": "Record support: {{value}}/100 · {{level}}",
+    "note": "Calculated from source verification, citations, document scan confidence, and retrieval match — not medical accuracy.",
+    "levels": {
+      "high": "High",
+      "medium": "Moderate",
+      "low": "Low"
+    },
+    "parts": {
+      "verification": "Verification",
+      "grounding": "Citations",
+      "ocr": "Scan clarity",
+      "retrieval": "Match"
+    },
+    "factors": {
+      "noSources": "No supporting sources were cited.",
+      "unconfirmed": "Includes AI-extracted values not yet confirmed by you.",
+      "validationRetry": "Answer required a grounding check retry.",
+      "lowScanConfidence": "At least one cited field had low scan reading confidence.",
+      "conflict": "Conflicting values exist across your uploaded documents.",
+      "uncertaintyNote": "Additional uncertainty was noted in the response."
+    }
+  },
   "citations": {
     "label": "Sources",
     "passport": "Health profile"

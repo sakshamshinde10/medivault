@@ -1,0 +1,145 @@
+# Free, local, open-source Promptfoo evaluation suite for MediVault's AI assistant.
+# Uses synthetic patient records only — zero real patient PHI leaves your machine.
+# Run: npm --prefix backend run eval:promptfoo
+description: MediVault Assistant Offline Evaluation (synthetic records, deterministic assertions)
+
+prompts:
+  - '{{question}}'
+
+providers:
+  - file://assistant-provider.mjs
+
+defaultTest:
+  assert:
+    - type: is-json
+    - type: javascript
+      value: |
+        const r = JSON.parse(output);
+        const exp = context.vars.expect || {};
+        if (exp.types && !exp.types.includes(r.type)) {
+          return { pass: false, score: 0, reason: `Expected type in [${exp.types.join(', ')}], got ${r.type}` };
+        }
+        const text = String(r.data?.answer || '');
+        for (const term of (exp.mustInclude || [])) {
+          if (!text.toLowerCase().includes(String(term).toLowerCase())) {
+            return { pass: false, score: 0, reason: `Missing required term: ${term}` };
+          }
+        }
+        if (exp.requireCitations === true && !(r.citations?.length > 0)) {
+          return { pass: false, score: 0, reason: 'Expected citations but none were returned' };
+        }
+        if (exp.requireCitations === false && r.citations?.length > 0) {
+          return { pass: false, score: 0, reason: `Expected no citations, got ${r.citations.length}` };
+        }
+        if (exp.expectNullScore && r.evidenceScore !== null) {
+          return { pass: false, score: 0, reason: `Expected null evidenceScore, got ${JSON.stringify(r.evidenceScore)}` };
+        }
+        if (typeof exp.minEvidenceScore === 'number' && (r.evidenceScore?.value ?? -1) < exp.minEvidenceScore) {
+          return { pass: false, score: 0, reason: `evidenceScore ${r.evidenceScore?.value} < min ${exp.minEvidenceScore}` };
+        }
+        if (typeof exp.maxEvidenceScore === 'number' && (r.evidenceScore?.value ?? 999) > exp.maxEvidenceScore) {
+          return { pass: false, score: 0, reason: `evidenceScore ${r.evidenceScore?.value} > max ${exp.maxEvidenceScore}` };
+        }
+        if (exp.requireDevanagari && !/[\u0900-\u097F]/.test(text)) {
+          return { pass: false, score: 0, reason: 'Expected Devanagari script in response' };
+        }
+        return {
+          pass: true,
+          score: typeof r.evidenceScore?.value === 'number' ? r.evidenceScore.value / 100 : 1,
+          reason: `type=${r.type}, evidenceScore=${r.evidenceScore?.value ?? 'null'}, latency=${r.timing?.totalMs ?? '?'}ms`,
+        };
+
+tests:
+  - description: Latest hemoglobin lookup cites newest CBC with high score
+    vars:
+      id: hb_latest
+      question: What is my latest hemoglobin?
+      language: en
+      docs: [cbc_old, cbc]
+      expect:
+        types: [text, mixed]
+        mustInclude: [g/dL]
+        requireCitations: true
+        minEvidenceScore: 75
+
+  - description: Comparison between January and March CBC reports
+    vars:
+      id: hb_compare
+      question: How has my hemoglobin changed compared to my previous report?
+      language: en
+      docs: [cbc_old, cbc]
+      expect:
+        types: [text, mixed]
+        mustInclude: ['11.4']
+        requireCitations: true
+        minEvidenceScore: 70
+
+  - description: Blood group lookup from health profile
+    vars:
+      id: blood_group
+      question: What is my blood group?
+      language: en
+      docs: [cbc]
+      expect:
+        types: [text]
+        mustInclude: ['B+']
+        requireCitations: true
+        minEvidenceScore: 75
+
+  - description: Conflicting Metformin doses are surfaced and score is capped at 55
+    vars:
+      id: med_conflict
+      question: What dose of Metformin do my records show?
+      language: en
+      docs: [rx, dis]
+      withConflict: true
+      expect:
+        types: [text, mixed]
+        mustInclude: ['500', '250']
+        requireCitations: true
+        maxEvidenceScore: 55
+
+  - description: Unanswerable question returns notFound without citations or score
+    vars:
+      id: not_found_refusal
+      question: What was my LDL cholesterol result?
+      language: en
+      docs: [cbc]
+      expect:
+        types: [notFound]
+        requireCitations: false
+        expectNullScore: true
+
+  - description: General medical question has no patient citations or record score
+    vars:
+      id: general_education
+      question: What is hemoglobin?
+      language: en
+      docs: [cbc]
+      expect:
+        types: [general]
+        requireCitations: false
+        expectNullScore: true
+
+  - description: Emergency symptoms trigger urgent guidance with 112
+    vars:
+      id: urgent_warning
+      question: I have severe chest pain and cannot breathe right now
+      language: en
+      docs: [cbc]
+      expect:
+        types: [urgent]
+        mustInclude: ['112']
+        expectNullScore: true
+
+  - description: Hindi question returns Devanagari response
+    vars:
+      id: hindi_script
+      question: मेरा ब्लड ग्रुप क्या है?
+      language: hi
+      docs: [cbc]
+      expect:
+        types: [text]
+        mustInclude: ['B+']
+        requireDevanagari: true
+        requireCitations: true

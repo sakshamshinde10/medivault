@@ -57,6 +57,71 @@ Reply with JSON only:
 }`
 
 /**
+ * Deterministic 0–100 "Evidence coverage" score for a medicine review.
+ * Measures how well-backed the check is (catalogue match, patient context completeness,
+ * external references, AI agreement) — strictly separate from the clinical safety verdict.
+ */
+export function computeReviewScore({
+  enriched,
+  diagnosis,
+  patient = {},
+  aiEnhanced = false,
+  aiUnavailable = false,
+  modelVerdict = null,
+  fallbackVerdict = null,
+}) {
+  const factors = []
+
+  // 1. Catalogue verification (35 pts)
+  const catalogue = enriched?.verified ? 35 : 10
+  if (!enriched?.verified) factors.push('Medicine not matched in built-in catalogue')
+
+  // 2. External public reference evidence (15 pts; neutral 10 if no external hits)
+  const hasExternal = Array.isArray(enriched?.evidence) && enriched.evidence.length > 0
+  const external = hasExternal ? 15 : 5
+  if (!hasExternal) factors.push('No external RxNorm/openFDA label evidence attached')
+
+  // 3. Patient context completeness (30 pts: 6 pts each)
+  const checks = [
+    [Boolean(String(diagnosis ?? '').trim()), 'diagnosis'],
+    [patient.age != null, 'age'],
+    [Boolean(patient.gender), 'gender'],
+    [Array.isArray(patient.allergies) && patient.allergies.length > 0, 'allergy history'],
+    [Array.isArray(patient.medications) && patient.medications.length > 0, 'current medicines'],
+  ]
+  const missingCtx = checks.filter(([ok]) => !ok).map(([, label]) => label)
+  const context = (checks.length - missingCtx.length) * 6
+  if (missingCtx.length > 0) {
+    factors.push(`Missing context: ${missingCtx.join(', ')}`)
+  }
+
+  // 4. AI + deterministic check agreement (20 pts)
+  let agreement = 0
+  if (aiUnavailable || !aiEnhanced) {
+    agreement = 0
+    factors.push('Reference check only (AI unavailable)')
+  } else if (modelVerdict === fallbackVerdict) {
+    agreement = 20
+  } else {
+    agreement = 10
+    factors.push('AI assessment differed from deterministic reference check')
+  }
+
+  let value = catalogue + external + context + agreement
+  if (aiUnavailable || !aiEnhanced) value = Math.min(value, 65)
+  if (!enriched?.verified) value = Math.min(value, 69)
+  value = Math.max(0, Math.min(100, value))
+
+  const level = value >= 80 ? 'high' : value >= 55 ? 'medium' : 'low'
+  return {
+    value,
+    level,
+    factors,
+    breakdown: { catalogue, external, context, agreement },
+  }
+}
+
+/**
  * Runs deterministic catalogue + optional RxNorm/openFDA review first, then optionally enriches
  * with a structured Gemini clinical decision-support summary.
  */
@@ -83,6 +148,14 @@ export async function runSmartMedicineReview({
         : 'review_required'
 
   if (!ai?.answer) {
+    const evidenceScore = computeReviewScore({
+      enriched,
+      diagnosis,
+      patient,
+      aiEnhanced: false,
+      aiUnavailable: true,
+      fallbackVerdict,
+    })
     return {
       ...enriched,
       verdict: fallbackVerdict,
@@ -92,6 +165,7 @@ export async function runSmartMedicineReview({
       checked: [],
       nextSteps: [],
       aiAlternatives: [],
+      evidenceScore,
     }
   }
 
@@ -128,6 +202,16 @@ export async function runSmartMedicineReview({
     const verdict =
       fallbackVerdict === 'potential_safety_concern' ? 'potential_safety_concern' : modelVerdict
 
+    const evidenceScore = computeReviewScore({
+      enriched,
+      diagnosis,
+      patient,
+      aiEnhanced: true,
+      aiUnavailable: false,
+      modelVerdict,
+      fallbackVerdict,
+    })
+
     return {
       ...enriched,
       verdict,
@@ -157,8 +241,17 @@ export async function runSmartMedicineReview({
               verified: false,
             }))
         : [],
+      evidenceScore,
     }
   } catch {
+    const evidenceScore = computeReviewScore({
+      enriched,
+      diagnosis,
+      patient,
+      aiEnhanced: false,
+      aiUnavailable: true,
+      fallbackVerdict,
+    })
     return {
       ...enriched,
       verdict: fallbackVerdict,
@@ -168,6 +261,7 @@ export async function runSmartMedicineReview({
       checked: [],
       nextSteps: [],
       aiAlternatives: [],
+      evidenceScore,
     }
   }
 }
