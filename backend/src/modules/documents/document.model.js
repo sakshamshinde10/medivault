@@ -47,6 +47,12 @@ const documentSchema = new mongoose.Schema(
     fields: { type: [fieldSchema], default: [] },
     warnings: { type: [String], default: [] },
     model: { type: String, default: null },
+    // Prescription scan. 'ocr' documents are processed by the durable OCR job queue.
+    pipeline: { type: String, enum: ['standard', 'ocr'], default: 'standard' },
+    documentClass: { type: String, default: null },
+    classOverride: { type: String, default: null }, // the patient's correction of the AI's class
+    rotation: { type: Number, default: 0 }, // applied when reading; the original is not altered
+    ocrData: { type: String, default: null }, // encrypted JSON: readings, positions, review
     processedAt: { type: Date, default: null },
     // Soft deletion keeps retention/audit metadata while immediately hiding the document.
     deletedAt: { type: Date, default: null, index: true },
@@ -70,6 +76,7 @@ documentSchema.plugin(fieldEncryptionPlugin, {
     'fields[].original',
     'fields[].unit',
     'fields[].reference',
+    'ocrData',
   ],
 })
 
@@ -104,6 +111,8 @@ export const documentJson = (doc) => ({
   processingStage: doc.processingStage ?? null,
   medicalRelevance: doc.medicalRelevance ?? null,
   medicalReviewRequired: doc.medicalReviewRequired === true,
+  pipeline: doc.pipeline ?? 'standard',
+  documentClass: doc.documentClass ?? null,
   failureCode: doc.failureCode,
   fileName: doc.fileName,
   mimeType: doc.mimeType,

@@ -15,7 +15,7 @@
     "aiProcessingNotice": "External AI services process uploaded files to extract details. Use synthetic records in this prototype.",
     "title": "Add documents",
     "drop": "Drag documents here",
-    "hint": "PDF, JPG or PNG · up to 15 MB each",
+    "hint": "PDF, JPG, WEBP or PNG · up to 15 MB each",
     "choose": "Choose documents",
     "samplesTitle": "No file handy? Try a synthetic sample:",
     "samples": {
@@ -47,7 +47,10 @@
     "prescriptionDate": "Prescription date",
     "modality": "Scan type",
     "bodyPart": "Body region / view",
-    "notes": "Notes"
+    "notes": "Notes",
+    "dosage": "Dosage",
+    "duration": "Duration",
+    "instructions": "Instructions"
   },
   "fieldHelp": {
     "reportDate": "The date the sample was tested.",
@@ -64,7 +67,10 @@
     "prescriptionDate": "The date the doctor wrote this prescription.",
     "modality": "The kind of scan, such as X-ray, MRI, CT scan, Ultrasound or ECG.",
     "bodyPart": "The part of the body shown in the scan and the viewing angle.",
-    "notes": "Printed text or review reminder. A qualified doctor or radiologist must interpret imaging scans."
+    "notes": "Printed text or review reminder. A qualified doctor or radiologist must interpret imaging scans.",
+    "dosage": "How much to take each time.",
+    "duration": "For how long.",
+    "instructions": "Extra directions written on the prescription."
   },
   "review": {
     "back": "All documents",
@@ -130,7 +136,10 @@
       "AI_ERROR": "Something went wrong while reading this document. Please try again.",
       "INVALID_OUTPUT": "Something went wrong while reading this document. Please try again.",
       "INTERRUPTED": "Reading was interrupted. Please try again.",
-      "UNCERTAIN_DOCUMENT": "We couldn’t be sure this is a medical document. Try uploading a clearer copy."
+      "UNCERTAIN_DOCUMENT": "We couldn’t be sure this is a medical document. Try uploading a clearer copy.",
+      "CANCELLED": "The scan was cancelled.",
+      "STORAGE_ERROR": "The stored file could not be opened. Please try again.",
+      "PAGE_LIMIT": "This PDF has too many pages to scan."
     },
     "uploadAgain": "Choose a file to upload"
   },

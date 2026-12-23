@@ -31,6 +31,21 @@ const schema = z
     GROQ_API_KEY: optional(z.string()),
     GROQ_MODEL: optional(z.string()),
     AI_CHAT_PROVIDER: z.enum(['gemini', 'groq']).default('gemini'),
+    // Prescription OCR. Google Vision is optional: without it only the Gemini reading is used.
+    OCR_PROVIDER: z.enum(['google-vision']).default('google-vision'),
+    GOOGLE_VISION_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+    GOOGLE_CLOUD_PROJECT: optional(z.string()),
+    GOOGLE_VISION_CREDENTIALS_JSON: optional(z.string()),
+    GOOGLE_APPLICATION_CREDENTIALS: optional(z.string()),
+    OCR_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(5).default(3),
+    OCR_MAX_REGION_PASSES: z.coerce.number().int().min(0).max(8).default(4),
+    OCR_MAX_PDF_PAGES: z.coerce.number().int().min(1).max(15).default(5),
+    OCR_TIMEOUT_MS: z.coerce.number().int().min(10_000).max(600_000).default(150_000),
+    OCR_MAX_CONCURRENT_JOBS: z.coerce.number().int().min(1).max(8).default(2),
+    MEDICINE_DICTIONARY_PATH: optional(z.string()),
     UPLOAD_DIR: z.string().default('uploads'),
     SUPABASE_URL: z.string().url().optional(),
     SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
@@ -122,6 +137,22 @@ export function loadConfig(source = process.env) {
     groq: { apiKey: env.GROQ_API_KEY, model: env.GROQ_MODEL },
     chatProvider: env.AI_CHAT_PROVIDER,
     medicine: { externalLookup: env.MEDICINE_EXTERNAL_LOOKUP },
+    ocr: Object.freeze({
+      vision: Object.freeze({
+        enabled: env.GOOGLE_VISION_ENABLED,
+        project: env.GOOGLE_CLOUD_PROJECT,
+        credentials: env.GOOGLE_VISION_CREDENTIALS_JSON,
+        credentialsFile: env.GOOGLE_APPLICATION_CREDENTIALS,
+        timeoutMs: 30_000,
+      }),
+      maxAttempts: env.OCR_MAX_ATTEMPTS,
+      maxRegionPasses: env.OCR_MAX_REGION_PASSES,
+      maxPages: env.OCR_MAX_PDF_PAGES,
+      timeoutMs: env.OCR_TIMEOUT_MS,
+      concurrency: env.OCR_MAX_CONCURRENT_JOBS,
+      backoffMs: env.NODE_ENV === 'test' ? 0 : 5000,
+      dictionaryPath: env.MEDICINE_DICTIONARY_PATH,
+    }),
     uploadDir: env.UPLOAD_DIR,
     encryption: Object.freeze({
       masterKey: env.ENCRYPTION_MASTER_KEY,

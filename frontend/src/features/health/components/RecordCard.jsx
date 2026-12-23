@@ -59,8 +59,8 @@ export function RecordCard({ event, onOpen }) {
 
         {event.highlights.length > 0 && (
           <dl className="mt-3 space-y-1">
-            {event.highlights.slice(0, 2).map((h) => (
-              <div key={h.key} className="flex items-baseline gap-2 text-small">
+            {event.highlights.slice(0, 2).map((h, i) => (
+              <div key={`${h.key}-${i}`} className="flex items-baseline gap-2 text-small">
                 <dt className="shrink-0 text-muted">{td(`fields.${h.key}`)}</dt>
                 <dd className="min-w-0 truncate text-figure font-semibold text-ink">
                   {h.value}

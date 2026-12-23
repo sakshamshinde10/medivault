@@ -40,7 +40,7 @@ export const SHARE_STATUS = Object.freeze({
 
 export const UPLOAD_LIMITS = Object.freeze({
   maxBytes: 15 * 1024 * 1024,
-  acceptedMimeTypes: ['application/pdf', 'image/jpeg', 'image/png'],
+  acceptedMimeTypes: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
 })
 
 export const STORAGE_KEYS = Object.freeze({

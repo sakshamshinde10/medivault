@@ -190,6 +190,36 @@ export function createGeminiProvider({ apiKey, model, tasks = {}, logger }) {
     /** Per-task call, error, latency and token counts since start (no content). */
     usage: () => structuredClone(stats),
 
+    /** Reads page images with a caller-supplied prompt and schema. Returns the raw JSON text. */
+    async readImages({ system, prompt, images, jsonSchema }) {
+      const parts = [
+        ...images.map((b) => ({
+          inlineData: { mimeType: 'image/jpeg', data: b.toString('base64') },
+        })),
+        { text: prompt },
+      ]
+      let useSchema = true
+      const call = (client, selectedModel) =>
+        client.models.generateContent({
+          model: selectedModel,
+          contents: [{ role: 'user', parts }],
+          config: {
+            systemInstruction: system,
+            temperature: 0,
+            responseMimeType: 'application/json',
+            ...(useSchema ? { responseJsonSchema: jsonSchema } : {}),
+          },
+        })
+      try {
+        return (await guarded('extraction', call, TIMEOUT_MS)).text
+      } catch (err) {
+        // Some models reject a response schema; the prompt and server validation still apply.
+        if (!/gemini 400/.test(err.cause ?? err.detail ?? err.message)) throw err
+        useSchema = false
+        return (await guarded('extraction', call, TIMEOUT_MS)).text
+      }
+    },
+
     /** Classifies and plans retrieval for a patient's question. Returns parsed JSON object. */
     async understand({ system, prompt }) {
       const response = await guarded(

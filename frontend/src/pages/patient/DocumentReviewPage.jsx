@@ -21,6 +21,8 @@ import {
 } from '@/features/documents/documentsApi'
 import { displayStatus } from '@/features/documents/documentStatus'
 import { groupFields } from '@/features/documents/reviewGroups'
+import { OcrReview } from '@/features/ocr/OcrReview'
+import { ScanAgain } from '@/features/ocr/ScanAgain'
 import { staggerIn } from '@/lib/animations/entrance'
 import { useGsapContext } from '@/lib/animations/useGsapContext'
 
@@ -202,7 +204,11 @@ export default function DocumentReviewPage() {
             </Button>
           </header>
 
-          {status === 'processing' ? (
+          {doc.pipeline === 'ocr' && status !== 'failed' ? (
+            <div className="mt-8">
+              <OcrReview documentId={documentId} />
+            </div>
+          ) : status === 'processing' ? (
             <div className="mt-8">
               <Processing documentId={documentId} stage={doc.processingStage} />
             </div>
@@ -218,6 +224,9 @@ export default function DocumentReviewPage() {
                 </p>
               )}
               {justConfirmed && status === 'confirmed' && <Success />}
+              {doc.type === 'prescription' && status !== 'confirmed' && (
+                <ScanAgain documentId={documentId} />
+              )}
 
               {doc.status === 'conflict' && (
                 <p className="rounded-md border border-warning-line bg-warning-bg px-4 py-3 text-body text-warning-fg">

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { FileStack, Upload } from 'lucide-react'
+import { FileStack, ScanLine, Upload } from 'lucide-react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/feedback/EmptyState'
@@ -11,6 +11,7 @@ import { UploadDropzone } from '@/features/documents/components/UploadDropzone'
 import { documentsApi, useGetDocumentsQuery } from '@/features/documents/documentsApi'
 import { fileRemoved, selectUploadItems } from '@/features/documents/uploadQueueSlice'
 import { useUploader } from '@/features/documents/useUploader'
+import { ScanDialog } from '@/features/ocr/ScanDialog'
 
 export default function DocumentsPage() {
   const { t } = useTranslation('documents')
@@ -19,12 +20,17 @@ export default function DocumentsPage() {
   const addFiles = useUploader()
   const queue = useSelector(selectUploadItems)
   const [limit, setLimit] = useState(20)
+  const [scanning, setScanning] = useState(false)
+  const { t: to } = useTranslation('ocr')
   const cached = documentsApi.endpoints.getDocuments.useQueryState({ limit })
   const checking =
     queue.some((item) => item.documentId) || cached.data?.some((doc) => doc.status === 'processing')
-  const { data, isLoading, isFetching, isError, refetch } = useGetDocumentsQuery({ limit }, {
-    pollingInterval: checking ? 1500 : 0,
-  })
+  const { data, isLoading, isFetching, isError, refetch } = useGetDocumentsQuery(
+    { limit },
+    {
+      pollingInterval: checking ? 1500 : 0,
+    },
+  )
 
   // A file in the queue is replaced by its real document as soon as the list has it.
   const known = new Set(data?.map((d) => d.id))
@@ -40,13 +46,20 @@ export default function DocumentsPage() {
           <p className="mt-1 max-w-2xl text-body-lg text-muted">{t('list.subtitle')}</p>
           <p className="mt-2 max-w-2xl text-small text-muted">{t('upload.aiProcessingNotice')}</p>
         </div>
-        <Button size="lg" onClick={() => inputRef.current?.click()}>
-          <Upload aria-hidden="true" />
-          {t('upload.button')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button size="lg" variant="secondary" onClick={() => setScanning(true)}>
+            <ScanLine aria-hidden="true" />
+            {to('scan.open')}
+          </Button>
+          <Button size="lg" onClick={() => inputRef.current?.click()}>
+            <Upload aria-hidden="true" />
+            {t('upload.button')}
+          </Button>
+        </div>
       </header>
 
       <UploadDropzone onFiles={addFiles} inputRef={inputRef} />
+      {scanning && <ScanDialog open onOpenChange={setScanning} />}
 
       <section aria-labelledby="docs-title">
         <h2 id="docs-title" className="text-h4">
@@ -84,7 +97,11 @@ export default function DocumentsPage() {
           )}
           {data?.length > limit && limit < 300 && (
             <div className="border-t border-line p-4">
-              <Button variant="secondary" loading={isFetching} onClick={() => setLimit(Math.min(300, limit + 20))}>
+              <Button
+                variant="secondary"
+                loading={isFetching}
+                onClick={() => setLimit(Math.min(300, limit + 20))}
+              >
                 {t('list.loadMore')}
               </Button>
             </div>

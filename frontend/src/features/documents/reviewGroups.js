@@ -3,7 +3,19 @@ export const GROUPS = [
   { id: 'details', keys: ['prescriber', 'reportDate', 'prescriptionDate', 'dischargeDate'] },
   {
     id: 'medical',
-    keys: ['diagnosis', 'modality', 'bodyPart', 'notes', 'medication', 'dose', 'frequency', 'followUp'],
+    keys: [
+      'diagnosis',
+      'modality',
+      'bodyPart',
+      'notes',
+      'medication',
+      'dose',
+      'dosage',
+      'frequency',
+      'duration',
+      'instructions',
+      'followUp',
+    ],
   },
   { id: 'results', keys: ['hemoglobin', 'wbc', 'platelets'] },
 ]

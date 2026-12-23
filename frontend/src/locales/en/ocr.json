@@ -1,0 +1,144 @@
+{
+  "consent": "I agree that this file is sent to external AI services (Google) to be read. The stored copy is encrypted, but the provider sees the document while processing it.",
+  "legend": "Green: two readers saw the same text (this is not a clinical check). Amber: only one reader, or uncertain. Red: the readers disagree or it cannot be read.",
+  "scan": {
+    "open": "Scan prescription",
+    "title": "Scan a prescription",
+    "body": "For handwritten or hard-to-read prescriptions. Lay the page flat in good light and include all of it.",
+    "camera": "Take photo",
+    "retake": "Retake photo",
+    "choose": "Choose file",
+    "drop": "or drop a JPG, PNG, WEBP or PDF here",
+    "rotate": "Rotate",
+    "preview": "Preview of the chosen prescription",
+    "submit": "Read prescription",
+    "errors": {
+      "type": "Choose a JPG, PNG, WEBP or PDF file.",
+      "size": "This file is larger than 15 MB.",
+      "duplicate": "This file is already in your records.",
+      "server": "The scan could not be started. Please try again."
+    }
+  },
+  "again": {
+    "title": "Is this prescription handwritten?",
+    "body": "Read it again with the handwriting checker, which compares readings and lets you verify each value.",
+    "action": "Scan as handwritten"
+  },
+  "quality": {
+    "title": "A better photo may help",
+    "checking": "Checking the photo…",
+    "lowResolution": "Move closer to the prescription.",
+    "blurry": "Hold the camera steady and retake the image.",
+    "dark": "Use better lighting.",
+    "overexposed": "Reduce glare or direct light.",
+    "lowContrast": "Use better lighting on a plain dark surface.",
+    "shadow": "Avoid shadows across the page.",
+    "cropped": "Capture the complete document with a small margin.",
+    "compressed": "Send the original photo, not a compressed copy.",
+    "checkRotation": "Check that the page is the right way up."
+  },
+  "progress": {
+    "title": "Reading your prescription",
+    "queued": "Waiting to start",
+    "preparing": "Preparing the page",
+    "reading": "Reading the handwriting",
+    "comparing": "Comparing the readings",
+    "rereading": "Taking a closer look at unclear lines",
+    "saving": "Saving",
+    "note": "You can leave this page. The work continues.",
+    "cancel": "Cancel",
+    "offline": "Can't reach the server right now. Trying again. Your scan is saved."
+  },
+  "viewer": {
+    "title": "Original prescription",
+    "previous": "Previous page",
+    "next": "Next page",
+    "page": "Page {{page}} of {{total}}",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "failed": "The page could not be shown.",
+    "alt": "Page {{page}} of your prescription",
+    "transcript": "Text seen by the independent reader"
+  },
+  "status": {
+    "agree": "Readers agree",
+    "single": "One reader only",
+    "conflict": "Readers disagree",
+    "ambiguous": "Unclear",
+    "unreadable": "Unreadable",
+    "absent": "Not written"
+  },
+  "outcome": {
+    "accepted": "checked by you",
+    "corrected": "corrected by you",
+    "unresolved": "left unresolved"
+  },
+  "fields": {
+    "name": "Medicine",
+    "strength": "Strength",
+    "dosage": "Dosage",
+    "frequency": "Frequency",
+    "duration": "Duration",
+    "instructions": "Instructions",
+    "doctorName": "Doctor",
+    "facility": "Hospital or clinic",
+    "date": "Date",
+    "patientName": "Patient",
+    "followUp": "Follow-up",
+    "diagnosis": "Recorded diagnosis",
+    "labTest": "Recommended test"
+  },
+  "flags": {
+    "decimalPoint": "The readings differ by a decimal point. Check very carefully.",
+    "unit": "The readings give different units. Check very carefully."
+  },
+  "class": {
+    "label": "Document type",
+    "hint": "Changing this reads the document again.",
+    "handwrittenPrescription": "Handwritten prescription",
+    "printedPrescription": "Printed prescription",
+    "mixedPrescription": "Printed and handwritten prescription",
+    "digitalPrescription": "Digital prescription",
+    "labReport": "Laboratory report",
+    "otherMedical": "Other medical document"
+  },
+  "providers": {
+    "notConfigured": "Independent handwriting OCR is not set up, so there is only one reading to check. Compare every value with the page.",
+    "quota": "Independent OCR has reached its limit, so comparison was unavailable.",
+    "credentials": "Independent OCR could not sign in, so comparison was unavailable.",
+    "timeout": "Independent OCR timed out, so comparison was unavailable.",
+    "digitalText": "This PDF has its own text, which was compared instead of handwriting OCR.",
+    "error": "Independent OCR was unavailable, so comparison was not possible."
+  },
+  "dictionary": {
+    "unavailable": "Medicine-name checking is unavailable: no medicine dataset is configured.",
+    "exact": "Name found in the medicine list",
+    "similar": "Similar names (suggestions only)",
+    "none": "No similar name found"
+  },
+  "review": {
+    "medicines": "Medicines",
+    "details": "Prescription details",
+    "noMedicines": "No medicine lines were found.",
+    "medicine": "Medicine {{number}}",
+    "written": "As written",
+    "ocrSaw": "Second reader saw",
+    "leaveBlank": "Leave blank if you cannot tell",
+    "readAs": "First reading: {{value}}",
+    "possible": "Possible readings:",
+    "notAMedicine": "Not a medicine / remove",
+    "showOnPage": "Show on page",
+    "readAgain": "Look again",
+    "rereadLimit": "This line has been re-read enough times.",
+    "rereadFailed": "Could not look again just now.",
+    "missed": "These lines look like medicines but were not listed:",
+    "addThis": "Add",
+    "addMedicine": "Add a medicine",
+    "confirmWithDoctor": "Some medicine details are uncertain. Confirm them with the prescribing doctor or a pharmacist before relying on them.",
+    "notClinical": "Saving records your own check of the transcription. It is not verification by a doctor. Empty values stay marked as unresolved.",
+    "save": "Save checked information",
+    "saveAgain": "Save changes",
+    "saved": "Saved to your records",
+    "saveFailed": "Could not save. Please try again."
+  }
+}

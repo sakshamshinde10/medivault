@@ -127,8 +127,8 @@ export function ExplainPanel() {
           <h2 className="text-h4">{t('explain.resultTitle', { title: result.title })}</h2>
           <p className="text-small text-muted">{formatDate(result.date, i18n.language)}</p>
           <ul className="mt-2 divide-y divide-line">
-            {result.fields.map((f) => (
-              <FieldExplanation key={f.key} field={f} sourceText={result.sourceText} />
+            {result.fields.map((f, i) => (
+              <FieldExplanation key={`${f.key}-${i}`} field={f} sourceText={result.sourceText} />
             ))}
           </ul>
           <CitationChips

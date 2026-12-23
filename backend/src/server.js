@@ -25,11 +25,14 @@ logger.info({ durationMs: Math.round(performance.now() - dbStarted) }, 'MongoDB 
 const app = createApp(config, { logger })
 const server = app.listen(config.port, () => {
   logger.info(`MedPass API listening on http://localhost:${config.port}/api/v1`)
+  // Picks up OCR jobs left over from before a restart, then keeps checking for due retries.
+  void app.locals.ocr.worker.start()
   void app.locals.documents.recoverInterrupted().catch(() => logger.warn('Document recovery check failed'))
 })
 
 async function shutdown(signal) {
   logger.info(`${signal} received, shutting down`)
+  app.locals.ocr.worker.stop()
   server.close(async () => {
     await disconnectDb()
     process.exit(0)

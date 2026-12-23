@@ -31,6 +31,10 @@ import { qrRoutes } from './modules/sharing/qr.routes.js'
 import { sessionRoutes, viewingContext } from './modules/sharing/session.routes.js'
 import { shareRoutes } from './modules/sharing/share.routes.js'
 import { createShareService } from './modules/sharing/share.service.js'
+import { createDictionary } from './modules/ocr/dictionary.js'
+import { ocrRoutes } from './modules/ocr/ocr.routes.js'
+import { createOcrService } from './modules/ocr/ocr.service.js'
+import { createVisionProvider } from './modules/ocr/vision.js'
 import { profileRoutes } from './modules/profile/profile.routes.js'
 import { systemRoutes } from './modules/system/system.routes.js'
 
@@ -66,15 +70,26 @@ export function createApp(config, deps = {}) {
       ? createSupabaseVectorStore({ url: supaUrl, serviceKey })
       : createMemoryVectorStore())
   const assistant = createAssistantService({ ai: textProvider, vectors, logger })
+  const onDocumentChange = async (patientId) => {
+    await health.syncConflicts(patientId)
+    assistant.scheduleReindex(patientId) // search index follows in the background
+  }
+  const ocr = createOcrService({
+    storage,
+    extractor,
+    vision: deps.vision ?? createVisionProvider(config.ocr.vision),
+    dictionary: deps.dictionary ?? createDictionary({ path: config.ocr.dictionaryPath }),
+    settings: config.ocr,
+    logger,
+    onChange: onDocumentChange,
+  })
   const documents = createDocumentService({
     storage,
     extractor,
     queue,
     logger,
-    onChange: async (patientId) => {
-      await health.syncConflicts(patientId)
-      assistant.scheduleReindex(patientId) // search index follows in the background
-    },
+    onChange: onDocumentChange,
+    rescan: (patientId, id) => ocr.start(patientId, id),
   })
 
   const app = express()
@@ -163,12 +178,14 @@ export function createApp(config, deps = {}) {
     ),
   )
   app.use('/api/v1/chat', assistantRoutes(config, assistant, aiLimiter(config)))
+  app.use('/api/v1/documents', ocrRoutes(config, ocr, aiLimiter(config)))
   app.use('/api/v1/documents', documentRoutes(config, documents))
 
   app.use(notFoundHandler)
   app.use(errorHandler(config))
   app.locals.storage = storage
   app.locals.documents = documents
+  app.locals.ocr = ocr
   app.locals.queue = queue
   app.locals.assistant = assistant
   app.locals.aiUsage = aiUsage

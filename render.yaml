@@ -22,6 +22,14 @@ services:
         generateValue: true
       - key: GEMINI_API_KEY
         sync: false
+      - key: ENCRYPTION_MASTER_KEY # 32 bytes, base64 or hex; required in production
+        sync: false
+      - key: GOOGLE_VISION_ENABLED
+        value: "false"
+      - key: GOOGLE_CLOUD_PROJECT
+        sync: false
+      - key: GOOGLE_VISION_CREDENTIALS_JSON
+        sync: false
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY

@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
+import mongoose from 'mongoose'
 import { EXTENSION, sniffMime } from '../../lib/fileSniff.js'
 import { AppError, conflict, notFound } from '../../lib/errors.js'
 import { prefixedId } from '../../lib/ids.js'
@@ -30,6 +31,7 @@ export function createDocumentService({
   queue,
   logger,
   onChange = async () => {},
+  rescan = null,
 }) {
   const staging = new Map()
   let stagedBytes = 0
@@ -81,7 +83,7 @@ export function createDocumentService({
   async function upload(patientId, file) {
     const mimeType = sniffMime(file.buffer)
     if (!mimeType) {
-      throw new AppError(415, 'Only PDF, JPG or PNG files are accepted.', 'UNSUPPORTED_TYPE')
+      throw new AppError(415, 'Only PDF, JPG, PNG or WEBP files are accepted.', 'UNSUPPORTED_TYPE')
     }
     if ((await MedicalDocument.countDocuments({ patientId, deletedAt: null })) >= MAX_DOCUMENTS) {
       throw new AppError(409, 'You have reached the document limit.', 'DOCUMENT_LIMIT')
@@ -248,6 +250,7 @@ export function createDocumentService({
     const doc = await getOwned(patientId, documentId)
     if (doc.status !== 'failed')
       throw conflict('This document does not need another try.', 'NOT_FAILED')
+    if (doc.pipeline === 'ocr') return rescan(patientId, documentId)
     doc.status = 'processing'
     doc.failureCode = null
     await doc.save()
@@ -272,6 +275,7 @@ export function createDocumentService({
     doc.deletedAt = deletedAt
     doc.deletedBy = patientId
     doc.originalSha256 = originalSha256
+    doc.ocrData = null // transcriptions are not needed for the audit trail
     doc.sha256 = `${originalSha256}:deleted:${deletedAt.getTime()}`
     await doc.save()
     await DocumentAudit.create({
@@ -296,7 +300,8 @@ export function createDocumentService({
   /** After a restart nothing is running, so anything still "processing" was interrupted. */
   const recoverInterrupted = () =>
     MedicalDocument.updateMany(
-      { status: 'processing', deletedAt: null },
+      // OCR jobs are stored in the database and resume by themselves.
+      { status: 'processing', deletedAt: null, pipeline: mongoose.trusted({ $ne: 'ocr' }) },
       { status: 'failed', failureCode: 'INTERRUPTED' },
     )
 

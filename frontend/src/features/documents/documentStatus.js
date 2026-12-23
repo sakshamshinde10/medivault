@@ -9,7 +9,8 @@ export function displayStatus(doc) {
     doc.pendingCount ??
     doc.fields?.filter((f) => f.state === 'extracted' && f.value !== null).length ??
     0
-  return pending > 0 ? 'ready' : 'confirmed'
+  // A scanned prescription has no values until it is reviewed, so its status decides.
+  return pending > 0 || doc.status === 'needsReview' ? 'ready' : 'confirmed'
 }
 
 export const formatFileSize = (bytes, lang) => {
