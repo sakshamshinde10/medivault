@@ -97,7 +97,7 @@ export function createGroqProvider({
       })
       return out.explanation
     },
-    answer: ({ system, prompt }) =>
-      chat({ system, prompt, temperature: 0.2, maxTokens: 1000, task: 'chat' }),
+    answer: ({ system, prompt, maxTokens = 1000 }) =>
+      chat({ system, prompt, temperature: 0.2, maxTokens, task: 'chat' }),
   }
 }

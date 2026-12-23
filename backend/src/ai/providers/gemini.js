@@ -269,7 +269,7 @@ export function createGeminiProvider({ apiKey, model, tasks = {}, logger }) {
     },
 
     /** Generates a contextual, evidence-grounded assistant answer. Returns parsed JSON object. */
-    async answer({ system, prompt }) {
+    async answer({ system, prompt, maxTokens = 600 }) {
       const response = await guarded(
         'chat',
         (client, selectedModel) =>
@@ -279,11 +279,11 @@ export function createGeminiProvider({ apiKey, model, tasks = {}, logger }) {
             config: {
               systemInstruction: system,
               temperature: 0.2,
-              maxOutputTokens: 600,
+              maxOutputTokens: maxTokens,
               responseMimeType: 'application/json',
             },
           }),
-        15_000,
+        maxTokens > 600 ? 30_000 : 15_000,
       )
       try {
         return parseJsonText(response.text)

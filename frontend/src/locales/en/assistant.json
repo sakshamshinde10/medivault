@@ -122,7 +122,7 @@
     "passport": "Health profile"
   },
   "explain": {
-    "intro": "Pick a document and MedPass will explain each value in plain words. The original wording stays next to every value.",
+    "intro": "Pick a document for a short summary, what any diagnosis means, how it is usually managed, and each value in plain words.",
     "choose": "Document",
     "placeholder": "Choose a document",
     "action": "Explain this report",
@@ -134,7 +134,17 @@
     },
     "unconfirmed": "Not confirmed by you yet",
     "original": "Original wording:",
-    "disclaimer": "This explains what your document says. It does not diagnose anything. Please talk to your doctor about your results."
+    "disclaimer": "This explains what your document says. It does not diagnose anything. Please talk to your doctor about your results.",
+    "summary": "Summary",
+    "diagnosis": "Diagnosis written in your document",
+    "unusual": "Result outside the reference range",
+    "meaning": "What it means",
+    "steps": "How it is usually managed",
+    "urgent": "See a doctor quickly:",
+    "values": "Values in this document",
+    "noDiagnosis": "This document does not state a diagnosis, and none of its results are outside the reference range.",
+    "overviewUnavailable": "The summary could not be written just now. The values from your document are shown below. You can try again.",
+    "generalNote": "This is general health information written by AI, not advice for your own case. Do not start, stop or change any medicine because of it. Your doctor decides your treatment."
   },
   "sugg": {
     "lab": "What was my latest {{name}}?",

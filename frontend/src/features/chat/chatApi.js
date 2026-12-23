@@ -10,7 +10,7 @@ export const chatApi = baseApi.injectEndpoints({
       }),
     }),
     explainDocument: build.mutation({
-      query: (documentId) => ({ url: '/chat/explain', method: 'POST', body: { documentId } }),
+      query: (body) => ({ url: '/chat/explain', method: 'POST', body, timeout: 60_000 }),
     }),
   }),
 })

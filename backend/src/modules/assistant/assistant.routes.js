@@ -15,7 +15,10 @@ const askBody = z.object({
   history: z.array(z.union([messageTurn, legacyTopic])).max(8).optional(),
   language: z.enum(['en', 'hi', 'mr']).optional(),
 })
-const explainBody = z.object({ documentId: z.string().min(1).max(40) })
+const explainBody = z.object({
+  documentId: z.string().min(1).max(40),
+  language: z.enum(['en', 'hi', 'mr']).optional(),
+})
 
 export function assistantRoutes(config, assistant, limiter) {
   const router = Router()
@@ -38,9 +41,12 @@ export function assistantRoutes(config, assistant, limiter) {
   router.post(
     '/explain',
     guard,
+    limiter,
     validate({ body: explainBody }),
     asyncHandler(async (req, res) =>
-      res.json(await assistant.explainDocument(req.auth.id, req.body.documentId)),
+      res.json(
+        await assistant.explainDocument(req.auth.id, req.body.documentId, req.body.language),
+      ),
     ),
   )
   return router

@@ -1,4 +1,5 @@
 import { unknownNumbers } from '../../ai/explain/explain.js'
+import { reportOverview } from '../../ai/explain/overview.js'
 import { chunkDocument } from '../../ai/retrieval/chunker.js'
 import { AppError, notFound } from '../../lib/errors.js'
 import { User } from '../auth/user.model.js'
@@ -468,11 +469,11 @@ export function createAssistantService({ ai, vectors, logger }) {
 
   // ---- document explainer (structured read for the Explain tab) -----------------------------
 
-  async function explainDocument(patientId, documentId) {
+  async function explainDocument(patientId, documentId, language = 'en') {
     const doc = await MedicalDocument.findOne({ _id: documentId, patientId, deletedAt: null })
     if (!doc || ['processing', 'failed'].includes(doc.status)) throw notFound('Document not found.')
     const profile = await PatientProfile.findOne({ patientId })
-    return {
+    const explained = {
       documentId: doc._id,
       title: doc.title,
       type: doc.type,
@@ -498,6 +499,14 @@ export function createAssistantService({ ai, vectors, logger }) {
           }
         }),
     }
+    const overview = await reportOverview({
+      writer: ai,
+      doc,
+      fields: explained.fields,
+      language,
+      logger,
+    })
+    return { ...explained, overview }
   }
 
   return { ask, explainDocument, scheduleReindex, settled }

@@ -60,6 +60,50 @@ function FieldExplanation({ field, sourceText }) {
   )
 }
 
+/** Summary, then what each diagnosis or unusual result means and how it is commonly managed. */
+function Overview({ overview }) {
+  const { t } = useTranslation('assistant')
+  const { t: td } = useTranslation('documents')
+  if (!overview?.available) {
+    return <p className="mt-3 text-small text-muted">{t('explain.overviewUnavailable')}</p>
+  }
+  return (
+    <div className="mt-4 space-y-4">
+      <div className="rounded-lg bg-tint-teal/60 px-4 py-3">
+        <h3 className="text-body font-bold text-ink">{t('explain.summary')}</h3>
+        <p className="mt-1 text-body">{overview.summary}</p>
+      </div>
+      {overview.topics.length === 0 && (
+        <p className="text-small text-muted">{t('explain.noDiagnosis')}</p>
+      )}
+      {overview.topics.map((topic) => (
+        <article key={topic.id} className="rounded-lg border border-line px-4 py-3">
+          <p className="text-caption font-semibold text-muted">
+            {t(topic.kind === 'diagnosis' ? 'explain.diagnosis' : 'explain.unusual')}
+          </p>
+          <h3 className="text-h4 text-ink">
+            {topic.kind === 'diagnosis'
+              ? topic.name
+              : `${td(`fields.${topic.key}`)}: ${t(`explain.position.${topic.position}`)}`}
+          </h3>
+          <h4 className="mt-2 text-small font-bold text-ink">{t('explain.meaning')}</h4>
+          <p className="text-body">{topic.meaning}</p>
+          <h4 className="mt-3 text-small font-bold text-ink">{t('explain.steps')}</h4>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-body">
+            {topic.steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ul>
+          <p className="mt-3 rounded-md bg-warning-bg px-3 py-2 text-small text-warning-fg">
+            <strong>{t('explain.urgent')}</strong> {topic.urgent}
+          </p>
+        </article>
+      ))}
+      <p className="text-small text-muted">{t('explain.generalNote')}</p>
+    </div>
+  )
+}
+
 /** Explains one document in plain words. The original wording is always shown beside it. */
 export function ExplainPanel() {
   const { t, i18n } = useTranslation('assistant')
@@ -102,7 +146,11 @@ export function ExplainPanel() {
             ))}
           </select>
         </div>
-        <Button disabled={!documentId} loading={isLoading} onClick={() => explain(documentId)}>
+        <Button
+          disabled={!documentId}
+          loading={isLoading}
+          onClick={() => explain({ documentId, language: i18n.language })}
+        >
           {t('explain.action')}
         </Button>
       </div>
@@ -126,6 +174,8 @@ export function ExplainPanel() {
         >
           <h2 className="text-h4">{t('explain.resultTitle', { title: result.title })}</h2>
           <p className="text-small text-muted">{formatDate(result.date, i18n.language)}</p>
+          <Overview overview={result.overview} />
+          <h3 className="mt-6 text-body font-bold text-ink">{t('explain.values')}</h3>
           <ul className="mt-2 divide-y divide-line">
             {result.fields.map((f, i) => (
               <FieldExplanation key={`${f.key}-${i}`} field={f} sourceText={result.sourceText} />
